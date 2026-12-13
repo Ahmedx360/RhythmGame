@@ -1,27 +1,13 @@
 from __future__ import annotations
 
 import json
-import tempfile
 from pathlib import Path
 
-import librosa
-import numpy as np
 import pandas as pd
 import streamlit as st
 
-from chart_generator import LANES, SR, make_chart
-
-
-def load_audio(upload) -> tuple[np.ndarray, int]:
-    """Decode an uploaded audio file to mono float audio."""
-    suffix = Path(upload.name).suffix or ".mp3"
-    with tempfile.NamedTemporaryFile(suffix=suffix) as tmp:
-        tmp.write(upload.getvalue())
-        tmp.flush()
-        audio, sample_rate = librosa.load(tmp.name, sr=SR, mono=True)
-    if audio.size == 0:
-        raise ValueError("The uploaded audio contains no decodable samples.")
-    return audio, sample_rate
+from audio_io import load_uploaded_audio
+from chart_generator import LANES, make_chart
 
 
 st.set_page_config(page_title="RhythmGame Chart Lab", page_icon="🎵", layout="wide")
@@ -73,7 +59,7 @@ if uploaded:
     if st.button("Analyze song and generate chart", type="primary"):
         try:
             with st.spinner("Analyzing rhythm, beat grid and frequency bands…"):
-                audio, sample_rate = load_audio(uploaded)
+                audio, sample_rate = load_uploaded_audio(uploaded)
                 bpm_override = (
                     float(bpm_override_text) if bpm_override_text.strip() else None
                 )

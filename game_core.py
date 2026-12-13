@@ -71,7 +71,7 @@ def load_chart(chart_path: str | Path) -> dict[str, Any]:
 
         lane_name = raw_note.get("lane")
         lane_index = raw_note.get("lane_index")
-        if lane_name in LANE_INDEX:
+        if isinstance(lane_name, str) and lane_name in LANE_INDEX:
             lane_index = LANE_INDEX[lane_name]
         elif isinstance(lane_index, int) and 0 <= lane_index < len(LANES):
             lane_name = LANES[lane_index]

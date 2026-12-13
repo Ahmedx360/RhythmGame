@@ -65,14 +65,20 @@ The Python checks workflow compiles the Python files and runs the automated test
 ## Chart algorithm
 
 1. Decode audio to mono at 22,050 Hz.
-2. Separate harmonic and percussive components with HPSS and calculate spectral-flux onset strength on the percussive signal.
-3. Estimate tempo and beat phase, then calculate quarter-, eighth-, or sixteenth-note grid positions.
-4. Select local onset peaks. Peaks close to the subdivision grid are marked as grid-supported; stronger off-grid transients are retained to preserve syncopation.
-5. Apply difficulty-specific minimum spacing to keep charts playable.
-6. Assign a lane using *new* low-, mid-, and high-frequency spectral energy at each transient, rather than the total sustained energy of the song.
-7. Export versioned JSON and CSV notes.
+2. Detect attacks (SuperFlux onset strength) across the full spectrum and in low, mid and high bands.
+3. Estimate tempo from the periodicity of the low and mid bands, then build a beat map that follows slow tempo drift. Detect swing and, assuming 4/4, the first beat of the bar.
+4. Snap attacks to the beat grid. Attacks are judged against the loudness around them, so quiet sections still get notes; a noise floor rejects hiss.
+5. Fill each bar up to the difficulty's note budget, strongest and most on-beat first. Louder sections get more notes, and bars that sound alike get the same pattern.
+6. Choose lanes together across the whole song: low hits lean left, mid left-to-right movement follows the melody, high hits lean right, while avoiding fast repeats and balancing the three lanes.
+7. Add two-note chords on the biggest accents (Normal and Hard).
 
-The lane assignment is heuristic: bass-heavy hits tend toward the left lane, mid-band hits toward the middle, and treble/percussive hits toward the right. It does not yet identify semantic kick/snare/hi-hat classes.
+| Difficulty | Target notes/second | Finest rhythm |
+|---|---|---|
+| Easy | about 1.4 | eighths |
+| Normal | about 2.6 | eighths |
+| Hard | about 4.6 | sixteenths |
+
+Sparse music yields fewer notes than the target. The analyzer does not identify instruments semantically, and tempo can come out at half or double speed; use the BPM override if so.
 
 ## Chart format
 
@@ -92,7 +98,8 @@ The lane assignment is heuristic: bass-heavy hits tend toward the left lane, mid
       "lane_index": 0,
       "confidence": 0.82,
       "beat": 1.0,
-      "source_grid_time": 0.5
+      "source_grid_time": 0.5,
+      "chord": false
     }
   ]
 }
@@ -103,6 +110,6 @@ Times are seconds from the start of the decoded audio. Schedule note arrival aga
 ## Current scope
 
 - Three tap lanes; hold notes and swipes are not implemented.
-- One global tempo; tempo changes and downbeat/bar labeling are future improvements.
+- One base tempo with slow-drift tracking; abrupt tempo changes and time signatures other than 4/4 are not handled.
 - No in-browser chart editing yet.
 - The repository contains the analyzer and CI checks, not the full rhythm-game client.

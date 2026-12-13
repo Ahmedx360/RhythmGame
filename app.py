@@ -32,21 +32,26 @@ if uploaded:
         c1, c2, c3 = st.columns(3)
         difficulty = c1.selectbox("Difficulty", ["Easy", "Normal", "Hard"], index=1)
         subdivisions = c2.selectbox(
-            "Grid subdivisions per beat",
+            "Finest grid per beat",
             [1, 2, 4],
-            index=1,
-            help="1 = quarter notes, 2 = eighth notes, 4 = sixteenth notes.",
+            index=2,
+            help="1 = quarter notes, 2 = eighths, 4 = sixteenths. "
+            "Easy and Normal never go finer than eighths.",
         )
         density = c3.slider(
-            "Onset sensitivity",
+            "Note threshold",
             0.15,
             0.90,
             0.52,
             0.01,
             help="Lower values create more notes; higher values are sparser.",
         )
-        c4, c5 = st.columns(2)
-        bpm_override_text = c4.text_input("BPM override (blank = automatic)", "")
+        c4, c5, c6 = st.columns(3)
+        bpm_override_text = c4.text_input(
+            "BPM override (blank = automatic)",
+            "",
+            help="If the detected tempo is half or double the real one, enter it here.",
+        )
         offset_ms = c5.slider(
             "Timing offset (ms)",
             -250,
@@ -55,10 +60,15 @@ if uploaded:
             5,
             help="Positive values move notes later.",
         )
+        chords = c6.checkbox(
+            "Two-note chords on big accents",
+            value=True,
+            help="Normal and Hard only.",
+        )
 
     if st.button("Analyze song and generate chart", type="primary"):
         try:
-            with st.spinner("Analyzing rhythm, beat grid and frequency bands…"):
+            with st.spinner("Analyzing tempo, beat map, bars and drum bands…"):
                 audio, sample_rate = load_uploaded_audio(uploaded)
                 bpm_override = (
                     float(bpm_override_text) if bpm_override_text.strip() else None
@@ -71,6 +81,7 @@ if uploaded:
                     bpm_override,
                     offset_ms,
                     density,
+                    chords,
                 )
                 st.session_state["chart"] = chart
                 st.session_state["audio_name"] = uploaded.name
@@ -86,11 +97,14 @@ if "chart" in st.session_state:
     m2.metric("Notes", metadata["note_count"])
     m3.metric("Duration", f'{metadata["duration"]:.1f}s')
     m4.metric("Difficulty", metadata["difficulty"])
+    feel = "swing / triplet" if metadata["swing"] else "straight"
+    tempo = "drifting tempo (followed)" if metadata["tempo_drifts"] else "steady tempo"
+    st.caption(f"Detected feel: {feel}, {tempo}.")
 
     notes_df = pd.DataFrame(chart["notes"])
     if not notes_df.empty:
         st.dataframe(
-            notes_df[["time", "lane", "confidence", "beat", "source_grid_time"]],
+            notes_df[["time", "lane", "chord", "confidence", "beat", "source_grid_time"]],
             use_container_width=True,
             hide_index=True,
         )

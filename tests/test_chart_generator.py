@@ -55,3 +55,80 @@ def test_generates_versioned_three_lane_chart():
 def test_rejects_unsupported_subdivision():
     with pytest.raises(ValueError, match="Subdivisions"):
         make_chart(_rhythmic_audio(), 22050, subdivisions=3)
+
+
+def _drum_loop(bpm: float, bars: int = 16, sample_rate: int = 22050) -> np.ndarray:
+    """Kick on 1 and 3, snare-like noise on 2 and 4, hats on every eighth."""
+    random = np.random.default_rng(0)
+    beat = 60.0 / bpm
+    audio = np.zeros(int(sample_rate * (bars * 4 * beat + 2)), dtype=np.float32)
+
+    def add(time: float, wave: np.ndarray) -> None:
+        start = int(time * sample_rate)
+        audio[start:start + len(wave)] += wave.astype(np.float32)
+
+    t = np.arange(int(0.15 * sample_rate)) / sample_rate
+    kick = np.sin(2 * np.pi * 60 * t) * np.exp(-t / 0.05)
+    snare = 0.6 * random.standard_normal(len(t)) * np.exp(-t / 0.035)
+    hat = 0.2 * np.diff(random.standard_normal(len(t) // 3 + 1)) * np.exp(-t[:len(t) // 3] / 0.012)
+    for index in range(bars * 4):
+        add(0.5 + index * beat, kick if index % 2 == 0 else snare)
+        add(0.5 + index * beat, hat)
+        add(0.5 + (index + 0.5) * beat, hat)
+    return audio
+
+
+@pytest.mark.parametrize("bpm", [93.6, 127.3])
+def test_grid_stays_locked_to_the_music(bpm):
+    chart = make_chart(_drum_loop(bpm, bars=32), 22050, difficulty="Hard")
+    eighth = 30.0 / bpm
+    errors = [
+        abs((note["time"] - 0.5) - round((note["time"] - 0.5) / eighth) * eighth)
+        for note in chart["notes"]
+    ]
+    assert chart["metadata"]["bpm"] == pytest.approx(bpm, abs=0.2)
+    assert max(errors) < 0.03
+
+
+def test_difficulties_are_clearly_different():
+    audio = _drum_loop(120)
+    counts = {
+        level: make_chart(audio, 22050, difficulty=level, chords=False)["metadata"]["note_count"]
+        for level in ("Easy", "Normal", "Hard")
+    }
+    assert counts["Easy"] < 0.8 * counts["Normal"]
+    assert counts["Normal"] < 0.8 * counts["Hard"]
+
+
+def test_uses_all_lanes_without_long_fast_runs():
+    notes = make_chart(_drum_loop(120), 22050, difficulty="Hard", chords=False)["notes"]
+    for lane in LANES:
+        assert sum(note["lane"] == lane for note in notes) >= 0.15 * len(notes)
+    for first, second, third in zip(notes, notes[1:], notes[2:]):
+        if third["time"] - first["time"] < 1.0:
+            assert not first["lane"] == second["lane"] == third["lane"]
+
+
+def test_chords_are_two_different_lanes_and_optional():
+    audio = _drum_loop(120)
+    notes = make_chart(audio, 22050, difficulty="Hard")["notes"]
+    chords = [note for note in notes if note["chord"]]
+    assert chords
+    for time in {note["time"] for note in chords}:
+        lanes = [note["lane"] for note in chords if note["time"] == time]
+        assert len(lanes) == len(set(lanes)) == 2
+    plain = make_chart(audio, 22050, difficulty="Hard", chords=False)["notes"]
+    assert not any(note["chord"] for note in plain)
+
+
+def test_silent_section_gets_no_notes():
+    audio = _drum_loop(120, bars=24)
+    audio[22050 * 16:22050 * 32] = 0
+    notes = make_chart(audio, 22050)["notes"]
+    assert not any(16.1 < note["time"] < 31.9 for note in notes)
+
+
+def test_rejects_a_sustained_tone():
+    tone = 0.3 * np.sin(2 * np.pi * 220 * np.arange(22050 * 6) / 22050)
+    with pytest.raises(ValueError, match="onsets"):
+        make_chart(tone.astype(np.float32), 22050)

@@ -1,0 +1,217 @@
+"""Audio analysis for chart generation: onsets, beat map, bars and swing."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import librosa
+import numpy as np
+
+HOP = 256
+N_FFT = 1024
+# Band edges in Hz: kick/bass, snare/voice/melody, hats/cymbals.
+BAND_EDGES = (30.0, 180.0, 2500.0, 11025.0)
+# Log-flux peaks lead the audible attack slightly; measured on synthetic hits.
+ONSET_LATENCY = -0.005
+
+
+@dataclass
+class Features:
+    sr: int
+    duration: float
+    times: np.ndarray      # time of each analysis frame
+    onset: np.ndarray      # full-band onset strength
+    bands: np.ndarray      # (3, frames) low / mid / high onset strength
+    rms: np.ndarray        # loudness per frame
+    chroma: np.ndarray     # (12, frames)
+    pitch: np.ndarray      # spectral centroid of the mid band, in octaves
+
+    @property
+    def fps(self) -> float:
+        return self.sr / HOP
+
+
+def analyze(audio: np.ndarray, sr: int) -> Features:
+    magnitude = np.abs(librosa.stft(audio, n_fft=N_FFT, hop_length=HOP)).astype(np.float32)
+    mel_basis = librosa.filters.mel(sr=sr, n_fft=N_FFT, n_mels=64, fmin=30.0)
+    log_mel = np.log1p(100.0 * (mel_basis @ magnitude))
+
+    # SuperFlux: compare against a frequency-smeared previous frame so vibrato
+    # and pitch wobble are not mistaken for new notes.
+    smeared = log_mel.copy()
+    smeared[1:] = np.maximum(smeared[1:], log_mel[:-1])
+    smeared[:-1] = np.maximum(smeared[:-1], log_mel[1:])
+    flux = np.zeros_like(log_mel)
+    flux[:, 1:] = np.maximum(log_mel[:, 1:] - smeared[:, :-1], 0.0)
+
+    centers = librosa.mel_frequencies(n_mels=66, fmin=30.0, fmax=sr / 2)[1:-1]
+    bands = []
+    for low, high in zip(BAND_EDGES[:-1], BAND_EDGES[1:]):
+        rows = (centers >= low) & (centers < high)
+        bands.append(flux[rows].mean(axis=0) if rows.any() else np.zeros(flux.shape[1]))
+
+    frequencies = librosa.fft_frequencies(sr=sr, n_fft=N_FFT)
+    mid = (frequencies >= 180) & (frequencies < 2500)
+    power = magnitude[mid] ** 2
+    centroid = (frequencies[mid] @ power) / np.maximum(power.sum(axis=0), 1e-9)
+    frames = magnitude.shape[1]
+    return Features(
+        sr=sr,
+        duration=len(audio) / sr,
+        times=np.arange(frames) * HOP / sr - ONSET_LATENCY,
+        onset=flux.mean(axis=0),
+        bands=np.stack(bands),
+        rms=librosa.feature.rms(S=magnitude, frame_length=N_FFT)[0],
+        chroma=librosa.feature.chroma_stft(S=magnitude ** 2, sr=sr, n_fft=N_FFT),
+        pitch=np.log2(np.maximum(centroid, 50.0)),
+    )
+
+
+def _pulse(env: np.ndarray, times: np.ndarray, bpm: float) -> complex:
+    """Fourier coefficient of the onset envelope at the beat frequency."""
+    return complex(np.dot(env, np.exp(-2j * np.pi * times * bpm / 60.0)))
+
+
+def _refine_bpm(env: np.ndarray, times: np.ndarray, rough: float) -> float:
+    """Search around the rough estimate for the tempo that stays in phase."""
+    best = rough
+    for span, step in ((0.04, 0.05), (0.002, 0.005)):
+        trials = np.arange(best * (1 - span), best * (1 + span), step)
+        # Twice the frequency is included so eighth-note patterns reinforce it.
+        scores = [abs(_pulse(env, times, b)) + 0.5 * abs(_pulse(env, times, 2 * b))
+                  for b in trials]
+        best = float(trials[int(np.argmax(scores))])
+    # Snap to a whole number only when the evidence is practically identical.
+    whole = round(best)
+    if abs(_pulse(env, times, whole)) >= 0.98 * abs(_pulse(env, times, best)):
+        return float(whole)
+    return best
+
+
+def _rough_tempo(features: Features) -> float:
+    """Pick the beat period whose multiples all line up with the drums.
+
+    Only the low and mid bands are used so steady hi-hats do not suggest a
+    double tempo. Checking one to four beats together rejects 2:3 and 3:2
+    mistakes, and a gentle prior around 120 BPM settles half/double time.
+    """
+    env = features.bands[0] + features.bands[1]
+    env = env - env.mean()
+    size = 1 << int(np.ceil(np.log2(2 * len(env))))
+    correlation = np.fft.irfft(np.abs(np.fft.rfft(env, size)) ** 2)[:len(env)]
+    correlation /= np.maximum(len(env) - np.arange(len(env)), 1)
+    lags = np.arange(len(env))
+    trials = np.arange(55.0, 215.0, 0.5)
+    scores = []
+    for bpm in trials:
+        period = 60.0 / bpm * features.fps
+        values = []
+        for beats in (1, 2, 3, 4):
+            lag = beats * period
+            if lag < len(env) * 0.75:
+                near = (lags >= lag * 0.985 - 1) & (lags <= lag * 1.015 + 1)
+                values.append(correlation[near].max())
+        prior = np.exp(-0.5 * (np.log2(bpm / 120.0) / 0.8) ** 2)
+        scores.append(np.mean(values) * prior if values else 0.0)
+    return float(trials[int(np.argmax(scores))])
+
+
+def estimate_tempo(features: Features, override: float | None) -> tuple[float, float]:
+    """Return (bpm used, bpm estimated from the audio)."""
+    rough = _rough_tempo(features)
+    estimated = _refine_bpm(features.onset, features.times, rough)
+    if override is None:
+        return estimated, estimated
+    if not 40.0 <= float(override) <= 240.0:
+        raise ValueError("BPM must be between 40 and 240.")
+    return float(override), estimated
+
+
+def _sample(values: np.ndarray, times: np.ndarray, at: np.ndarray) -> np.ndarray:
+    return np.interp(at, times, values, left=0.0, right=0.0)
+
+
+def beat_map(features: Features, bpm: float) -> tuple[np.ndarray, bool]:
+    """Build beat times that follow slow tempo drift.
+
+    The phase of the pulse is measured in overlapping windows, so the grid stays
+    locked even when a performance speeds up or slows down slightly.
+    Returns the beat times and whether the tempo noticeably varied.
+    """
+    env, times = features.onset, features.times
+    period = 60.0 / bpm
+    window, hop = 12.0, 2.0
+    centers = np.arange(0.0, features.duration + hop, hop)
+    phases, weights = [], []
+    for center in centers:
+        inside = np.abs(times - center) <= window / 2
+        taper = np.cos(np.pi * (times[inside] - center) / (window * 1.1)) ** 2
+        value = _pulse(env[inside] * taper, times[inside], bpm)
+        phases.append(np.angle(value))
+        weights.append(abs(value))
+    weight = np.asarray(weights)
+    if weight.max() <= 0:
+        return np.arange(0.0, features.duration, period), False
+    reliable = weight > 0.15 * np.median(weight[weight > 0])
+    offsets = -np.unwrap(np.asarray(phases)[reliable]) * period / (2 * np.pi)
+    offsets = np.interp(centers, centers[reliable], offsets)
+    if offsets.size >= 5:
+        padded = np.pad(offsets, 2, mode="edge")
+        offsets = np.median(np.lib.stride_tricks.sliding_window_view(padded, 5), axis=1)
+    offsets -= np.floor(offsets[0] / period) * period
+    variable = bool(np.ptp(offsets) > 0.04)
+    if not variable:
+        offsets[:] = np.average(offsets, weights=np.where(reliable, weight, 1e-9))
+
+    first = int(np.floor(-offsets[0] / period)) - 1
+    last = int(np.ceil((features.duration - offsets[-1]) / period)) + 1
+    base = np.arange(first, last + 1) * period
+    beats = base + np.interp(base + offsets[0], centers, offsets)
+
+    # The pulse can lock onto the off-beat: keep the shift where drums land.
+    accent = features.bands[0] * 1.5 + features.bands[1] + features.onset
+
+    def strength(shift: float) -> float:
+        grid = beats + shift * period
+        near = [_sample(accent, times, grid + d) for d in (-0.012, 0.0, 0.012)]
+        return float(np.max(near, axis=0).sum())
+
+    scores = {shift: strength(shift) for shift in (0.0, 0.25, 0.5, 0.75)}
+    shift = max(scores, key=scores.get)
+    if scores[shift] > 1.08 * scores[0.0]:
+        beats = beats + shift * period - (period if shift > 0.5 else 0.0)
+    keep = (beats > -0.05) & (beats < features.duration)
+    return np.maximum(beats[keep], 0.0), variable
+
+
+def find_downbeat(features: Features, beats: np.ndarray) -> int:
+    """Pick which of four beat positions starts the bar (assumes 4/4)."""
+    if len(beats) < 8:
+        return 0
+    edges = librosa.time_to_frames(beats, sr=features.sr, hop_length=HOP)
+    edges = np.clip(edges, 0, features.chroma.shape[1] - 1)
+    harmony = np.stack([
+        features.chroma[:, a:max(a + 1, b)].mean(axis=1)
+        for a, b in zip(edges[:-1], edges[1:])
+    ])
+    harmony /= np.maximum(np.linalg.norm(harmony, axis=1, keepdims=True), 1e-9)
+    change = np.concatenate([[0.0], 1.0 - np.sum(harmony[1:] * harmony[:-1], axis=1)])
+    low = _sample(features.bands[0], features.times, beats[:-1])
+    low /= max(float(low.max()), 1e-9)
+    change /= max(float(change.max()), 1e-9)
+    return int(np.argmax([np.mean((low + 1.5 * change)[k::4]) for k in range(4)]))
+
+
+def is_swung(features: Features, beats: np.ndarray) -> bool:
+    """True when off-beats consistently fall on the last triplet, not halfway."""
+    if len(beats) < 8:
+        return False
+
+    def energy(fraction: float) -> float:
+        grid = beats[:-1] + fraction * np.diff(beats)
+        near = [_sample(features.onset, features.times, grid + d)
+                for d in (-0.015, 0.0, 0.015)]
+        return float(np.percentile(np.max(near, axis=0), 70))
+
+    straight = max(energy(0.5), energy(0.25), energy(0.75))
+    return energy(2 / 3) > 1.6 * straight

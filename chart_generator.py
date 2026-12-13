@@ -1,96 +1,355 @@
+"""Turn analysed audio into a playable three-lane chart."""
+
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from typing import Any
 
-import librosa
 import numpy as np
 
+from rhythm_analysis import (
+    HOP, Features, analyze, beat_map, estimate_tempo, find_downbeat, is_swung,
+)
+
 SR = 22050
-HOP = 256
 LANES = ("left", "middle", "right")
-DIFFICULTY_MIN_GAP = {"Easy": 0.34, "Normal": 0.23, "Hard": 0.15}
 
 
-def _local_peaks(values: np.ndarray, min_distance: int) -> list[int]:
-    """Return strong local maxima, preferring the strongest peak in each window."""
-    if values.size < 3:
+@dataclass(frozen=True)
+class Level:
+    notes_per_second: float  # target in an average-intensity section
+    min_gap: float           # seconds between any two hits
+    steps_per_beat: int      # finest rhythm this level uses
+    jack_gap: float          # same-lane repeats faster than this are avoided
+    chords_per_bar: float
+
+
+LEVELS = {
+    "Easy": Level(1.4, 0.34, 2, 0.60, 0.0),
+    "Normal": Level(2.6, 0.22, 2, 0.34, 0.25),
+    "Hard": Level(4.6, 0.11, 4, 0.22, 0.75),
+}
+
+
+@dataclass
+class Candidate:
+    time: float
+    grid_time: float | None
+    beat: float               # position in beats, counted from the first downbeat
+    bar: int
+    slot: int                 # position inside the bar, in twelfths of a beat
+    strength: float           # loudness of the attack relative to its section
+    bands: np.ndarray         # low / mid / high attack strength
+    pitch: float
+    score: float = 0.0
+    lane: int | None = None
+    chord: bool = field(default=False)
+
+
+def _window_max(features: Features, values: np.ndarray, time: float,
+                radius: float) -> np.ndarray:
+    low = np.searchsorted(features.times, time - radius)
+    high = max(low + 1, np.searchsorted(features.times, time + radius, side="right"))
+    low = min(low, len(features.times) - 1)
+    return values[..., low:high].max(axis=-1)
+
+
+def _onset_peaks(features: Features) -> list[tuple[float, float]]:
+    """Return (time, strength) peaks, normalised against their surroundings."""
+    env = features.onset
+    wide = int(4.0 * features.fps)
+    block = max(1, wide // 4)
+    loud = np.percentile(env, 97)
+    # Local reference level so quiet verses still get notes.
+    local = np.array([
+        np.percentile(env[max(0, i - wide):i + wide], 95)
+        for i in range(0, len(env), block)
+    ])
+    reference = np.maximum(np.repeat(local, block)[:len(env)], 0.3 * loud)
+
+    silence = 0.04 * np.percentile(features.rms, 95)
+    radius = max(1, int(round(0.04 * features.fps)))
+    # Attacks must stand clear of hiss and numerical noise, not just neighbours.
+    noise_floor = max(0.06, 2.5 * float(np.median(env)))
+    peaks = []
+    for i in range(1, len(env) - 1):
+        if env[i] < env[max(0, i - radius):i + radius + 1].max() or env[i] <= env[i - 1]:
+            continue
+        audible = features.rms[i:i + radius * 2].max() > silence
+        background = env[max(0, i - radius * 4):i + radius * 4].mean()
+        if audible and env[i] > max(background * 1.15, noise_floor):
+            peaks.append((float(features.times[i]), float(env[i] / reference[i])))
+    return peaks
+
+
+def _candidates(features: Features, beats: np.ndarray, downbeat: int,
+                subdivisions: int, swung: bool, floor: float) -> list[Candidate]:
+    """Snap detected attacks to the beat grid."""
+    if swung and subdivisions > 1:
+        fractions = [0.0, 2 / 3] if subdivisions == 2 else [0.0, 1 / 3, 2 / 3]
+    else:
+        fractions = [k / subdivisions for k in range(subdivisions)]
+    intervals = np.diff(beats)
+    grid = np.array([beats[i] + f * intervals[i]
+                     for i in range(len(intervals)) for f in fractions])
+    positions = np.array([i + f for i in range(len(intervals)) for f in fractions])
+    if grid.size == 0:
         return []
-    candidates = [
-        i for i in range(1, len(values) - 1)
-        if values[i] >= values[i - 1] and values[i] > values[i + 1]
-    ]
-    candidates.sort(key=lambda i: float(values[i]), reverse=True)
-    chosen: list[int] = []
-    for index in candidates:
-        if all(abs(index - other) >= min_distance for other in chosen):
-            chosen.append(index)
-    return sorted(chosen)
+    step = float(np.median(intervals)) / len(fractions)
+
+    best: dict[tuple[int, int], Candidate] = {}
+    for time, strength in _onset_peaks(features):
+        if strength < floor or time < 0.03 or time > features.duration - 0.04:
+            continue
+        index = int(np.argmin(np.abs(grid - time)))
+        error = abs(grid[index] - time)
+        on_grid = error <= min(0.06, step * 0.34)
+        if not on_grid and strength < max(0.7, floor * 2):
+            continue  # weak and off the grid: most likely noise
+        position = float(positions[index])
+        if not on_grid:
+            position = float(np.interp(time, beats, np.arange(len(beats))))
+        relative = position - downbeat
+        twelfth = int(round(relative * 12))
+        bar, slot = divmod(twelfth, 48)
+        note_time = float(grid[index]) if on_grid and error <= 0.035 else time
+        candidate = Candidate(
+            time=note_time,
+            grid_time=float(grid[index]) if on_grid else None,
+            beat=relative,
+            bar=bar,
+            slot=slot,
+            strength=strength,
+            bands=_window_max(features, features.bands, time, 0.02),
+            pitch=float(_window_max(features, features.pitch, time + 0.05, 0.02)),
+        )
+        key = (bar, slot)
+        if key not in best or strength > best[key].strength:
+            best[key] = candidate
+
+    for candidate in best.values():
+        if candidate.slot == 0:
+            weight = 1.5
+        elif candidate.slot % 24 == 0:
+            weight = 1.35
+        elif candidate.slot % 12 == 0:
+            weight = 1.25
+        elif candidate.slot % 6 == 0 or (swung and candidate.slot % 12 == 8):
+            weight = 1.0
+        else:
+            weight = 0.8
+        if candidate.grid_time is None:
+            weight = 0.75
+        candidate.score = min(candidate.strength, 1.3) * weight
+    return sorted(best.values(), key=lambda c: c.time)
 
 
-def _tempo_and_phase(
-    onset_env: np.ndarray,
-    sr: int,
-    hop_length: int,
-    bpm_override: float | None,
-) -> tuple[float, float, float]:
-    """Estimate BPM and beat-grid phase, with a safe fallback."""
-    tempo, beat_frames = librosa.beat.beat_track(
-        onset_envelope=onset_env,
-        sr=sr,
-        hop_length=hop_length,
-        units="frames",
-    )
-    estimated_bpm = float(np.asarray(tempo).reshape(-1)[0])
-    if not np.isfinite(estimated_bpm) or not 40.0 <= estimated_bpm <= 240.0:
-        estimated_bpm = 120.0
+def _bar_groups(features: Features, candidates: list[Candidate]) -> dict[int, int]:
+    """Map each bar to the first earlier bar that sounds the same."""
+    bars = sorted({c.bar for c in candidates})
+    rhythm, harmony = {}, {}
+    for bar in bars:
+        members = [c for c in candidates if c.bar == bar]
+        vector = np.zeros((48, 4))
+        for c in members:
+            vector[c.slot] = [min(c.strength, 1.3), *np.minimum(c.bands, 3.0) / 3.0]
+        rhythm[bar] = vector.ravel() / max(np.linalg.norm(vector), 1e-9)
+        low = np.searchsorted(features.times, members[0].time)
+        high = max(low + 1, np.searchsorted(features.times, members[-1].time + 0.2))
+        low = min(low, features.chroma.shape[1] - 1)
+        mean = features.chroma[:, low:high].mean(axis=1)
+        harmony[bar] = mean / max(np.linalg.norm(mean), 1e-9)
 
-    bpm = estimated_bpm if bpm_override is None else float(bpm_override)
-    if not 40.0 <= bpm <= 240.0:
-        raise ValueError("BPM must be between 40 and 240.")
+    groups: dict[int, int] = {}
+    leaders: list[int] = []
+    for bar in bars:
+        match = next((
+            other for other in leaders
+            if float(rhythm[bar] @ rhythm[other]) > 0.86
+            and float(harmony[bar] @ harmony[other]) > 0.92
+        ), None)
+        if match is None:
+            leaders.append(bar)
+        groups[bar] = bar if match is None else match
+    return groups
 
-    beat_times = librosa.frames_to_time(
-        beat_frames, sr=sr, hop_length=hop_length
-    )
-    beat_seconds = 60.0 / bpm
-    phase = float(beat_times[0] % beat_seconds) if len(beat_times) else 0.0
-    return bpm, phase, estimated_bpm
+
+def _select(features: Features, candidates: list[Candidate], groups: dict[int, int],
+            level: Level, rate_scale: float) -> list[Candidate]:
+    """Choose the notes to play, bar by bar, within the difficulty's budget."""
+    if not candidates:
+        return []
+    typical_loudness = float(np.percentile(features.rms, 70)) or 1.0
+    by_bar: dict[int, list[Candidate]] = {}
+    for c in candidates:
+        by_bar.setdefault(c.bar, []).append(c)
+
+    finest = 12 // level.steps_per_beat
+    chosen: list[Candidate] = []
+    patterns: dict[int, set[int]] = {}
+    carry = 0.0
+    for bar in sorted(by_bar):
+        members = by_bar[bar]
+        start, end = members[0].time, members[-1].time
+        span = max((end - start) * (len(members) + 1) / len(members), 0.5)
+        inside = (features.times >= start) & (features.times <= start + span)
+        loudness = float(features.rms[inside].mean()) if inside.any() else 0.0
+        intensity = float(np.clip((loudness / typical_loudness) ** 0.5, 0.6, 1.2))
+        carry += level.notes_per_second * rate_scale * intensity * span
+        budget = int(round(carry))
+
+        # A bar that repeats an earlier one reuses that bar's rhythm.
+        remembered = patterns.get(groups[bar], set())
+        ranked = sorted(
+            members, key=lambda c: (c.slot in remembered, c.score), reverse=True
+        )
+        picked: list[Candidate] = []
+        for c in ranked:
+            if len(picked) >= max(budget, 1):
+                break
+            # Off-level subdivisions (e.g. 16ths on Normal) are never charted.
+            swing_slot = c.slot % 12 in (4, 8)
+            if c.grid_time is not None and c.slot % finest and not swing_slot:
+                continue
+            neighbours = picked + chosen[-4:]
+            if all(abs(c.time - other.time) >= level.min_gap - 0.004
+                   for other in neighbours):
+                picked.append(c)
+        carry = float(np.clip(carry - len(picked), -2.0, 2.0))
+        patterns.setdefault(groups[bar], {c.slot for c in picked})
+        chosen.extend(sorted(picked, key=lambda c: c.time))
+    return chosen
 
 
-def _lane_flux(audio: np.ndarray, sr: int, hop_length: int) -> np.ndarray:
-    """Measure newly arriving energy in bass, mid and treble bands."""
-    spectrum = np.abs(
-        librosa.stft(audio, n_fft=2048, hop_length=hop_length)
-    ).astype(np.float32)
-    positive_flux = np.maximum(spectrum[:, 1:] - spectrum[:, :-1], 0.0)
-    positive_flux = np.pad(positive_flux, ((0, 0), (1, 0)))
-    frequencies = librosa.fft_frequencies(sr=sr, n_fft=2048)
-    bands = (
-        (frequencies >= 35) & (frequencies < 160),
-        (frequencies >= 160) & (frequencies < 2200),
-        (frequencies >= 2200) & (frequencies < min(10000, sr / 2)),
-    )
-    return np.stack(
-        [np.sum(positive_flux[band] ** 2, axis=0) for band in bands],
-        axis=0,
-    )
+def _lane_preferences(notes: list[Candidate]) -> np.ndarray:
+    """How well each lane suits each note, from drum band and melodic movement."""
+    raw = np.stack([c.bands for c in notes])
+    # Compare each band with its own typical level, not with the other bands.
+    scale = np.maximum(np.percentile(raw, 80, axis=0), 1e-6)
+    relative = (raw / scale) ** 2
+    preference = relative / np.maximum(relative.sum(axis=1, keepdims=True), 1e-9)
+
+    previous_pitch = notes[0].pitch
+    melodic_lane = 1
+    for i, note in enumerate(notes):
+        if preference[i, 1] >= preference[i, 0] and preference[i, 1] >= preference[i, 2]:
+            step = note.pitch - previous_pitch
+            if step > 0.08:
+                melodic_lane = min(2, melodic_lane + 1)
+            elif step < -0.08:
+                melodic_lane = max(0, melodic_lane - 1)
+            previous_pitch = note.pitch
+            preference[i] *= 0.4
+            preference[i, melodic_lane] += 0.6
+    return preference
+
+
+def _best_path(times: np.ndarray, preference: np.ndarray, level: Level,
+               bias: np.ndarray) -> list[int]:
+    """Dynamic programme over the last two lanes for comfortable patterns."""
+    scores = {(None, None): (0.0, [])}
+    for i, time in enumerate(times):
+        gap = time - times[i - 1] if i else 99.0
+        following: dict[tuple, tuple[float, list[int]]] = {}
+        for (older, last), (total, path) in scores.items():
+            for lane in range(3):
+                cost = 1.0 - preference[i, lane] + bias[lane]
+                if lane == last:
+                    if gap < level.jack_gap:
+                        cost += 2.0
+                    elif gap < 1.0:
+                        cost += 0.15
+                    if older == last and gap < 1.0:
+                        cost += 1.2  # three in a row gets dull
+                elif last is not None and abs(lane - last) == 2 and gap < 0.2:
+                    cost += 0.35     # fast edge-to-edge jumps are awkward
+                key = (last, lane)
+                if key not in following or total + cost < following[key][0]:
+                    following[key] = (total + cost, path + [lane])
+        scores = following
+    return min(scores.values(), key=lambda item: item[0])[1]
+
+
+def _repeat_patterns(notes: list[Candidate], lanes: list[int],
+                     groups: dict[int, int], level: Level) -> list[int]:
+    """Give repeated bars the same lanes, so patterns can be learned."""
+    memory: dict[tuple[int, int], int] = {}
+    result: list[int] = []
+    for i, (note, lane) in enumerate(zip(notes, lanes)):
+        key = (groups[note.bar], note.slot)
+        wanted = memory.get(key, lane)
+        near = i and note.time - notes[i - 1].time < level.jack_gap
+        three = (i > 1 and result[-1] == result[-2] == wanted
+                 and note.time - notes[i - 2].time < 1.0)
+        if (near and result[-1] == wanted) or three:
+            wanted = lane if lane != result[-1] else (result[-1] + 1) % 3
+        result.append(wanted)
+        memory.setdefault(key, wanted)
+    return result
+
+
+def _assign_lanes(notes: list[Candidate], groups: dict[int, int], level: Level) -> None:
+    preference = _lane_preferences(notes)
+    times = np.array([c.time for c in notes])
+    bias = np.zeros(3)
+    best: tuple[float, list[int]] | None = None
+    for attempt in range(40):
+        lanes = _repeat_patterns(
+            notes, _best_path(times, preference, level, bias), groups, level
+        )
+        share = np.bincount(lanes, minlength=3) / len(lanes)
+        spread = float(share.max() - share.min())
+        if best is None or spread < best[0]:
+            best = (spread, lanes)
+        if spread <= 0.16:
+            break
+        bias += 1.2 / (attempt + 4) * (share - 1 / 3)
+    for note, lane in zip(notes, best[1]):
+        note.lane = lane
+
+
+def _add_chords(notes: list[Candidate], preference: np.ndarray, level: Level) -> list[Candidate]:
+    """Double up the biggest on-beat accents."""
+    if not notes or level.chords_per_bar <= 0:
+        return notes
+    bars = len({c.bar for c in notes})
+    budget = int(bars * level.chords_per_bar)
+    order = sorted(range(len(notes)),
+                   key=lambda i: notes[i].strength * notes[i].bands.sum(), reverse=True)
+    extra: list[Candidate] = []
+    for i in order:
+        if len(extra) >= budget:
+            break
+        note = notes[i]
+        if note.slot % 12 or note.strength < 0.7:
+            continue
+        before = note.time - notes[i - 1].time if i else 99.0
+        after = notes[i + 1].time - note.time if i + 1 < len(notes) else 99.0
+        if min(before, after) < level.jack_gap:
+            continue
+        free = [lane for lane in range(3) if lane != note.lane]
+        partner = max(free, key=lambda lane: preference[i, lane])
+        extra.append(Candidate(**{**note.__dict__, "lane": partner, "chord": True}))
+        note.chord = True
+    return sorted(notes + extra, key=lambda c: (c.time, c.lane))
 
 
 def make_chart(
     audio: np.ndarray,
     sr: int,
     difficulty: str = "Normal",
-    subdivisions: int = 2,
+    subdivisions: int = 4,
     bpm_override: float | None = None,
     offset_ms: float = 0.0,
     density: float = 0.52,
+    chords: bool = True,
 ) -> dict[str, Any]:
-    """Generate a draft three-lane chart from an audio waveform.
+    """Generate a three-lane chart from an audio waveform.
 
-    Transient peaks are aligned to the nearest beat subdivision when close
-    enough. Strong off-grid peaks are retained to preserve syncopation.
-    Difficulty spacing limits note density, and spectral flux classifies lanes.
+    ``subdivisions`` is the finest grid detected; each difficulty may use a
+    coarser one. ``density`` is the note threshold: lower values give more notes.
     """
-    if difficulty not in DIFFICULTY_MIN_GAP:
+    if difficulty not in LEVELS:
         raise ValueError(f"Unknown difficulty: {difficulty}")
     if subdivisions not in (1, 2, 4):
         raise ValueError("Subdivisions must be 1, 2, or 4.")
@@ -102,90 +361,45 @@ def make_chart(
     y = np.asarray(audio, dtype=np.float32).reshape(-1)
     if y.size == 0 or sr <= 0:
         raise ValueError("Audio data is empty or the sample rate is invalid.")
-    duration = float(y.size / sr)
-    if duration < 2.0:
+    if y.size / sr < 2.0:
         raise ValueError("Please upload at least two seconds of audio.")
 
-    _, percussive = librosa.effects.hpss(y)
-    onset_env = librosa.onset.onset_strength(
-        y=percussive, sr=sr, hop_length=HOP
-    ).astype(np.float32)
-    if onset_env.size < 4 or float(np.max(onset_env)) <= 1e-8:
+    features = analyze(y, sr)
+    if float(np.max(np.abs(y))) < 1e-4 or float(features.onset.max()) <= 1e-6:
         raise ValueError("No clear rhythmic onsets were found in this audio.")
 
-    reference = max(float(np.percentile(onset_env, 98)), 1e-8)
-    normalized = onset_env / reference
-    peak_distance = max(1, int(round(0.085 * sr / HOP)))
-    peak_frames = _local_peaks(normalized, peak_distance)
-    peak_floor = float(density)
-    strong_off_grid_floor = min(0.98, peak_floor + 0.18)
+    bpm, estimated_bpm = estimate_tempo(features, bpm_override)
+    beats, variable = beat_map(features, bpm)
+    downbeat = find_downbeat(features, beats)
+    swung = is_swung(features, beats)
 
-    bpm, phase, estimated_bpm = _tempo_and_phase(
-        onset_env, sr, HOP, bpm_override
-    )
-    beat_seconds = 60.0 / bpm
-    grid_step = beat_seconds / subdivisions
-    grid = np.arange(max(0.0, phase), duration, grid_step, dtype=np.float64)
-    frame_times = librosa.frames_to_time(
-        np.arange(len(normalized)), sr=sr, hop_length=HOP
-    )
+    level = LEVELS[difficulty]
+    density = float(density)
+    floor = 0.04 + 0.3 * density
+    rate_scale = float(np.clip(1.0 + (0.52 - density) * 1.2, 0.4, 1.6))
+    candidates = _candidates(features, beats, downbeat, subdivisions, swung, floor)
+    if not candidates:
+        raise ValueError("No clear rhythmic onsets were found in this audio.")
+    groups = _bar_groups(features, candidates)
+    selected = _select(features, candidates, groups, level, rate_scale)
+    if selected:
+        _assign_lanes(selected, groups, level)
+        if chords:
+            selected = _add_chords(selected, _lane_preferences(selected), level)
 
-    candidates: list[tuple[float, float, float | None]] = []
-    for frame in peak_frames:
-        strength = float(normalized[frame])
-        if strength < peak_floor:
-            continue
-        onset_time = float(frame_times[frame])
-        if onset_time < 0.08 or onset_time > duration - 0.04:
-            continue
-
-        grid_time: float | None = None
-        if grid.size:
-            nearest_grid = float(grid[int(np.argmin(np.abs(grid - onset_time)))])
-            if abs(nearest_grid - onset_time) <= min(0.14, grid_step * 0.32):
-                grid_time = nearest_grid
-        if grid_time is not None or strength >= strong_off_grid_floor:
-            candidates.append((onset_time, strength, grid_time))
-
-    candidates.sort(key=lambda item: item[0])
-    min_gap = DIFFICULTY_MIN_GAP[difficulty]
-    selected: list[tuple[float, float, float | None]] = []
-    for candidate in candidates:
-        if not selected or candidate[0] - selected[-1][0] >= min_gap:
-            selected.append(candidate)
-        elif candidate[1] > selected[-1][1]:
-            selected[-1] = candidate
-
-    band_flux = _lane_flux(y, sr, HOP)
-    notes = []
-    previous_lane = -1
+    duration = features.duration
     offset_seconds = float(offset_ms) / 1000.0
-
-    for index, (onset_time, strength, grid_time) in enumerate(selected):
-        frame = min(
-            band_flux.shape[1] - 1,
-            max(0, int(round(onset_time * sr / HOP))),
-        )
-        energies = band_flux[:, frame].astype(np.float64)
-        if float(np.max(energies)) <= 1e-12:
-            lane_index = index % len(LANES)
-        else:
-            adjusted = energies.copy()
-            if previous_lane >= 0:
-                adjusted[previous_lane] *= 0.94
-            lane_index = int(np.argmax(adjusted))
-        previous_lane = lane_index
-
-        chart_time = min(duration, max(0.0, onset_time + offset_seconds))
+    notes = []
+    for c in selected:
+        chart_time = min(duration, max(0.0, c.time + offset_seconds))
         notes.append({
             "time": round(chart_time, 4),
-            "lane": LANES[lane_index],
-            "lane_index": lane_index,
-            "confidence": round(min(1.0, strength), 3),
-            "beat": round(chart_time / beat_seconds, 3),
-            "source_grid_time": (
-                round(grid_time, 4) if grid_time is not None else None
-            ),
+            "lane": LANES[c.lane],
+            "lane_index": int(c.lane),
+            "confidence": round(min(1.0, c.strength), 3),
+            "beat": round(c.beat, 3),
+            "source_grid_time": None if c.grid_time is None else round(c.grid_time, 4),
+            "chord": c.chord,
         })
 
     return {
@@ -195,13 +409,15 @@ def make_chart(
             "duration": round(duration, 3),
             "bpm": round(bpm, 2),
             "estimated_bpm": round(estimated_bpm, 2),
-            "beat_phase": round(phase, 4),
+            "beat_phase": round(float(beats[0]), 4) if len(beats) else 0.0,
+            "tempo_drifts": variable,
+            "swing": swung,
             "offset_ms": float(offset_ms),
             "difficulty": difficulty,
             "subdivisions_per_beat": int(subdivisions),
             "lane_count": 3,
             "note_count": len(notes),
-            "generator": "RhythmGame transient-grid v2",
+            "generator": "RhythmGame beat-map v3",
         },
         "notes": notes,
     }

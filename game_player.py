@@ -1,14 +1,19 @@
 from __future__ import annotations
 
+import time
 from pathlib import Path
 from typing import Any
 
 import pygame
 
+from game_core import HIT_WINDOW, chord_lanes, find_hit, rate_hit
+
 WIDTH, HEIGHT = 1000, 760
 FPS = 120
 NOTE_SPEED = 360.0
-HIT_WINDOW = 0.19
+LEAD_IN = 2.0          # countdown before the music starts
+OFFSET_STEP = 0.01     # per press of [ or ]
+OFFSET_LIMIT = 0.30
 MISS_WINDOW = 0.20
 LANE_NAMES = ("LEFT", "MIDDLE", "RIGHT")
 LANE_KEYS = (
@@ -31,8 +36,11 @@ def _format_time(seconds: float) -> str:
     return f"{value // 60:02d}:{value % 60:02d}"
 
 
-def run_game(audio_path: Path, chart: dict[str, Any]) -> None:
-    """Play a chart synchronized to the MP3 playback clock."""
+def run_game(audio_path: Path, chart: dict[str, Any]) -> dict[str, int]:
+    """Play a chart synchronized to the MP3 playback clock.
+
+    Returns the hit statistics of the last run when the window is closed.
+    """
     pygame.init()
     pygame.display.set_caption("RhythmGame — Chart Test Player")
     screen = pygame.display.set_mode((WIDTH, HEIGHT), pygame.RESIZABLE)
@@ -61,11 +69,15 @@ def run_game(audio_path: Path, chart: dict[str, Any]) -> None:
     bpm = chart["metadata"].get("bpm")
     difficulty = chart["metadata"].get("difficulty", "Unknown")
     judged = [False] * len(notes)
+    chords = chord_lanes(notes)
 
     started = False
     paused = False
     finished = False
     last_song_time = 0.0
+    music_started = False
+    clock_origin = 0.0      # perf_counter value that corresponds to song time 0
+    timing_offset = 0.0     # player's latency correction, kept across replays
     score = 0
     combo = 0
     max_combo = 0
@@ -80,7 +92,7 @@ def run_game(audio_path: Path, chart: dict[str, Any]) -> None:
     running = True
 
     def reset_song() -> None:
-        nonlocal started, paused, finished, last_song_time
+        nonlocal started, paused, finished, last_song_time, music_started
         nonlocal score, combo, max_combo, hit_count, miss_count
         nonlocal perfect_count, good_count, judgement_text, judgement_until
         for index in range(len(judged)):
@@ -89,6 +101,7 @@ def run_game(audio_path: Path, chart: dict[str, Any]) -> None:
         started = False
         paused = False
         finished = False
+        music_started = False
         last_song_time = 0.0
         score = combo = max_combo = hit_count = miss_count = 0
         perfect_count = good_count = 0
@@ -96,7 +109,8 @@ def run_game(audio_path: Path, chart: dict[str, Any]) -> None:
         judgement_until = 0
 
     def current_song_time() -> float:
-        nonlocal last_song_time, finished
+        """Audio position in seconds; negative during the count-in."""
+        nonlocal last_song_time, finished, music_started, clock_origin
         if not started:
             return 0.0
         if paused:
@@ -104,36 +118,50 @@ def run_game(audio_path: Path, chart: dict[str, Any]) -> None:
         if finished:
             return duration
 
-        position_ms = pygame.mixer.music.get_pos()
-        if position_ms >= 0:
-            last_song_time = max(last_song_time, position_ms / 1000.0)
-        elif not pygame.mixer.music.get_busy():
-            finished = True
-            last_song_time = duration
+        now = time.perf_counter()
+        estimate = now - clock_origin
+        if not music_started:
+            if estimate >= 0:
+                pygame.mixer.music.play()
+                music_started = True
+                clock_origin = now
+                estimate = 0.0
+        else:
+            position_ms = pygame.mixer.music.get_pos()
+            if position_ms >= 0:
+                # The mixer position moves in buffer-sized steps. Follow it
+                # gently with a smooth timer so notes do not judder.
+                drift = position_ms / 1000.0 - estimate
+                correction = drift if abs(drift) > 0.08 else drift * 0.05
+                clock_origin -= correction
+                estimate += correction
+            elif not pygame.mixer.music.get_busy():
+                finished = True
+                estimate = duration
+        last_song_time = max(last_song_time, estimate)
         return min(last_song_time, duration)
 
     def start_song() -> None:
-        nonlocal started, paused, finished, last_song_time
-        pygame.mixer.music.play()
+        nonlocal started, paused, finished, last_song_time, music_started
+        nonlocal clock_origin
         started = True
         paused = False
         finished = False
-        last_song_time = 0.0
+        music_started = False
+        last_song_time = -LEAD_IN
+        clock_origin = time.perf_counter() + LEAD_IN
 
     def register_hit(lane: int, song_time: float) -> None:
         nonlocal score, combo, max_combo, hit_count
         nonlocal perfect_count, good_count, miss_count, judgement_text
         nonlocal judgement_color, judgement_until
 
-        candidates = [
-            (abs(note["time"] - song_time), index)
-            for index, note in enumerate(notes)
-            if not judged[index] and note["lane_index"] == lane
-            and abs(note["time"] - song_time) <= HIT_WINDOW
-        ]
         lane_flash_until[lane] = pygame.time.get_ticks() / 1000.0 + 0.13
+        note_index = find_hit(notes, judged, lane, song_time)
 
-        if not candidates:
+        if note_index is None:
+            if song_time < 0:
+                return  # tapping along during the count-in is harmless
             miss_count += 1
             combo = 0
             judgement_text = "MISS"
@@ -141,26 +169,18 @@ def run_game(audio_path: Path, chart: dict[str, Any]) -> None:
             judgement_until = pygame.time.get_ticks() + 520
             return
 
-        error, note_index = min(candidates)
         judged[note_index] = True
         hit_count += 1
         combo += 1
         max_combo = max(max_combo, combo)
 
-        if error <= 0.075:
-            score += 1000
+        judgement_text, points = rate_hit(notes[note_index]["time"] - song_time)
+        score += points
+        if judgement_text == "PERFECT":
             perfect_count += 1
-            judgement_text = "PERFECT"
             judgement_color = PERFECT
-        elif error <= 0.135:
-            score += 700
-            good_count += 1
-            judgement_text = "GREAT"
-            judgement_color = GOOD
         else:
-            score += 400
             good_count += 1
-            judgement_text = "GOOD"
             judgement_color = GOOD
         judgement_until = pygame.time.get_ticks() + 520
 
@@ -176,6 +196,8 @@ def run_game(audio_path: Path, chart: dict[str, Any]) -> None:
             now_ticks = pygame.time.get_ticks()
             now_seconds = now_ticks / 1000.0
             song_time = current_song_time()
+            # What the player hears right now, after their latency correction.
+            chart_time = song_time - timing_offset
 
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
@@ -190,23 +212,31 @@ def run_game(audio_path: Path, chart: dict[str, Any]) -> None:
                         elif not started:
                             start_song()
                         elif paused:
-                            pygame.mixer.music.unpause()
+                            if music_started:
+                                pygame.mixer.music.unpause()
+                            clock_origin = time.perf_counter() - last_song_time
                             paused = False
                         else:
                             last_song_time = song_time
                             pygame.mixer.music.pause()
                             paused = True
+                    elif event.key in (pygame.K_LEFTBRACKET, pygame.K_RIGHTBRACKET):
+                        step = OFFSET_STEP if event.key == pygame.K_RIGHTBRACKET else -OFFSET_STEP
+                        timing_offset = round(max(
+                            -OFFSET_LIMIT, min(OFFSET_LIMIT, timing_offset + step)
+                        ), 2)
+                        chart_time = song_time - timing_offset
                     elif event.key == pygame.K_r and finished:
                         reset_song()
                     elif started and not paused and not finished:
                         for lane, keys in enumerate(LANE_KEYS):
                             if event.key in keys:
-                                register_hit(lane, song_time)
+                                register_hit(lane, chart_time)
                                 break
 
             if started and not paused and not finished:
                 for index, note in enumerate(notes):
-                    if not judged[index] and song_time > note["time"] + MISS_WINDOW:
+                    if not judged[index] and chart_time > note["time"] + MISS_WINDOW:
                         judged[index] = True
                         miss_count += 1
                         combo = 0
@@ -214,8 +244,15 @@ def run_game(audio_path: Path, chart: dict[str, Any]) -> None:
                         judgement_color = MISS
                         judgement_until = now_ticks + 520
 
-                if not pygame.mixer.music.get_busy() and song_time >= duration - 0.25:
+                if (music_started and not pygame.mixer.music.get_busy()
+                        and song_time >= duration - 0.25):
                     finished = True
+
+            if finished and not all(judged):
+                # Notes still waiting when the audio ends count as missed.
+                miss_count += judged.count(False)
+                judged[:] = [True] * len(judged)
+                combo = 0
 
             screen.fill(BACKGROUND)
             pygame.draw.rect(screen, PANEL, (0, 0, width, 88))
@@ -257,7 +294,7 @@ def run_game(audio_path: Path, chart: dict[str, Any]) -> None:
                 )
                 draw_text(LANE_NAMES[lane], font_small, LANE_COLORS[lane],
                           (lane_centers[lane], hit_y + 78))
-                draw_text(("A / ←", "S / ↓", "D / →")[lane], font_tiny, MUTED,
+                draw_text(("A / Left", "S / Down", "D / Right")[lane], font_tiny, MUTED,
                           (lane_centers[lane], hit_y + 101))
 
                 flash = now_seconds < lane_flash_until[lane]
@@ -270,10 +307,24 @@ def run_game(audio_path: Path, chart: dict[str, Any]) -> None:
 
             if started:
                 visible_seconds = (hit_y - top_y + 60) / NOTE_SPEED
+                # Keep falling notes inside the lanes, clear of the score bar.
+                screen.set_clip(pygame.Rect(0, top_y, width, height - top_y))
+                for shared_time, used in chords.items():
+                    remaining = shared_time - chart_time
+                    waiting = any(
+                        not judged[i] for i, n in enumerate(notes)
+                        if n["time"] == shared_time
+                    )
+                    if waiting and -0.24 <= remaining <= visible_seconds:
+                        y = int(hit_y - remaining * NOTE_SPEED)
+                        pygame.draw.line(
+                            screen, TEXT, (lane_centers[used[0]], y),
+                            (lane_centers[used[-1]], y), 6,
+                        )
                 for index, note in enumerate(notes):
                     if judged[index]:
                         continue
-                    remaining = note["time"] - song_time
+                    remaining = note["time"] - chart_time
                     if remaining > visible_seconds or remaining < -0.24:
                         continue
                     lane = note["lane_index"]
@@ -286,6 +337,7 @@ def run_game(audio_path: Path, chart: dict[str, Any]) -> None:
                         screen, (245, 248, 255), note_rect.inflate(-10, -8),
                         1, border_radius=6,
                     )
+                screen.set_clip(None)
 
             accuracy = (hit_count / max(1, hit_count + miss_count)) * 100
             draw_text(f"SCORE  {score:,}", font_small, TEXT, (center_x - 260, 137))
@@ -325,10 +377,19 @@ def run_game(audio_path: Path, chart: dict[str, Any]) -> None:
                     draw_text("Press SPACE to play again  •  ESC to close",
                               font_small, MUTED, (center_x, height // 2 + 110))
 
+            if started and not paused and song_time < 0:
+                draw_text(str(int(-song_time) + 1), font_title, TEXT,
+                          (center_x, height // 2 - 90))
             draw_text(f"{_format_time(song_time)} / {_format_time(duration)}",
                       font_tiny, MUTED, (center_x, height - 22))
+            draw_text(f"Timing {timing_offset * 1000:+.0f} ms   [ / ]",
+                      font_tiny, MUTED, (width - 115, height - 22))
             pygame.display.flip()
     finally:
         pygame.mixer.music.stop()
         pygame.mixer.music.unload()
         pygame.quit()
+    return {
+        "hits": hit_count, "misses": miss_count, "perfect": perfect_count,
+        "good": good_count, "score": score, "max_combo": max_combo,
+    }

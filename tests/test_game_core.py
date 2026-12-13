@@ -3,7 +3,9 @@ from pathlib import Path
 
 import pytest
 
-from game_core import ChartLoadError, find_chart_path, load_chart
+from game_core import (
+    ChartLoadError, chord_lanes, find_chart_path, find_hit, load_chart, rate_hit,
+)
 
 
 def make_chart(path: Path, notes=None):
@@ -79,3 +81,31 @@ def test_rejects_non_finite_time(tmp_path):
     make_chart(chart_path, notes=[{"time": float("nan"), "lane": "left"}])
     with pytest.raises(ChartLoadError, match="invalid time"):
         load_chart(chart_path)
+
+
+def _note(time, lane):
+    return {"time": time, "lane_index": lane}
+
+
+def test_late_press_on_a_fast_repeat_takes_the_earlier_note():
+    notes = [_note(1.00, 0), _note(1.22, 0)]
+    assert find_hit(notes, [False, False], 0, 1.13) == 0
+    assert find_hit(notes, [True, False], 0, 1.13) == 1
+
+
+def test_stray_press_and_wrong_lane_match_nothing():
+    notes = [_note(1.0, 0)]
+    assert find_hit(notes, [False], 1, 1.0) is None
+    assert find_hit(notes, [False], 0, 1.5) is None
+    assert find_hit(notes, [False], 0, 0.5) is None
+
+
+def test_rates_timing_error():
+    assert rate_hit(-0.05) == ("PERFECT", 1000)
+    assert rate_hit(0.10) == ("GREAT", 700)
+    assert rate_hit(0.17) == ("GOOD", 400)
+
+
+def test_finds_chords():
+    notes = [_note(1.0, 2), _note(1.0, 0), _note(2.0, 1)]
+    assert chord_lanes(notes) == {1.0: [0, 2]}

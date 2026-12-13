@@ -9,6 +9,11 @@ LANES = ("left", "middle", "right")
 LANE_INDEX = {name: index for index, name in enumerate(LANES)}
 
 
+HIT_WINDOW = 0.19
+PERFECT_WINDOW = 0.075
+GREAT_WINDOW = 0.135
+
+
 class ChartLoadError(ValueError):
     """Raised when a chart file is missing or does not match the game format."""
 
@@ -111,3 +116,41 @@ def load_chart(chart_path: str | Path) -> dict[str, Any]:
         },
         "notes": notes,
     }
+
+
+def find_hit(
+    notes: list[dict[str, Any]], judged: list[bool], lane: int, song_time: float
+) -> int | None:
+    """Return the note a key press belongs to, or None for a stray press.
+
+    The earliest waiting note wins, so a slightly late press on a fast repeat
+    is not handed to the following note. ``notes`` must be sorted by time.
+    """
+    for index, note in enumerate(notes):
+        if note["time"] > song_time + HIT_WINDOW:
+            break
+        if (
+            not judged[index]
+            and note["lane_index"] == lane
+            and note["time"] >= song_time - HIT_WINDOW
+        ):
+            return index
+    return None
+
+
+def rate_hit(error_seconds: float) -> tuple[str, int]:
+    """Return the judgement name and points for a timing error."""
+    error = abs(error_seconds)
+    if error <= PERFECT_WINDOW:
+        return "PERFECT", 1000
+    if error <= GREAT_WINDOW:
+        return "GREAT", 700
+    return "GOOD", 400
+
+
+def chord_lanes(notes: list[dict[str, Any]]) -> dict[float, list[int]]:
+    """Map each time shared by two or more notes to the lanes it uses."""
+    lanes: dict[float, list[int]] = {}
+    for note in notes:
+        lanes.setdefault(note["time"], []).append(note["lane_index"])
+    return {time: sorted(used) for time, used in lanes.items() if len(used) > 1}

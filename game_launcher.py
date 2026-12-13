@@ -17,6 +17,8 @@ def run_self_test() -> int:
 
     import pygame
 
+    import game_player  # noqa: F401  (fails here if the package is incomplete)
+
     pygame.init()
     try:
         with tempfile.TemporaryDirectory(prefix="rhythmgame-smoke-") as folder:

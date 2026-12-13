@@ -24,7 +24,9 @@ The standalone **RhythmGame Player** runs generated charts against their origina
 2. Run the player and choose the MP3 in the file dialog. It automatically loads the matching JSON beside it. A plain `My Song.json` is also accepted as a fallback.
 3. Press **Space** to start or pause the song.
 4. Tap **A / S / D** for left / middle / right. The **Left / Down / Right** arrow keys work too.
-5. The game shows falling notes, Perfect / Great / Good / Miss feedback, score, combo, and accuracy. Press **Space** after the song to replay; press **Esc** to close.
+5. A short count-in comes first. Notes joined by a white bar are chords: press both keys together.
+6. If the notes feel out of step with what you hear, press **[** or **]** to shift them by 10 ms. Press **]** if the music sounds later than the notes (common with Bluetooth audio). The setting lasts until you close the player.
+7. The game shows falling notes, Perfect / Great / Good / Miss feedback, score, combo, and accuracy. Press **Space** after the song to replay; press **Esc** to close.
 
 ### Download the Windows player
 

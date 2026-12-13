@@ -62,6 +62,8 @@ jobs:
           4. Choose the MP3. The matching JSON is loaded automatically.
           5. Press SPACE to start or pause.
           6. Tap A / S / D for left / middle / right (arrow keys also work).
+             Notes joined by a white bar are chords: press both together.
+             If hits feel early or late, adjust with [ and ].
           7. Press ESC to close. At the end, SPACE restarts the song.
 
           The EXE and _internal folder must stay together.

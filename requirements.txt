@@ -1,0 +1,5 @@
+streamlit>=1.38
+librosa>=0.10.2
+numpy>=1.26
+pandas>=2.1
+soundfile>=0.12

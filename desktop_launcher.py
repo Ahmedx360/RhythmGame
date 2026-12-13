@@ -11,6 +11,14 @@ import webbrowser
 from pathlib import Path
 
 
+def configure_streamlit_environment() -> None:
+    """Make frozen PyInstaller builds run in production mode."""
+    # Streamlit detects frozen installs as development environments unless
+    # explicitly overridden. In that mode it rejects a custom server.port.
+    os.environ["STREAMLIT_GLOBAL_DEVELOPMENT_MODE"] = "false"
+    os.environ["STREAMLIT_BROWSER_GATHER_USAGE_STATS"] = "false"
+
+
 def resource_path(relative_path: str) -> Path:
     """Resolve a bundled resource in development and in a PyInstaller build."""
     bundle_root = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
@@ -61,8 +69,16 @@ def run_self_test() -> int:
     import pandas
     import soundfile
     import streamlit
+    from streamlit import config as st_config
+
+    development_mode = st_config.get_option("global.developmentMode")
+    if development_mode is not False:
+        raise RuntimeError(
+            "Streamlit development mode must be disabled in the frozen app."
+        )
 
     print("RhythmGame Chart Lab package smoke test passed.")
+    print(f"Streamlit development mode: {development_mode}")
     print(f"Streamlit: {streamlit.__version__}")
     print(f"librosa: {librosa.__version__}")
     print(f"NumPy: {numpy.__version__}")
@@ -73,6 +89,10 @@ def run_self_test() -> int:
 
 
 def main() -> int:
+    # Must be set before importing Streamlit. The explicit App.run config
+    # below provides a second override at server startup.
+    configure_streamlit_environment()
+
     if "--self-test" in sys.argv:
         return run_self_test()
 
@@ -102,6 +122,7 @@ def main() -> int:
 
     app = st.App(str(app_file))
     app.run(config={
+        "global.developmentMode": False,
         "server.headless": True,
         "server.address": host,
         "server.port": port,

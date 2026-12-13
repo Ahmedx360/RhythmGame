@@ -1,0 +1,79 @@
+name: Build Windows rhythm game player
+
+on:
+  push:
+    branches:
+      - feature/mp3-chart-generator
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-player:
+    runs-on: windows-2022
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install player and packaging dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "pygame>=2.6,<3" "pyinstaller>=6.10,<7"
+
+      - name: Run source checks
+        shell: pwsh
+        run: |
+          python -m compileall -q game_core.py game_player.py game_launcher.py
+          python -m pip install pytest
+          python -m pytest -q tests/test_game_core.py
+
+      - name: Build Windows player
+        shell: pwsh
+        run: |
+          python -m PyInstaller --noconfirm --clean --onedir --windowed --name RhythmGamePlayer --hidden-import game_core --hidden-import game_player --collect-all pygame game_launcher.py
+
+      - name: Smoke test packaged player
+        shell: pwsh
+        run: |
+          $env:SDL_VIDEODRIVER = "dummy"
+          $env:SDL_AUDIODRIVER = "dummy"
+          $process = Start-Process -FilePath ".\dist\RhythmGamePlayer\RhythmGamePlayer.exe" -ArgumentList "--self-test" -Wait -PassThru -WindowStyle Hidden
+          if ($process.ExitCode -ne 0) {
+            throw "The packaged RhythmGame Player failed its smoke test (exit code $($process.ExitCode))."
+          }
+
+      - name: Add Windows instructions and create ZIP
+        shell: pwsh
+        run: |
+          @'
+          RhythmGame Player — Windows x64
+
+          1. Put each MP3 beside its generated chart JSON.
+             Example: My Song.mp3 + My Song.chart.json
+          2. Extract this ZIP to a normal folder.
+          3. Double-click RhythmGamePlayer.exe.
+          4. Choose the MP3. The matching JSON is loaded automatically.
+          5. Press SPACE to start or pause.
+          6. Tap A / S / D for left / middle / right (arrow keys also work).
+          7. Press ESC to close. At the end, SPACE restarts the song.
+
+          The EXE and _internal folder must stay together.
+          No Python installation is required.
+          '@ | Set-Content -Encoding utf8 ".\dist\RhythmGamePlayer\README-Windows.txt"
+
+          Compress-Archive -Path ".\dist\RhythmGamePlayer\*" -DestinationPath ".\dist\RhythmGamePlayer-Windows-x64.zip" -CompressionLevel Optimal
+
+      - name: Upload Windows player
+        uses: actions/upload-artifact@v4
+        with:
+          name: RhythmGamePlayer-Windows-x64
+          path: dist/RhythmGamePlayer-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 30

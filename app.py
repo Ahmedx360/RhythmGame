@@ -1,0 +1,121 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pandas as pd
+import streamlit as st
+
+from audio_io import load_uploaded_audio
+from chart_generator import LANES, make_chart
+
+
+st.set_page_config(page_title="RhythmGame Chart Lab", page_icon="🎵", layout="wide")
+st.title("🎵 RhythmGame — MP3 Chart Lab")
+st.write(
+    "Turn a song into a first-pass three-lane tapping chart. "
+    "The result is editable/exportable data, not a final hand-authored chart."
+)
+st.info(
+    "Best results: clear drums and a steady pulse. Automatic beat/onset "
+    "detection is an assistive draft; listen and adjust the chart before "
+    "using it in a game."
+)
+
+uploaded = st.file_uploader(
+    "Choose an MP3 or audio file",
+    type=["mp3", "wav", "ogg", "flac", "m4a"],
+)
+if uploaded:
+    st.audio(uploaded)
+    with st.expander("Chart generation settings", expanded=True):
+        c1, c2, c3 = st.columns(3)
+        difficulty = c1.selectbox("Difficulty", ["Easy", "Normal", "Hard"], index=1)
+        subdivisions = c2.selectbox(
+            "Grid subdivisions per beat",
+            [1, 2, 4],
+            index=1,
+            help="1 = quarter notes, 2 = eighth notes, 4 = sixteenth notes.",
+        )
+        density = c3.slider(
+            "Onset sensitivity",
+            0.15,
+            0.90,
+            0.52,
+            0.01,
+            help="Lower values create more notes; higher values are sparser.",
+        )
+        c4, c5 = st.columns(2)
+        bpm_override_text = c4.text_input("BPM override (blank = automatic)", "")
+        offset_ms = c5.slider(
+            "Timing offset (ms)",
+            -250,
+            250,
+            0,
+            5,
+            help="Positive values move notes later.",
+        )
+
+    if st.button("Analyze song and generate chart", type="primary"):
+        try:
+            with st.spinner("Analyzing rhythm, beat grid and frequency bands…"):
+                audio, sample_rate = load_uploaded_audio(uploaded)
+                bpm_override = (
+                    float(bpm_override_text) if bpm_override_text.strip() else None
+                )
+                chart = make_chart(
+                    audio,
+                    sample_rate,
+                    difficulty,
+                    subdivisions,
+                    bpm_override,
+                    offset_ms,
+                    density,
+                )
+                st.session_state["chart"] = chart
+                st.session_state["audio_name"] = uploaded.name
+        except Exception as exc:
+            st.error(f"Could not analyze this file: {exc}")
+
+if "chart" in st.session_state:
+    chart = st.session_state["chart"]
+    metadata = chart["metadata"]
+    st.subheader("Generated chart")
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Detected BPM", metadata["bpm"])
+    m2.metric("Notes", metadata["note_count"])
+    m3.metric("Duration", f'{metadata["duration"]:.1f}s')
+    m4.metric("Difficulty", metadata["difficulty"])
+
+    notes_df = pd.DataFrame(chart["notes"])
+    if not notes_df.empty:
+        st.dataframe(
+            notes_df[["time", "lane", "confidence", "beat", "source_grid_time"]],
+            use_container_width=True,
+            hide_index=True,
+        )
+        lane_counts = notes_df["lane"].value_counts().reindex(LANES, fill_value=0)
+        st.bar_chart(lane_counts)
+    else:
+        st.warning(
+            "No notes passed the current threshold. Try lowering onset "
+            "sensitivity or changing subdivisions."
+        )
+
+    base_name = Path(st.session_state.get("audio_name", "song")).stem
+    st.download_button(
+        "Download chart JSON",
+        json.dumps(chart, indent=2),
+        file_name=f"{base_name}.chart.json",
+        mime="application/json",
+    )
+    if not notes_df.empty:
+        csv_bytes = notes_df[
+            ["time", "lane", "lane_index", "confidence", "beat", "source_grid_time"]
+        ].to_csv(index=False).encode("utf-8")
+        st.download_button(
+            "Download notes CSV",
+            csv_bytes,
+            file_name=f"{base_name}.notes.csv",
+            mime="text/csv",
+        )

@@ -30,14 +30,14 @@ jobs:
       - name: Run source checks
         shell: pwsh
         run: |
-          python -m compileall -q game_core.py game_player.py game_launcher.py
+          python -m compileall -q game_core.py game_player.py game_launcher.py controller_config.py gamepad.py
           python -m pip install pytest
-          python -m pytest -q tests/test_game_core.py
+          python -m pytest -q tests/test_game_core.py tests/test_controller_config.py
 
       - name: Build Windows player
         shell: pwsh
         run: |
-          python -m PyInstaller --noconfirm --clean --onedir --windowed --name RhythmGamePlayer --hidden-import game_core --hidden-import game_player --collect-all pygame game_launcher.py
+          python -m PyInstaller --noconfirm --clean --onedir --windowed --name RhythmGamePlayer --hidden-import game_core --hidden-import game_player --hidden-import controller_config --hidden-import gamepad --collect-all pygame game_launcher.py
 
       - name: Smoke test packaged player
         shell: pwsh
@@ -64,6 +64,10 @@ jobs:
           6. Tap A / S / D for left / middle / right (arrow keys also work).
              Notes joined by a white bar are chords: press both together.
              If hits feel early or late, adjust with [ and ].
+
+          Xbox controller: Menu starts and pauses; D-pad Left/Down/Right or
+          X/A/B hit the lanes. Press Y (or F1) before playing or while paused
+          to change buttons.
           7. Press ESC to close. At the end, SPACE restarts the song.
 
           The EXE and _internal folder must stay together.

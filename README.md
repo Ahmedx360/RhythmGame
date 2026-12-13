@@ -28,6 +28,20 @@ The standalone **RhythmGame Player** runs generated charts against their origina
 6. If the notes feel out of step with what you hear, press **[** or **]** to shift them by 10 ms. Press **]** if the music sounds later than the notes (common with Bluetooth audio). The setting lasts until you close the player.
 7. The game shows falling notes, Perfect / Great / Good / Miss feedback, score, combo, and accuracy. Press **Space** after the song to replay; press **Esc** to close.
 
+### Xbox controller
+
+Plug in or pair the controller before or after opening the player.
+
+| Action | Default buttons |
+|---|---|
+| Left / middle / right lane | D-pad Left / Down / Right, or X / A / B |
+| Start / pause | Menu |
+| Timing -10 / +10 ms (before playing or paused) | LB / RB |
+| Button setup (before playing or paused) | Y (keyboard: F1) |
+| Quit (before playing or paused) | View |
+
+In button setup, pick an action with the D-pad, press **A**, then press the button you want. Any button, trigger or stick direction works, and each action can have two. If the button was already in use, the two actions swap. **X** clears a slot, **B** closes. Your choices are saved to `%APPDATA%\RhythmGame\controller.json`.
+
 ### Download the Windows player
 
 Open the repository's **Actions** tab, select **Build Windows rhythm game player**, open the latest successful run, and download the `RhythmGamePlayer-Windows-x64` artifact. Extract the ZIP completely, then run `RhythmGamePlayer.exe`. Keep the EXE and its `_internal` folder together. No Python installation is required.

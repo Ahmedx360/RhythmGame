@@ -6,7 +6,12 @@ from typing import Any
 
 import pygame
 
+from controller_config import (
+    ACTIONS, LANE_ACTIONS, SetupMenu, action_for, config_path, describe,
+    load_bindings, save_bindings,
+)
 from game_core import HIT_WINDOW, chord_lanes, find_hit, rate_hit
+from gamepad import Gamepads
 
 WIDTH, HEIGHT = 1000, 760
 FPS = 120
@@ -29,6 +34,20 @@ MUTED = (142, 153, 180)
 PERFECT = (255, 221, 115)
 GOOD = (100, 225, 175)
 MISS = (255, 105, 125)
+
+
+# Fixed controls for the setup screen, so bad bindings can never lock it.
+MENU_KEYS = {
+    pygame.K_UP: "up", pygame.K_DOWN: "down", pygame.K_LEFT: "left",
+    pygame.K_RIGHT: "right", pygame.K_RETURN: "select",
+    pygame.K_DELETE: "clear", pygame.K_BACKSPACE: "clear",
+    pygame.K_ESCAPE: "back", pygame.K_F1: "back",
+}
+MENU_BUTTONS = {
+    "dpup": "up", "dpdown": "down", "dpleft": "left", "dpright": "right",
+    "lefty-": "up", "lefty+": "down", "leftx-": "left", "leftx+": "right",
+    "a": "select", "x": "clear", "b": "back", "start": "back",
+}
 
 
 def _format_time(seconds: float) -> str:
@@ -90,6 +109,10 @@ def run_game(audio_path: Path, chart: dict[str, Any]) -> dict[str, int]:
     judgement_until = 0
     lane_flash_until = [0.0, 0.0, 0.0]
     running = True
+    pads = Gamepads()
+    bindings_file = config_path()
+    bindings = load_bindings(bindings_file)
+    menu: SetupMenu | None = None
 
     def reset_song() -> None:
         nonlocal started, paused, finished, last_song_time, music_started
@@ -188,6 +211,102 @@ def run_game(audio_path: Path, chart: dict[str, Any]) -> dict[str, int]:
         surface = font.render(value, True, color)
         screen.blit(surface, surface.get_rect(center=center))
 
+    def toggle_play(song_time: float) -> None:
+        """Start, pause, resume or replay, depending on the current state."""
+        nonlocal paused, clock_origin, last_song_time
+        if finished:
+            reset_song()
+            start_song()
+        elif not started:
+            start_song()
+        elif paused:
+            if music_started:
+                pygame.mixer.music.unpause()
+            clock_origin = time.perf_counter() - last_song_time
+            paused = False
+        else:
+            last_song_time = song_time
+            pygame.mixer.music.pause()
+            paused = True
+
+    def shift_timing(step: float) -> None:
+        nonlocal timing_offset
+        timing_offset = round(
+            max(-OFFSET_LIMIT, min(OFFSET_LIMIT, timing_offset + step)), 2
+        )
+
+    def open_menu() -> None:
+        nonlocal menu
+        menu = SetupMenu(bindings)
+
+    def close_menu() -> None:
+        nonlocal menu, judgement_text, judgement_color, judgement_until
+        if menu.changed and not save_bindings(bindings_file, bindings):
+            judgement_text = "COULD NOT SAVE BUTTONS"
+            judgement_color = MISS
+            judgement_until = pygame.time.get_ticks() + 2000
+        menu = None
+
+    def on_button(name: str, song_time: float) -> None:
+        nonlocal running
+        if menu is not None:
+            if menu.capturing:
+                menu.capture(name)
+            elif name in MENU_BUTTONS:
+                menu.command(MENU_BUTTONS[name], time.perf_counter())
+            return
+        action = action_for(bindings, name)
+        playing = started and not paused and not finished
+        if action in LANE_ACTIONS:
+            if playing:
+                register_hit(LANE_ACTIONS.index(action), song_time - timing_offset)
+        elif action == "start":
+            toggle_play(song_time)
+        elif not playing:  # these never interrupt a song by accident
+            if action == "offset_down":
+                shift_timing(-OFFSET_STEP)
+            elif action == "offset_up":
+                shift_timing(OFFSET_STEP)
+            elif action == "setup":
+                open_menu()
+            elif action == "quit":
+                running = False
+
+    def draw_menu(width: int, height: int) -> None:
+        center_x = width // 2
+        screen.fill(BACKGROUND)
+        draw_text("CONTROLLER BUTTONS", font_title, TEXT, (center_x, 55))
+        status = "Controller connected" if pads.connected else "No controller detected"
+        draw_text(status, font_small, GOOD if pads.connected else MISS, (center_x, 95))
+        draw_text("Button 1", font_small, MUTED, (center_x + 40, 135))
+        draw_text("Button 2", font_small, MUTED, (center_x + 220, 135))
+        labels = [label for _, label in ACTIONS] + ["Reset to defaults", "Done"]
+        for row, label in enumerate(labels):
+            y = 175 + row * 42
+            selected = row == menu.row
+            if selected:
+                pygame.draw.rect(screen, PANEL, (center_x - 320, y - 19, 640, 38),
+                                 border_radius=8)
+            draw_text(label, font_medium, TEXT if selected else MUTED, (center_x - 190, y))
+            if row >= len(ACTIONS):
+                continue
+            for slot, name in enumerate(bindings[ACTIONS[row][0]]):
+                x = center_x + 40 + slot * 180
+                active = selected and slot == menu.slot
+                if active:
+                    pygame.draw.rect(screen, LANE_COLORS[0], (x - 80, y - 17, 160, 34),
+                                     2, border_radius=7)
+                if active and menu.capturing:
+                    text, color = "Press a button...", PERFECT
+                else:
+                    text = describe({"one": [name]}, "one")
+                    color = TEXT
+                draw_text(text, font_small, color, (x, y))
+        draw_text(menu.message, font_small, PERFECT, (center_x, height - 90))
+        draw_text("D-pad / arrows: move    A / Enter: change    X / Delete: clear",
+                  font_small, MUTED, (center_x, height - 55))
+        draw_text("B / Esc: close", font_small, MUTED, (center_x, height - 28))
+
     try:
         while running:
             clock.tick(FPS)
@@ -199,40 +318,45 @@ def run_game(audio_path: Path, chart: dict[str, Any]) -> dict[str, int]:
             # What the player hears right now, after their latency correction.
             chart_time = song_time - timing_offset
 
+            if menu is not None:
+                menu.tick(time.perf_counter())
+
             for event in pygame.event.get():
+                kind, button = pads.handle(event)
                 if event.type == pygame.QUIT:
                     running = False
+                elif kind == "press":
+                    on_button(button, song_time)
+                elif kind == "removed":
+                    if started and not paused and not finished:
+                        toggle_play(song_time)  # pause until it is back
                 elif event.type == pygame.KEYDOWN:
-                    if event.key == pygame.K_ESCAPE:
+                    playing = started and not paused and not finished
+                    if menu is not None:
+                        if event.key in MENU_KEYS:
+                            menu.command(MENU_KEYS[event.key], time.perf_counter())
+                    elif event.key == pygame.K_ESCAPE:
                         running = False
                     elif event.key == pygame.K_SPACE:
-                        if finished:
-                            reset_song()
-                            start_song()
-                        elif not started:
-                            start_song()
-                        elif paused:
-                            if music_started:
-                                pygame.mixer.music.unpause()
-                            clock_origin = time.perf_counter() - last_song_time
-                            paused = False
-                        else:
-                            last_song_time = song_time
-                            pygame.mixer.music.pause()
-                            paused = True
-                    elif event.key in (pygame.K_LEFTBRACKET, pygame.K_RIGHTBRACKET):
-                        step = OFFSET_STEP if event.key == pygame.K_RIGHTBRACKET else -OFFSET_STEP
-                        timing_offset = round(max(
-                            -OFFSET_LIMIT, min(OFFSET_LIMIT, timing_offset + step)
-                        ), 2)
-                        chart_time = song_time - timing_offset
+                        toggle_play(song_time)
+                    elif event.key == pygame.K_F1 and not playing:
+                        open_menu()
+                    elif event.key == pygame.K_LEFTBRACKET:
+                        shift_timing(-OFFSET_STEP)
+                    elif event.key == pygame.K_RIGHTBRACKET:
+                        shift_timing(OFFSET_STEP)
                     elif event.key == pygame.K_r and finished:
                         reset_song()
-                    elif started and not paused and not finished:
+                    elif playing:
                         for lane, keys in enumerate(LANE_KEYS):
                             if event.key in keys:
-                                register_hit(lane, chart_time)
+                                register_hit(lane, song_time - timing_offset)
                                 break
+
+                if menu is not None and menu.closed:
+                    close_menu()
+
+            chart_time = song_time - timing_offset
 
             if started and not paused and not finished:
                 for index, note in enumerate(notes):
@@ -294,8 +418,11 @@ def run_game(audio_path: Path, chart: dict[str, Any]) -> dict[str, int]:
                 )
                 draw_text(LANE_NAMES[lane], font_small, LANE_COLORS[lane],
                           (lane_centers[lane], hit_y + 78))
-                draw_text(("A / Left", "S / Down", "D / Right")[lane], font_tiny, MUTED,
-                          (lane_centers[lane], hit_y + 101))
+                controls = (
+                    describe(bindings, LANE_ACTIONS[lane]) if pads.connected
+                    else ("A / Left", "S / Down", "D / Right")[lane]
+                )
+                draw_text(controls, font_tiny, MUTED, (lane_centers[lane], hit_y + 101))
 
                 flash = now_seconds < lane_flash_until[lane]
                 ring_color = TEXT if flash else LANE_COLORS[lane]
@@ -360,6 +487,13 @@ def run_game(audio_path: Path, chart: dict[str, Any]) -> dict[str, int]:
                               font_small, MUTED, (center_x, height // 2 + 42))
                     draw_text(f"{len(notes)} notes  •  {difficulty}  •  {bpm_label}",
                               font_small, TEXT, (center_x, height // 2 + 84))
+                    hint = (
+                        f"Controller: {describe(bindings, 'start')} to start, "
+                        f"{describe(bindings, 'setup')} to change buttons"
+                        if pads.connected else "F1: controller button setup"
+                    )
+                    draw_text(hint, font_small, GOOD if pads.connected else MUTED,
+                              (center_x, height // 2 + 118))
                 elif paused:
                     draw_text("PAUSED", font_title, TEXT, (center_x, height // 2 - 20))
                     draw_text("Press SPACE to resume", font_medium, GOOD,
@@ -384,8 +518,13 @@ def run_game(audio_path: Path, chart: dict[str, Any]) -> dict[str, int]:
                       font_tiny, MUTED, (center_x, height - 22))
             draw_text(f"Timing {timing_offset * 1000:+.0f} ms   [ / ]",
                       font_tiny, MUTED, (width - 115, height - 22))
+            if menu is not None:
+                draw_menu(width, height)
             pygame.display.flip()
     finally:
+        if menu is not None:
+            close_menu()
+        pads.close()
         pygame.mixer.music.stop()
         pygame.mixer.music.unload()
         pygame.quit()

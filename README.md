@@ -14,6 +14,31 @@ The executable starts a local Streamlit server and opens the app in your browser
 
 The build is a Windows x64 application. It bundles Python, the chart generator, audio dependencies, and FFmpeg. The audio analysis runs locally on your PC.
 
+## Windows rhythm-game test player
+
+The standalone **RhythmGame Player** runs generated charts against their original MP3 files.
+
+1. Put the MP3 and chart JSON in the same folder. The preferred matching names are:
+   - `My Song.mp3`
+   - `My Song.chart.json`
+2. Run the player and choose the MP3 in the file dialog. It automatically loads the matching JSON beside it. A plain `My Song.json` is also accepted as a fallback.
+3. Press **Space** to start or pause the song.
+4. Tap **A / S / D** for left / middle / right. The **Left / Down / Right** arrow keys work too.
+5. The game shows falling notes, Perfect / Great / Good / Miss feedback, score, combo, and accuracy. Press **Space** after the song to replay; press **Esc** to close.
+
+### Download the Windows player
+
+Open the repository's **Actions** tab, select **Build Windows rhythm game player**, open the latest successful run, and download the `RhythmGamePlayer-Windows-x64` artifact. Extract the ZIP completely, then run `RhythmGamePlayer.exe`. Keep the EXE and its `_internal` folder together. No Python installation is required.
+
+### Run the player from source
+
+```bash
+python -m pip install -r game-requirements.txt
+python game_launcher.py
+```
+
+The player uses the MP3 playback clock to schedule notes, so falling-note timing is not tied to the computer's frame rate. The initial test build supports three tap lanes; holds, swipes, and chart editing are not implemented yet.
+
 ## Build the EXE yourself
 
 The Windows packaging workflow is `.github/workflows/build-windows.yml`. It builds on a Windows GitHub Actions runner, smoke-tests the frozen executable, and uploads a ZIP artifact. Pushes to `feature/mp3-chart-generator` trigger a build; it can also be started manually from the Actions tab.

@@ -1,0 +1,100 @@
+name: Build Windows executable
+
+on:
+  push:
+    branches:
+      - feature/mp3-chart-generator
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-2022
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install application and packaging dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip install "pyinstaller>=6.10,<7"
+
+      - name: Build Windows application
+        shell: pwsh
+        run: >
+          python -m PyInstaller --noconfirm --clean --onedir
+          --name RhythmGameChartLab
+          --add-data "app.py;."
+          --hidden-import chart_generator
+          --hidden-import librosa
+          --hidden-import numpy
+          --hidden-import pandas
+          --hidden-import soundfile
+          --hidden-import imageio_ffmpeg
+          --collect-all streamlit
+          --collect-all librosa
+          --collect-all numba
+          --collect-all llvmlite
+          --collect-all scipy
+          --collect-all sklearn
+          --collect-all pandas
+          --collect-all numpy
+          --collect-all pyarrow
+          --collect-all altair
+          --collect-all soundfile
+          --collect-all soxr
+          --collect-all imageio_ffmpeg
+          --copy-metadata streamlit
+          --copy-metadata librosa
+          --copy-metadata numpy
+          --copy-metadata pandas
+          --copy-metadata soundfile
+          desktop_launcher.py
+
+      - name: Smoke test packaged executable
+        shell: pwsh
+        run: |
+          & ".\dist\RhythmGameChartLab\RhythmGameChartLab.exe" --self-test
+          if ($LASTEXITCODE -ne 0) {
+            throw "The packaged Windows executable failed its smoke test."
+          }
+
+      - name: Add Windows usage instructions and create ZIP
+        shell: pwsh
+        run: |
+          @'
+          RhythmGame Chart Lab — Windows x64
+
+          1. Extract the entire ZIP file to a normal folder.
+          2. Double-click RhythmGameChartLab.exe.
+          3. Wait for the app to open in your default web browser.
+          4. Upload an MP3 and generate your chart.
+          5. Keep the console window open while the app is running.
+          6. Press Ctrl+C in that window to stop the local server.
+
+          The EXE and the _internal folder must stay together. Do not move the
+          EXE out of its folder.
+
+          The application runs its audio analysis locally. No Python install
+          is required on the target PC.
+          '@ | Set-Content -Encoding utf8 ".\dist\RhythmGameChartLab\README-Windows.txt"
+
+          Compress-Archive -Path ".\dist\RhythmGameChartLab\*" -DestinationPath ".\dist\RhythmGameChartLab-Windows-x64.zip" -CompressionLevel Optimal
+
+      - name: Upload Windows executable bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: RhythmGameChartLab-Windows-x64
+          path: dist/RhythmGameChartLab-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 30

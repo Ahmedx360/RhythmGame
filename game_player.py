@@ -1,0 +1,333 @@
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import pygame
+
+WIDTH, HEIGHT = 1000, 760
+FPS = 120
+NOTE_SPEED = 360.0
+HIT_WINDOW = 0.19
+MISS_WINDOW = 0.20
+LANE_NAMES = ("LEFT", "MIDDLE", "RIGHT")
+LANE_KEYS = (
+    (pygame.K_a, pygame.K_LEFT),
+    (pygame.K_s, pygame.K_DOWN),
+    (pygame.K_d, pygame.K_RIGHT),
+)
+LANE_COLORS = ((60, 190, 255), (180, 130, 255), (255, 110, 150))
+BACKGROUND = (12, 14, 25)
+PANEL = (22, 27, 45)
+TEXT = (238, 242, 255)
+MUTED = (142, 153, 180)
+PERFECT = (255, 221, 115)
+GOOD = (100, 225, 175)
+MISS = (255, 105, 125)
+
+
+def _format_time(seconds: float) -> str:
+    value = max(0, int(seconds))
+    return f"{value // 60:02d}:{value % 60:02d}"
+
+
+def run_game(audio_path: Path, chart: dict[str, Any]) -> None:
+    """Play a chart synchronized to the MP3 playback clock."""
+    pygame.init()
+    pygame.display.set_caption("RhythmGame — Chart Test Player")
+    screen = pygame.display.set_mode((WIDTH, HEIGHT), pygame.RESIZABLE)
+    clock = pygame.time.Clock()
+
+    try:
+        if not pygame.mixer.get_init():
+            pygame.mixer.init(frequency=44100, size=-16, channels=2, buffer=512)
+        pygame.mixer.music.load(str(audio_path))
+        pygame.mixer.music.set_volume(0.85)
+    except pygame.error as exc:
+        pygame.quit()
+        raise RuntimeError(
+            "Windows could not open this MP3 for playback. "
+            f"Check that it is a valid MP3 and try again.\n\n{exc}"
+        ) from exc
+
+    font_title = pygame.font.Font(None, 48)
+    font_large = pygame.font.Font(None, 42)
+    font_medium = pygame.font.Font(None, 30)
+    font_small = pygame.font.Font(None, 23)
+    font_tiny = pygame.font.Font(None, 19)
+
+    notes = chart["notes"]
+    duration = float(chart["metadata"]["duration"])
+    bpm = chart["metadata"].get("bpm")
+    difficulty = chart["metadata"].get("difficulty", "Unknown")
+    judged = [False] * len(notes)
+
+    started = False
+    paused = False
+    finished = False
+    last_song_time = 0.0
+    score = 0
+    combo = 0
+    max_combo = 0
+    hit_count = 0
+    miss_count = 0
+    perfect_count = 0
+    good_count = 0
+    judgement_text = ""
+    judgement_color = TEXT
+    judgement_until = 0
+    lane_flash_until = [0.0, 0.0, 0.0]
+    running = True
+
+    def reset_song() -> None:
+        nonlocal started, paused, finished, last_song_time
+        nonlocal score, combo, max_combo, hit_count, miss_count
+        nonlocal perfect_count, good_count, judgement_text, judgement_until
+        for index in range(len(judged)):
+            judged[index] = False
+        pygame.mixer.music.stop()
+        started = False
+        paused = False
+        finished = False
+        last_song_time = 0.0
+        score = combo = max_combo = hit_count = miss_count = 0
+        perfect_count = good_count = 0
+        judgement_text = ""
+        judgement_until = 0
+
+    def current_song_time() -> float:
+        nonlocal last_song_time, finished
+        if not started:
+            return 0.0
+        if paused:
+            return last_song_time
+        if finished:
+            return duration
+
+        position_ms = pygame.mixer.music.get_pos()
+        if position_ms >= 0:
+            last_song_time = max(last_song_time, position_ms / 1000.0)
+        elif not pygame.mixer.music.get_busy():
+            finished = True
+            last_song_time = duration
+        return min(last_song_time, duration)
+
+    def start_song() -> None:
+        nonlocal started, paused, finished, last_song_time
+        pygame.mixer.music.play()
+        started = True
+        paused = False
+        finished = False
+        last_song_time = 0.0
+
+    def register_hit(lane: int, song_time: float) -> None:
+        nonlocal score, combo, max_combo, hit_count
+        nonlocal perfect_count, good_count, judgement_text
+        nonlocal judgement_color, judgement_until
+
+        candidates = [
+            (abs(note["time"] - song_time), index)
+            for index, note in enumerate(notes)
+            if not judged[index] and note["lane_index"] == lane
+            and abs(note["time"] - song_time) <= HIT_WINDOW
+        ]
+        lane_flash_until[lane] = pygame.time.get_ticks() / 1000.0 + 0.13
+
+        if not candidates:
+            combo = 0
+            judgement_text = "MISS"
+            judgement_color = MISS
+            judgement_until = pygame.time.get_ticks() + 520
+            return
+
+        error, note_index = min(candidates)
+        judged[note_index] = True
+        hit_count += 1
+        combo += 1
+        max_combo = max(max_combo, combo)
+
+        if error <= 0.075:
+            score += 1000
+            perfect_count += 1
+            judgement_text = "PERFECT"
+            judgement_color = PERFECT
+        elif error <= 0.135:
+            score += 700
+            good_count += 1
+            judgement_text = "GREAT"
+            judgement_color = GOOD
+        else:
+            score += 400
+            good_count += 1
+            judgement_text = "GOOD"
+            judgement_color = GOOD
+        judgement_until = pygame.time.get_ticks() + 520
+
+    def draw_text(value, font, color, center) -> None:
+        surface = font.render(value, True, color)
+        screen.blit(surface, surface.get_rect(center=center))
+
+    try:
+        while running:
+            clock.tick(FPS)
+            width, height = screen.get_size()
+            center_x = width // 2
+            now_ticks = pygame.time.get_ticks()
+            now_seconds = now_ticks / 1000.0
+            song_time = current_song_time()
+
+            for event in pygame.event.get():
+                if event.type == pygame.QUIT:
+                    running = False
+                elif event.type == pygame.KEYDOWN:
+                    if event.key == pygame.K_ESCAPE:
+                        running = False
+                    elif event.key == pygame.K_SPACE:
+                        if finished:
+                            reset_song()
+                            start_song()
+                        elif not started:
+                            start_song()
+                        elif paused:
+                            pygame.mixer.music.unpause()
+                            paused = False
+                        else:
+                            last_song_time = song_time
+                            pygame.mixer.music.pause()
+                            paused = True
+                    elif event.key == pygame.K_r and finished:
+                        reset_song()
+                    elif started and not paused and not finished:
+                        for lane, keys in enumerate(LANE_KEYS):
+                            if event.key in keys:
+                                register_hit(lane, song_time)
+                                break
+
+            if started and not paused and not finished:
+                for index, note in enumerate(notes):
+                    if not judged[index] and song_time > note["time"] + MISS_WINDOW:
+                        judged[index] = True
+                        miss_count += 1
+                        combo = 0
+                        judgement_text = "MISS"
+                        judgement_color = MISS
+                        judgement_until = now_ticks + 520
+
+                if not pygame.mixer.music.get_busy() and song_time >= duration - 0.25:
+                    finished = True
+
+            screen.fill(BACKGROUND)
+            pygame.draw.rect(screen, PANEL, (0, 0, width, 88))
+            draw_text("RHYTHMGAME", font_small, MUTED, (105, 25))
+            draw_text(audio_path.stem[:34], font_title, TEXT, (center_x, 47))
+            bpm_label = f"{bpm:.1f} BPM" if isinstance(bpm, (int, float)) else "BPM —"
+            draw_text(bpm_label, font_small, MUTED, (width - 105, 26))
+            draw_text(f"{difficulty} chart", font_tiny, MUTED, (width - 105, 55))
+
+            bar_x, bar_y, bar_w = 45, 103, width - 90
+            pygame.draw.rect(screen, (43, 49, 70), (bar_x, bar_y, bar_w, 7), border_radius=4)
+            progress = min(1.0, song_time / max(0.01, duration))
+            pygame.draw.rect(
+                screen, (90, 193, 255),
+                (bar_x, bar_y, int(bar_w * progress), 7), border_radius=4,
+            )
+
+            lane_width = min(190, max(110, (width - 100 - 28) // 3))
+            lane_gap = 14
+            play_width = lane_width * 3 + lane_gap * 2
+            play_left = (width - play_width) // 2
+            lane_centers = [
+                play_left + i * (lane_width + lane_gap) + lane_width // 2
+                for i in range(3)
+            ]
+            hit_y = min(height - 105, max(440, int(height * 0.80)))
+            top_y = 145
+
+            for lane in range(3):
+                lane_x = play_left + lane * (lane_width + lane_gap)
+                pygame.draw.rect(
+                    screen, (21, 27, 45),
+                    (lane_x, top_y, lane_width, hit_y - top_y + 55),
+                    border_radius=15,
+                )
+                pygame.draw.rect(
+                    screen, LANE_COLORS[lane],
+                    (lane_x, top_y, lane_width, 4), border_radius=2,
+                )
+                draw_text(LANE_NAMES[lane], font_small, LANE_COLORS[lane],
+                          (lane_centers[lane], hit_y + 78))
+                draw_text(("A / ←", "S / ↓", "D / →")[lane], font_tiny, MUTED,
+                          (lane_centers[lane], hit_y + 101))
+
+                flash = now_seconds < lane_flash_until[lane]
+                ring_color = TEXT if flash else LANE_COLORS[lane]
+                pygame.draw.line(
+                    screen, ring_color,
+                    (lane_x + 12, hit_y), (lane_x + lane_width - 12, hit_y), 4,
+                )
+                pygame.draw.circle(screen, ring_color, (lane_centers[lane], hit_y), 24, 3)
+
+            if started:
+                visible_seconds = (hit_y - top_y + 60) / NOTE_SPEED
+                for index, note in enumerate(notes):
+                    if judged[index]:
+                        continue
+                    remaining = note["time"] - song_time
+                    if remaining > visible_seconds or remaining < -0.24:
+                        continue
+                    lane = note["lane_index"]
+                    x = lane_centers[lane]
+                    y = hit_y - remaining * NOTE_SPEED
+                    note_rect = pygame.Rect(0, 0, 82, 25)
+                    note_rect.center = (x, int(y))
+                    pygame.draw.rect(screen, LANE_COLORS[lane], note_rect, border_radius=9)
+                    pygame.draw.rect(
+                        screen, (245, 248, 255), note_rect.inflate(-10, -8),
+                        1, border_radius=6,
+                    )
+
+            accuracy = (hit_count / max(1, hit_count + miss_count)) * 100
+            draw_text(f"SCORE  {score:,}", font_small, TEXT, (center_x - 260, 137))
+            draw_text(f"COMBO  {combo}", font_small, TEXT, (center_x, 137))
+            draw_text(f"ACCURACY  {accuracy:.1f}%", font_small, TEXT,
+                      (center_x + 260, 137))
+
+            if judgement_text and now_ticks < judgement_until:
+                draw_text(judgement_text, font_large, judgement_color, (center_x, hit_y - 72))
+
+            if not started or paused or finished:
+                overlay = pygame.Surface((width, height), pygame.SRCALPHA)
+                overlay.fill((5, 7, 15, 195))
+                screen.blit(overlay, (0, 0))
+                if not started:
+                    draw_text("READY?", font_title, TEXT, (center_x, height // 2 - 58))
+                    draw_text("Press SPACE to start the song", font_medium, GOOD,
+                              (center_x, height // 2))
+                    draw_text("Hit LEFT / MIDDLE / RIGHT with A / S / D (or arrow keys)",
+                              font_small, MUTED, (center_x, height // 2 + 42))
+                    draw_text(f"{len(notes)} notes  •  {difficulty}  •  {bpm_label}",
+                              font_small, TEXT, (center_x, height // 2 + 84))
+                elif paused:
+                    draw_text("PAUSED", font_title, TEXT, (center_x, height // 2 - 20))
+                    draw_text("Press SPACE to resume", font_medium, GOOD,
+                              (center_x, height // 2 + 30))
+                else:
+                    draw_text("SONG COMPLETE", font_title, TEXT, (center_x, height // 2 - 100))
+                    draw_text(f"{score:,}", font_title, PERFECT, (center_x, height // 2 - 35))
+                    draw_text(
+                        f"Accuracy {accuracy:.1f}%   Perfect {perfect_count}   "
+                        f"Good {good_count}   Miss {miss_count}",
+                        font_small, TEXT, (center_x, height // 2 + 18),
+                    )
+                    draw_text(f"Max combo: {max_combo}", font_medium, GOOD,
+                              (center_x, height // 2 + 60))
+                    draw_text("Press SPACE to play again  •  ESC to close",
+                              font_small, MUTED, (center_x, height // 2 + 110))
+
+            draw_text(f"{_format_time(song_time)} / {_format_time(duration)}",
+                      font_tiny, MUTED, (center_x, height - 22))
+            pygame.display.flip()
+    finally:
+        pygame.mixer.music.stop()
+        pygame.mixer.music.unload()
+        pygame.quit()

@@ -36,6 +36,7 @@ jobs:
           --name RhythmGameChartLab
           --add-data "app.py;."
           --hidden-import chart_generator
+          --hidden-import audio_io
           --hidden-import librosa
           --hidden-import numpy
           --hidden-import pandas

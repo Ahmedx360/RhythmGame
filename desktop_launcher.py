@@ -19,6 +19,18 @@ def configure_streamlit_environment() -> None:
     os.environ["STREAMLIT_BROWSER_GATHER_USAGE_STATS"] = "false"
 
 
+def configure_streamlit_runtime():
+    """Explicitly disable Streamlit dev mode before the server is constructed."""
+    from streamlit import config as st_config
+
+    # PyInstaller bundles are outside site-packages, so Streamlit's automatic
+    # development-mode detection defaults to True. Apply a direct config
+    # override before App.run validates server.port.
+    st_config.set_option("global.developmentMode", False)
+    st_config.set_option("browser.gatherUsageStats", False)
+    return st_config
+
+
 def resource_path(relative_path: str) -> Path:
     """Resolve a bundled resource in development and in a PyInstaller build."""
     bundle_root = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
@@ -71,6 +83,7 @@ def run_self_test() -> int:
     import streamlit
     from streamlit import config as st_config
 
+    st_config = configure_streamlit_runtime()
     development_mode = st_config.get_option("global.developmentMode")
     if development_mode is not False:
         raise RuntimeError(
@@ -120,6 +133,9 @@ def main() -> int:
 
     import streamlit as st
 
+    # Apply this after importing Streamlit but before App.run starts the
+    # server and validates the server.port setting.
+    configure_streamlit_runtime()
     app = st.App(str(app_file))
     app.run(config={
         "global.developmentMode": False,

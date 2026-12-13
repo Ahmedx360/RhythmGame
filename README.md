@@ -2,26 +2,40 @@
 
 A first tooling milestone for a Tap Tap Revenge-style rhythm game: upload a song, analyze its rhythm, inspect a generated three-lane chart, and export JSON/CSV for the game runtime.
 
-## Run locally
+## Windows executable (no Python installation required)
+
+1. Open the repository's **Actions** tab.
+2. Select **Build Windows executable** and open the latest successful run.
+3. Download the `RhythmGameChartLab-Windows-x64` artifact.
+4. Extract the ZIP to a folder.
+5. Double-click `RhythmGameChartLab.exe`.
+
+The executable starts a local Streamlit server and opens the app in your browser. Keep the console window open while using the app; press **Ctrl+C** there to stop it. Keep the EXE and its `_internal` folder together.
+
+The build is a Windows x64 application. It bundles Python, the chart generator, audio dependencies, and FFmpeg. The audio analysis runs locally on your PC.
+
+## Build the EXE yourself
+
+The Windows packaging workflow is `.github/workflows/build-windows.yml`. It builds on a Windows GitHub Actions runner, smoke-tests the frozen executable, and uploads a ZIP artifact. Pushes to `feature/mp3-chart-generator` trigger a build; it can also be started manually from the Actions tab.
+
+## Run from source
 
 Python 3.10–3.12 recommended.
 
-\`\`\`bash
+```bash
 python -m venv .venv
 # Windows PowerShell:
-.venv\\Scripts\\Activate.ps1
+.venv\Scripts\Activate.ps1
 # macOS/Linux:
 # source .venv/bin/activate
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 streamlit run app.py
-\`\`\`
-
-Open the local URL printed by Streamlit (usually http://localhost:8501), upload an MP3, choose difficulty/grid/sensitivity, then click **Analyze song and generate chart**.
+```
 
 ## GitHub checks
 
-Every push to \`main\` or a \`feature/**\` branch, and every pull request targeting \`main\`, runs the workflow in \`.github/workflows/ci.yml\`. It compiles the Python files and runs the automated test suite.
+The Python checks workflow compiles the Python files and runs the automated test suite. The Windows packaging workflow builds and smoke-tests the packaged application.
 
 ## Chart algorithm
 
@@ -37,7 +51,7 @@ The lane assignment is heuristic: bass-heavy hits tend toward the left lane, mid
 
 ## Chart format
 
-\`\`\`json
+```json
 {
   "format": "rhythmgame-chart",
   "version": 2,
@@ -57,7 +71,7 @@ The lane assignment is heuristic: bass-heavy hits tend toward the left lane, mid
     }
   ]
 }
-\`\`\`
+```
 
 Times are seconds from the start of the decoded audio. Schedule note arrival against the audio playback clock, not frame count, so charts stay synchronized when frame rate fluctuates. Treat generated charts as drafts: automatic beat tracking can be wrong on syncopated, ambient, live, or tempo-changing music. Use the BPM override and timing offset controls to correct the first pass.
 

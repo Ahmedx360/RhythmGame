@@ -44,9 +44,9 @@ jobs:
         run: |
           $env:SDL_VIDEODRIVER = "dummy"
           $env:SDL_AUDIODRIVER = "dummy"
-          & ".\dist\RhythmGamePlayer\RhythmGamePlayer.exe" --self-test
-          if ($LASTEXITCODE -ne 0) {
-            throw "The packaged RhythmGame Player failed its smoke test."
+          $process = Start-Process -FilePath ".\dist\RhythmGamePlayer\RhythmGamePlayer.exe" -ArgumentList "--self-test" -Wait -PassThru -WindowStyle Hidden
+          if ($process.ExitCode -ne 0) {
+            throw "The packaged RhythmGame Player failed its smoke test (exit code $($process.ExitCode))."
           }
 
       - name: Add Windows instructions and create ZIP

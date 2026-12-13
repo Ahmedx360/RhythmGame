@@ -32,19 +32,19 @@ def _tempo_and_phase(
     sr: int,
     hop_length: int,
     bpm_override: float | None,
-) -> tuple[float, float]:
-    """Estimate BPM and the beat-grid phase, with a safe fallback."""
+) -> tuple[float, float, float]:
+    """Estimate BPM and beat-grid phase, with a safe fallback."""
     tempo, beat_frames = librosa.beat.beat_track(
         onset_envelope=onset_env,
         sr=sr,
         hop_length=hop_length,
         units="frames",
     )
-    estimated = float(np.asarray(tempo).reshape(-1)[0])
-    if not np.isfinite(estimated) or not 40.0 <= estimated <= 240.0:
-        estimated = 120.0
+    estimated_bpm = float(np.asarray(tempo).reshape(-1)[0])
+    if not np.isfinite(estimated_bpm) or not 40.0 <= estimated_bpm <= 240.0:
+        estimated_bpm = 120.0
 
-    bpm = estimated if bpm_override is None else float(bpm_override)
+    bpm = estimated_bpm if bpm_override is None else float(bpm_override)
     if not 40.0 <= bpm <= 240.0:
         raise ValueError("BPM must be between 40 and 240.")
 
@@ -53,15 +53,11 @@ def _tempo_and_phase(
     )
     beat_seconds = 60.0 / bpm
     phase = float(beat_times[0] % beat_seconds) if len(beat_times) else 0.0
-    return bpm, phase
+    return bpm, phase, estimated_bpm
 
 
 def _lane_flux(audio: np.ndarray, sr: int, hop_length: int) -> np.ndarray:
-    """Measure newly arriving energy in bass, mid and treble bands.
-
-    Positive spectral change is used instead of total energy so sustained bass
-    notes are less likely to dominate every lane assignment.
-    """
+    """Measure newly arriving energy in bass, mid and treble bands."""
     spectrum = np.abs(
         librosa.stft(audio, n_fft=2048, hop_length=hop_length)
     ).astype(np.float32)
@@ -90,9 +86,9 @@ def make_chart(
 ) -> dict[str, Any]:
     """Generate a draft three-lane chart from an audio waveform.
 
-    The algorithm detects transient peaks, aligns near-grid hits to the
-    estimated beat subdivision, retains only stronger off-grid events, applies
-    difficulty spacing, and classifies each transient by its spectral flux.
+    Transient peaks are aligned to the nearest beat subdivision when close
+    enough. Strong off-grid peaks are retained to preserve syncopation.
+    Difficulty spacing limits note density, and spectral flux classifies lanes.
     """
     if difficulty not in DIFFICULTY_MIN_GAP:
         raise ValueError(f"Unknown difficulty: {difficulty}")
@@ -124,7 +120,7 @@ def make_chart(
     peak_floor = float(density)
     strong_off_grid_floor = min(0.98, peak_floor + 0.18)
 
-    bpm, phase = _tempo_and_phase(
+    bpm, phase, estimated_bpm = _tempo_and_phase(
         onset_env, sr, HOP, bpm_override
     )
     beat_seconds = 60.0 / bpm
@@ -198,9 +194,7 @@ def make_chart(
         "metadata": {
             "duration": round(duration, 3),
             "bpm": round(bpm, 2),
-            "estimated_bpm": round(
-                _tempo_and_phase(onset_env, sr, HOP, None)[0], 2
-            ),
+            "estimated_bpm": round(estimated_bpm, 2),
             "beat_phase": round(phase, 4),
             "offset_ms": float(offset_ms),
             "difficulty": difficulty,

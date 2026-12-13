@@ -122,7 +122,7 @@ def run_game(audio_path: Path, chart: dict[str, Any]) -> None:
 
     def register_hit(lane: int, song_time: float) -> None:
         nonlocal score, combo, max_combo, hit_count
-        nonlocal perfect_count, good_count, judgement_text
+        nonlocal perfect_count, good_count, miss_count, judgement_text
         nonlocal judgement_color, judgement_until
 
         candidates = [
@@ -134,6 +134,7 @@ def run_game(audio_path: Path, chart: dict[str, Any]) -> None:
         lane_flash_until[lane] = pygame.time.get_ticks() / 1000.0 + 0.13
 
         if not candidates:
+            miss_count += 1
             combo = 0
             judgement_text = "MISS"
             judgement_color = MISS

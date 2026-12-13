@@ -40,7 +40,8 @@ def run_self_test() -> int:
             loaded = load_chart(chart_path)
             assert len(loaded["notes"]) == 3
             assert loaded["notes"][2]["lane"] == "right"
-        print(f"RhythmGame Player smoke test passed (Pygame {pygame.version.ver}).")
+        if sys.stdout is not None:
+            print(f"RhythmGame Player smoke test passed (Pygame {pygame.version.ver}).")
         return 0
     finally:
         pygame.quit()
@@ -88,9 +89,13 @@ def main() -> int:
         return 0
     except Exception as exc:
         try:
-            messagebox.showerror("RhythmGame Player", str(exc), parent=root)
+            error_root = tk.Tk()
+            error_root.withdraw()
+            messagebox.showerror("RhythmGame Player", str(exc), parent=error_root)
+            error_root.destroy()
         except Exception:
-            print(f"RhythmGame Player error: {exc}", file=sys.stderr)
+            if sys.stderr is not None:
+                print(f"RhythmGame Player error: {exc}", file=sys.stderr)
         return 1
     finally:
         try:

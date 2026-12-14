@@ -1,0 +1,451 @@
+"""Official YouTube IFrame player hosted in a child Edge window on Windows.
+
+The game never extracts or downloads a YouTube media stream. The video is
+rendered by YouTube's embedded player; this module only relays its playback
+clock to the rhythm engine over a loopback HTTP connection.
+"""
+
+from __future__ import annotations
+
+import ctypes
+from ctypes import wintypes
+from dataclasses import dataclass
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlparse
+
+
+@dataclass(frozen=True)
+class PlaybackSnapshot:
+    time_seconds: float
+    player_state: int
+    error_code: int | None
+    video_title: str
+
+
+class PlaybackBridge:
+    """Thread-safe commands and playback telemetry shared with the iframe."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._time_seconds = 0.0
+        self._player_state = -1
+        self._error_code: int | None = None
+        self._video_title = ""
+        self._sequence = 0
+        self._action = ""
+        self._seek_seconds = 0.0
+
+    def update(self, payload: dict) -> None:
+        try:
+            position = float(payload.get("time", 0.0))
+            state = int(payload.get("state", -1))
+            error = payload.get("error")
+            error_code = int(error) if error is not None else None
+        except (TypeError, ValueError, OverflowError):
+            return
+        if not (0.0 <= position < 1_000_000.0):
+            position = 0.0
+        title = payload.get("title", "")
+        with self._lock:
+            self._time_seconds = position
+            self._player_state = state
+            self._error_code = error_code
+            self._video_title = title[:300] if isinstance(title, str) else ""
+
+    def send(self, action: str, seek_seconds: float | None = None) -> None:
+        with self._lock:
+            self._sequence += 1
+            self._action = action
+            if seek_seconds is not None:
+                self._seek_seconds = max(0.0, float(seek_seconds))
+
+    def command_payload(self) -> dict:
+        with self._lock:
+            return {
+                "sequence": self._sequence,
+                "action": self._action,
+                "seek": self._seek_seconds,
+            }
+
+    def snapshot(self) -> PlaybackSnapshot:
+        with self._lock:
+            return PlaybackSnapshot(
+                self._time_seconds, self._player_state, self._error_code,
+                self._video_title,
+            )
+
+
+def _player_html(video_id: str, start_seconds: float) -> str:
+    video_json = json.dumps(video_id)
+    start_json = json.dumps(float(start_seconds))
+    return """<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RhythmGame YouTube</title>
+<style>
+html, body, #player { margin:0; padding:0; width:100%; height:100%; overflow:hidden;
+  background:#080416; }
+body { user-select:none; }
+#status { position:absolute; inset:0; display:flex; align-items:center;
+  justify-content:center; color:#e8ddff; font:16px Segoe UI, sans-serif;
+  background:#080416; pointer-events:none; z-index:2; }
+</style>
+</head>
+<body>
+<div id="player"></div><div id="status">Connecting to YouTube…</div>
+<script>
+const VIDEO_ID = __VIDEO_ID__;
+const START_SECONDS = __START_SECONDS__;
+let player = null;
+let ready = false;
+let lastSequence = 0;
+let lastError = null;
+
+function telemetry() {
+  if (!ready || !player) return;
+  let current = 0;
+  let state = -1;
+  let title = "";
+  try {
+    current = player.getCurrentTime() || 0;
+    state = player.getPlayerState();
+    title = (player.getVideoData() || {}).title || "";
+  } catch (e) {}
+  fetch("/telemetry", {
+    method: "POST",
+    cache: "no-store",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({time: current, state: state, title: title, error: lastError})
+  }).catch(() => {});
+}
+
+async function pollCommands() {
+  if (!ready || !player) return;
+  try {
+    const response = await fetch("/state", {cache: "no-store"});
+    const command = await response.json();
+    if (!command || command.sequence <= lastSequence) return;
+    lastSequence = command.sequence;
+    if (command.action === "play") player.playVideo();
+    else if (command.action === "pause") player.pauseVideo();
+    else if (command.action === "restart") {
+      player.seekTo(START_SECONDS, true);
+      player.playVideo();
+    } else if (command.action === "seek") {
+      player.seekTo(Number(command.seek) || 0, true);
+    }
+  } catch (e) {}
+}
+
+function onYouTubeIframeAPIReady() {
+  player = new YT.Player("player", {
+    width: "100%",
+    height: "100%",
+    videoId: VIDEO_ID,
+    playerVars: {
+      autoplay: 0, controls: 0, disablekb: 1, fs: 0, playsinline: 1,
+      rel: 0, iv_load_policy: 3, modestbranding: 1, enablejsapi: 1,
+      origin: window.location.origin, start: Math.floor(START_SECONDS)
+    },
+    events: {
+      onReady: function () {
+        ready = true;
+        player.setVolume(100);
+        player.seekTo(START_SECONDS, true);
+        document.getElementById("status").style.display = "none";
+        telemetry();
+      },
+      onStateChange: function () { telemetry(); },
+      onError: function (event) {
+        lastError = Number(event.data);
+        document.getElementById("status").style.display = "flex";
+        document.getElementById("status").textContent =
+          "YouTube could not play this video (error " + lastError + ")";
+        telemetry();
+      }
+    }
+  });
+}
+window.onYouTubeIframeAPIReady = onYouTubeIframeAPIReady;
+const api = document.createElement("script");
+api.src = "https://www.youtube.com/iframe_api";
+document.head.appendChild(api);
+setInterval(telemetry, 33);
+setInterval(pollCommands, 100);
+</script>
+</body>
+</html>""".replace("__VIDEO_ID__", video_json).replace(
+        "__START_SECONDS__", start_json
+    )
+
+
+class _PlaylistServer(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+
+class _RequestHandler(BaseHTTPRequestHandler):
+    server: _PlaylistServer
+
+    def log_message(self, _format: str, *_args) -> None:
+        return
+
+    def _reply(self, status: int, body: bytes, content_type: str) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self) -> None:
+        route = urlparse(self.path).path
+        if route == "/player":
+            body = _player_html(
+                self.server.video_id, self.server.start_seconds
+            ).encode("utf-8")
+            self._reply(200, body, "text/html; charset=utf-8")
+        elif route == "/state":
+            body = json.dumps(
+                self.server.bridge.command_payload()
+            ).encode("utf-8")
+            self._reply(200, body, "application/json; charset=utf-8")
+        elif route == "/health":
+            self._reply(200, b'{"ok":true}', "application/json")
+        else:
+            self._reply(404, b"Not found", "text/plain; charset=utf-8")
+
+    def do_POST(self) -> None:
+        if urlparse(self.path).path != "/telemetry":
+            self._reply(404, b"Not found", "text/plain; charset=utf-8")
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if length <= 0 or length > 8192:
+                raise ValueError("invalid payload size")
+            payload = json.loads(self.rfile.read(length).decode("utf-8"))
+            if not isinstance(payload, dict):
+                raise ValueError("invalid telemetry")
+            self.server.bridge.update(payload)
+        except (ValueError, UnicodeDecodeError, json.JSONDecodeError):
+            self._reply(400, b'{"ok":false}', "application/json")
+            return
+        self._reply(204, b"", "application/json")
+
+
+def _find_edge_executable() -> Path | None:
+    candidates = []
+    for variable in ("PROGRAMFILES(X86)", "PROGRAMFILES", "LOCALAPPDATA"):
+        root = os.environ.get(variable)
+        if root:
+            candidates.append(
+                Path(root) / "Microsoft" / "Edge" / "Application" / "msedge.exe"
+            )
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+class YouTubePlayer:
+    """Display the official YouTube iframe in an Edge child window of Pygame."""
+
+    WM_CLOSE = 0x0010
+    GWL_STYLE = -16
+    WS_CHILD = 0x40000000
+    WS_VISIBLE = 0x10000000
+    WS_CLIPSIBLINGS = 0x04000000
+    WS_OVERLAPPEDWINDOW = 0x00CF0000
+    WS_POPUP = 0x80000000
+    SWP_NOZORDER = 0x0004
+    SWP_NOACTIVATE = 0x0010
+    SWP_FRAMECHANGED = 0x0020
+    SW_SHOW = 5
+
+    def __init__(self, video_id: str, start_seconds: float = 0.0) -> None:
+        if sys.platform != "win32":
+            raise RuntimeError(
+                "Embedded YouTube playback is currently supported by the Windows build."
+            )
+        edge = _find_edge_executable()
+        if edge is None:
+            raise RuntimeError(
+                "Microsoft Edge was not found. Install Microsoft Edge, then restart RhythmGame."
+            )
+
+        self.video_id = video_id
+        self.start_seconds = max(0.0, float(start_seconds))
+        self.bridge = PlaybackBridge()
+        self._user32 = ctypes.WinDLL("user32", use_last_error=True)
+        self._server = _PlaylistServer(("127.0.0.1", 0), _RequestHandler)
+        self._server.bridge = self.bridge
+        self._server.video_id = self.video_id
+        self._server.start_seconds = self.start_seconds
+        self._server_thread = threading.Thread(
+            target=self._server.serve_forever, name="RhythmGameYouTubeHTTP",
+            daemon=True,
+        )
+        self._server_thread.start()
+
+        port = int(self._server.server_address[1])
+        url = f"http://127.0.0.1:{port}/player"
+        self._profile = Path(tempfile.mkdtemp(prefix="rhythmgame-edge-"))
+        args = [
+            str(edge),
+            f"--app={url}",
+            f"--user-data-dir={self._profile}",
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--disable-session-crashed-bubble",
+            "--disable-background-timer-throttling",
+            "--autoplay-policy=no-user-gesture-required",
+        ]
+        startupinfo = None
+        if os.name == "nt":
+            startupinfo = subprocess.STARTUPINFO()
+            startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+            startupinfo.wShowWindow = 0
+        try:
+            self._process = subprocess.Popen(
+                args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL, startupinfo=startupinfo,
+            )
+            self._hwnd = self._wait_for_window(20.0)
+        except Exception:
+            self.close()
+            raise
+
+    def _window_title(self, hwnd: int) -> str:
+        length = self._user32.GetWindowTextLengthW(hwnd)
+        buffer = ctypes.create_unicode_buffer(max(1, length + 1))
+        self._user32.GetWindowTextW(hwnd, buffer, len(buffer))
+        return buffer.value
+
+    def _wait_for_window(self, timeout: float) -> int:
+        deadline = time.monotonic() + timeout
+        found: list[int] = []
+        enum_proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+        def visit(hwnd, _lparam):
+            if not self._user32.IsWindowVisible(hwnd):
+                return True
+            title = self._window_title(hwnd)
+            if title == "RhythmGame YouTube":
+                found.append(int(hwnd))
+                return False
+            return True
+
+        callback = enum_proc(visit)
+        while time.monotonic() < deadline:
+            found.clear()
+            self._user32.EnumWindows(callback, 0)
+            if found:
+                return found[0]
+            if self._process.poll() is not None:
+                break
+            time.sleep(0.1)
+        raise RuntimeError(
+            "Microsoft Edge started but its YouTube player window could not be located."
+        )
+
+    def _set_window_position(self, rect: tuple[int, int, int, int]) -> None:
+        x, y, width, height = rect
+        flags = self.SWP_NOZORDER | self.SWP_NOACTIVATE | self.SWP_FRAMECHANGED
+        if not self._user32.SetWindowPos(
+            self._hwnd, None, int(x), int(y), max(1, int(width)),
+            max(1, int(height)), flags,
+        ):
+            raise ctypes.WinError(ctypes.get_last_error())
+
+    def attach(self, parent_hwnd: int, rect: tuple[int, int, int, int]) -> None:
+        """Make the Edge app window a child of the Pygame window."""
+        get_style = getattr(self._user32, "GetWindowLongPtrW",
+                            self._user32.GetWindowLongW)
+        set_style = getattr(self._user32, "SetWindowLongPtrW",
+                            self._user32.SetWindowLongW)
+        get_style.argtypes = [wintypes.HWND, ctypes.c_int]
+        get_style.restype = ctypes.c_ssize_t
+        set_style.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t]
+        set_style.restype = ctypes.c_ssize_t
+
+        style = int(get_style(self._hwnd, self.GWL_STYLE))
+        style &= ~(self.WS_OVERLAPPEDWINDOW | self.WS_POPUP)
+        style |= self.WS_CHILD | self.WS_VISIBLE | self.WS_CLIPSIBLINGS
+        set_style(self._hwnd, self.GWL_STYLE, style)
+
+        ctypes.set_last_error(0)
+        self._user32.SetParent(self._hwnd, wintypes.HWND(parent_hwnd))
+        error = ctypes.get_last_error()
+        if error:
+            raise ctypes.WinError(error)
+        self._set_window_position(rect)
+        self._user32.ShowWindow(self._hwnd, self.SW_SHOW)
+        self._user32.SetForegroundWindow(wintypes.HWND(parent_hwnd))
+
+    def resize(self, rect: tuple[int, int, int, int]) -> None:
+        if self._user32.IsWindow(self._hwnd):
+            self._set_window_position(rect)
+
+    def play(self) -> None:
+        self.bridge.send("play")
+
+    def pause(self) -> None:
+        self.bridge.send("pause")
+
+    def restart(self) -> None:
+        self.bridge.send("restart", self.start_seconds)
+
+    def snapshot(self) -> PlaybackSnapshot:
+        return self.bridge.snapshot()
+
+    def close(self) -> None:
+        hwnd = getattr(self, "_hwnd", 0)
+        if hwnd and getattr(self, "_user32", None) is not None:
+            try:
+                if self._user32.IsWindow(hwnd):
+                    self._user32.PostMessageW(hwnd, self.WM_CLOSE, 0, 0)
+            except Exception:
+                pass
+        server = getattr(self, "_server", None)
+        if server is not None:
+            try:
+                server.shutdown()
+                server.server_close()
+            except Exception:
+                pass
+        thread = getattr(self, "_server_thread", None)
+        if thread is not None and thread.is_alive():
+            thread.join(timeout=1.0)
+        process = getattr(self, "_process", None)
+        if process is not None:
+            try:
+                process.wait(timeout=2.0)
+            except subprocess.TimeoutExpired:
+                # The window has been asked to close; only terminate our isolated
+                # Edge process if it is still the process we launched.
+                try:
+                    process.terminate()
+                    process.wait(timeout=2.0)
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
+        profile = getattr(self, "_profile", None)
+        if profile is not None:
+            shutil.rmtree(profile, ignore_errors=True)
+
+    def __enter__(self) -> "YouTubePlayer":
+        return self
+
+    def __exit__(self, *_exc) -> None:
+        self.close()

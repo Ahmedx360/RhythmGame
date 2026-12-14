@@ -194,7 +194,7 @@ function onYouTubeIframeAPIReady() {
     height: "100%",
     videoId: VIDEO_ID,
     playerVars: {
-      autoplay: 0, controls: 0, disablekb: 1, fs: 0, playsinline: 1,
+      autoplay: 1, controls: 0, disablekb: 1, fs: 0, playsinline: 1,
       rel: 0, iv_load_policy: 3, modestbranding: 1, enablejsapi: 1,
       origin: window.location.origin, start: Math.floor(START_SECONDS)
     },
@@ -203,6 +203,7 @@ function onYouTubeIframeAPIReady() {
         ready = true;
         player.setVolume(100);
         player.seekTo(START_SECONDS, true);
+        player.playVideo();
         document.getElementById("status").style.display = "none";
         telemetry();
       },
@@ -333,6 +334,8 @@ class YouTubePlayer:
     WS_OVERLAPPEDWINDOW = 0x00CF0000
     WS_POPUP = 0x80000000
     WS_EX_NOACTIVATE = 0x08000000
+    SWP_NOSIZE = 0x0001
+    SWP_NOMOVE = 0x0002
     SWP_NOZORDER = 0x0004
     SWP_NOACTIVATE = 0x0010
     SWP_FRAMECHANGED = 0x0020
@@ -364,6 +367,7 @@ class YouTubePlayer:
         self._qt_app = None
         self._view = None
         self._hwnd = 0
+        self._last_rect: tuple[int, int, int, int] | None = None
         try:
             port = int(self._server.server_address[1])
             url = _wait_for_local_server(port)
@@ -420,6 +424,10 @@ class YouTubePlayer:
             "--no-proxy-server",
             "--autoplay-policy=no-user-gesture-required",
             "--disable-background-timer-throttling",
+            # Avoid a Windows DirectComposition video-surface path that can
+            # flash black on some GPU/driver combinations. Chromium GPU
+            # acceleration and hardware video decoding remain enabled.
+            "--disable-direct-composition",
         ):
             if flag not in chromium_flags:
                 chromium_flags = f"{chromium_flags} {flag}".strip()
@@ -487,6 +495,17 @@ class YouTubePlayer:
         if self._view is None or not parent_hwnd:
             raise RuntimeError("Could not attach the embedded Chromium view.")
 
+        parent_style = int(self._get_window_long(parent_hwnd, self.GWL_STYLE))
+        if not (parent_style & self.WS_CLIPCHILDREN):
+            self._set_window_long(
+                parent_hwnd, self.GWL_STYLE, parent_style | self.WS_CLIPCHILDREN
+            )
+            self._user32.SetWindowPos(
+                wintypes.HWND(parent_hwnd), wintypes.HWND(0), 0, 0, 0, 0,
+                self.SWP_NOMOVE | self.SWP_NOSIZE | self.SWP_NOZORDER
+                | self.SWP_NOACTIVATE | self.SWP_FRAMECHANGED,
+            )
+
         style = int(self._get_window_long(self._hwnd, self.GWL_STYLE))
         style &= ~(self.WS_OVERLAPPEDWINDOW | self.WS_POPUP)
         style |= (
@@ -517,10 +536,25 @@ class YouTubePlayer:
         self.process_events()
 
     def resize(self, rect: tuple[int, int, int, int]) -> None:
-        x, y, width, height = rect
-        if self._view is not None:
-            self._view.resize(max(1, int(width)), max(1, int(height)))
+        """Resize only when the embedded player geometry actually changes.
+
+        The game loop calls this every frame. Reissuing native SetWindowPos
+        calls at 120 Hz needlessly invalidates the Chromium video surface and
+        can produce visible flashes while the video is otherwise playing.
+        """
+        normalized = tuple(int(value) for value in rect)
+        x, y, width, height = normalized
+        previous = self._last_rect
+        if previous == normalized:
+            return
+
+        if self._view is not None and (
+            previous is None or previous[2:] != normalized[2:]
+        ):
+            self._view.resize(max(1, width), max(1, height))
+
         self._set_window_position((x, y, width, height))
+        self._last_rect = normalized
 
     def process_events(self) -> None:
         """Pump Qt/Chromium events from the existing Pygame UI thread."""

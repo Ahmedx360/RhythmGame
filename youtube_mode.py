@@ -431,10 +431,13 @@ def run_youtube_game(
     visuals = Visuals()
     bindings = load_bindings(config_path())
 
-    started = False
+    # The YouTube player starts as soon as its iframe is ready. Start the
+    # chart session now, but keep chart time at zero until telemetry confirms
+    # that the video is actually PLAYING.
+    started = True
     paused = False
     finished = False
-    awaiting_playback_start = False
+    awaiting_playback_start = True
     running = True
     last_song_time = 0.0
     message_seen = 0
@@ -461,6 +464,10 @@ def run_youtube_game(
 
     def toggle_play() -> None:
         nonlocal started, paused, finished, last_song_time, awaiting_playback_start
+        # Ignore an early Space press while YouTube is still initializing;
+        # otherwise the first frame could immediately pause the new session.
+        if awaiting_playback_start and not paused:
+            return
         if finished:
             judge.reset()
             finished = False

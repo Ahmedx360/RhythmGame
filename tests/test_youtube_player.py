@@ -131,3 +131,59 @@ def test_player_html_uses_iframe_api_and_start_point():
     assert "player.getPlaybackRate()" in html
     assert "telemetrySequence++" in html
     assert "player.seekTo(START_SECONDS, true)" in html
+    assert "autoplay: 1" in html
+    assert "player.playVideo()" in html
+
+
+
+def test_resize_skips_unchanged_native_window_geometry():
+    from youtube_player import YouTubePlayer
+
+    class FakeView:
+        def __init__(self):
+            self.resize_calls = []
+
+        def resize(self, width, height):
+            self.resize_calls.append((width, height))
+
+    player = object.__new__(YouTubePlayer)
+    player._view = FakeView()
+    player._last_rect = None
+    positioned = []
+    player._set_window_position = lambda rect: positioned.append(rect)
+
+    rect = (120, 8, 360, 202)
+    player.resize(rect)
+    player.resize(rect)
+    player.resize(rect)
+
+    assert player._view.resize_calls == [(360, 202)]
+    assert positioned == [rect]
+
+
+def test_resize_updates_only_when_geometry_changes():
+    from youtube_player import YouTubePlayer
+
+    class FakeView:
+        def __init__(self):
+            self.resize_calls = []
+
+        def resize(self, width, height):
+            self.resize_calls.append((width, height))
+
+    player = object.__new__(YouTubePlayer)
+    player._view = FakeView()
+    player._last_rect = None
+    positioned = []
+    player._set_window_position = lambda rect: positioned.append(rect)
+
+    player.resize((120, 8, 360, 202))
+    player.resize((140, 8, 360, 202))
+    player.resize((140, 8, 400, 225))
+
+    assert player._view.resize_calls == [(360, 202), (400, 225)]
+    assert positioned == [
+        (120, 8, 360, 202),
+        (140, 8, 360, 202),
+        (140, 8, 400, 225),
+    ]

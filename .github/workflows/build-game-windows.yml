@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/mp3-chart-generator
+      - feature/youtube-video-streaming
   workflow_dispatch:
 
 permissions:
@@ -32,13 +33,14 @@ jobs:
         shell: pwsh
         run: |
           python -m compileall -q .
-          python -m pytest -q tests/test_game_core.py tests/test_controller_config.py tests/test_judge.py tests/test_chart_generator.py tests/test_holds.py tests/test_app.py
+          python -m pytest -q tests/test_game_core.py tests/test_controller_config.py tests/test_judge.py tests/test_chart_generator.py tests/test_holds.py tests/test_app.py tests/test_youtube_playlist.py
 
       - name: Build Windows app
         shell: pwsh
         run: >
           python -m PyInstaller --noconfirm --clean --onedir --windowed --name RhythmGame
           --hidden-import rhythm_game --hidden-import game_player
+          --hidden-import youtube_mode --hidden-import youtube_player --hidden-import youtube_playlist
           --hidden-import chart_generator --hidden-import rhythm_analysis
           --collect-all pygame
           --collect-all librosa
@@ -48,6 +50,7 @@ jobs:
           --collect-all sklearn
           --collect-all soundfile
           --collect-all soxr
+          --add-data "youtube_videos.txt;."
           --copy-metadata librosa
           --copy-metadata numpy
           game_launcher.py
@@ -88,6 +91,7 @@ jobs:
           No Python installation is required.
           '@ | Set-Content -Encoding utf8 ".\dist\RhythmGame\README-Windows.txt"
 
+          Copy-Item "YOUTUBE-STREAMING.md" ".\dist\RhythmGame\YOUTUBE-STREAMING.txt"
           Compress-Archive -Path ".\dist\RhythmGame\*" -DestinationPath ".\dist\RhythmGame-Windows-x64.zip" -CompressionLevel Optimal
 
       - name: Upload Windows app

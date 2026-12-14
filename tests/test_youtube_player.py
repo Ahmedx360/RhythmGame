@@ -2,7 +2,44 @@ import pytest
 
 import ctypes
 
-from youtube_player import PlaybackBridge, _load_user32_api, _player_html
+from youtube_player import (
+    PlaybackBridge, _PlaylistServer, _RequestHandler, _load_user32_api,
+    _player_html, _wait_for_local_server,
+)
+
+
+def test_local_server_health_check_waits_for_listening_server():
+    import threading
+    from urllib.request import urlopen
+
+    server = _PlaylistServer(("127.0.0.1", 0), _RequestHandler)
+    server.bridge = PlaybackBridge()
+    server.video_id = "dQw4w9WgXcQ"
+    server.start_seconds = 2.5
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        player_url = _wait_for_local_server(server.server_address[1], timeout=1.0)
+        with urlopen(player_url, timeout=1.0) as response:
+            page = response.read().decode("utf-8")
+        assert response.status == 200
+        assert "dQw4w9WgXcQ" in page
+        assert "2.5" in page
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=1.0)
+
+
+def test_local_server_health_check_reports_unreachable_port():
+    import socket
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+
+    with pytest.raises(RuntimeError, match="could not start its local YouTube server"):
+        _wait_for_local_server(port, timeout=0.15)
 
 
 def test_load_user32_api_uses_last_error_support(monkeypatch):

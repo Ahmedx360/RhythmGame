@@ -22,6 +22,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
+from urllib.request import urlopen
 
 
 @dataclass(frozen=True)
@@ -236,6 +237,7 @@ setInterval(pollCommands, 100);
 class _PlaylistServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
+    address_family = __import__("socket").AF_INET
 
 
 class _RequestHandler(BaseHTTPRequestHandler):
@@ -286,6 +288,30 @@ class _RequestHandler(BaseHTTPRequestHandler):
             self._reply(400, b'{"ok":false}', "application/json")
             return
         self._reply(204, b"", "application/json")
+
+
+def _wait_for_local_server(port: int, timeout: float = 5.0) -> str:
+    """Wait until the embedded-player bridge responds on the IPv4 loopback."""
+    url = f"http://127.0.0.1:{int(port)}/health"
+    deadline = time.monotonic() + max(0.1, timeout)
+    last_error: Exception | None = None
+    while time.monotonic() < deadline:
+        try:
+            with urlopen(url, timeout=0.35) as response:
+                if response.status == 200 and response.read(64) == b'{"ok":true}':
+                    return url.rsplit("/", 1)[0] + "/player"
+                last_error = RuntimeError(
+                    f"Unexpected local bridge health response: HTTP {response.status}"
+                )
+        except (OSError, TimeoutError) as exc:
+            last_error = exc
+        time.sleep(0.05)
+
+    detail = str(last_error) if last_error else "no response received"
+    raise RuntimeError(
+        f"RhythmGame could not start its local YouTube server on "
+        f"127.0.0.1:{port}. {detail}"
+    )
 
 
 def _load_user32_api():
@@ -376,25 +402,32 @@ class YouTubePlayer:
         )
         self._server_thread.start()
 
-        port = int(self._server.server_address[1])
-        url = f"http://127.0.0.1:{port}/player"
-        self._profile = Path(tempfile.mkdtemp(prefix="rhythmgame-edge-"))
-        args = [
-            str(edge),
-            f"--app={url}",
-            f"--user-data-dir={self._profile}",
-            "--no-first-run",
-            "--no-default-browser-check",
-            "--disable-session-crashed-bubble",
-            "--disable-background-timer-throttling",
-            "--autoplay-policy=no-user-gesture-required",
-        ]
         startupinfo = None
         if os.name == "nt":
             startupinfo = subprocess.STARTUPINFO()
             startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
             startupinfo.wShowWindow = 0
+
         try:
+            port = int(self._server.server_address[1])
+            # Do not open Edge until the local HTTP service actually responds.
+            # This prevents an opaque "127.0.0.1 refused" browser page when
+            # server startup fails, and identifies the exact failing port.
+            url = _wait_for_local_server(port)
+            self._profile = Path(tempfile.mkdtemp(prefix="rhythmgame-edge-"))
+            args = [
+                str(edge),
+                f"--app={url}",
+                f"--user-data-dir={self._profile}",
+                "--no-first-run",
+                "--no-default-browser-check",
+                "--disable-session-crashed-bubble",
+                "--disable-background-timer-throttling",
+                "--autoplay-policy=no-user-gesture-required",
+                # Some Windows installs configure a global proxy/PAC script.
+                # The embedded player must connect directly to its local bridge.
+                "--no-proxy-server",
+            ]
             self._process = subprocess.Popen(
                 args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL, startupinfo=startupinfo,

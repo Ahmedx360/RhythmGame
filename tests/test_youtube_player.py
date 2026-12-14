@@ -16,7 +16,7 @@ def test_bridge_sequences_playback_commands():
 
 
 def test_bridge_accepts_playback_clock_telemetry():
-    bridge = PlaybackBridge()
+    bridge = PlaybackBridge(clock=lambda: 100.0)
     bridge.update({
         "time": 24.125,
         "state": 1,

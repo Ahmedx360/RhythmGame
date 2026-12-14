@@ -33,7 +33,7 @@ jobs:
         shell: pwsh
         run: |
           python -m compileall -q .
-          python -m pytest -q tests/test_game_core.py tests/test_controller_config.py tests/test_judge.py tests/test_chart_generator.py tests/test_holds.py tests/test_app.py tests/test_youtube_playlist.py
+          python -m pytest -q tests/test_game_core.py tests/test_controller_config.py tests/test_judge.py tests/test_chart_generator.py tests/test_holds.py tests/test_app.py tests/test_youtube_playlist.py tests/test_youtube_player.py
 
       - name: Build Windows app
         shell: pwsh
@@ -50,7 +50,6 @@ jobs:
           --collect-all sklearn
           --collect-all soundfile
           --collect-all soxr
-          --add-data "youtube_videos.txt;."
           --copy-metadata librosa
           --copy-metadata numpy
           game_launcher.py
@@ -91,7 +90,18 @@ jobs:
           No Python installation is required.
           '@ | Set-Content -Encoding utf8 ".\dist\RhythmGame\README-Windows.txt"
 
+          Copy-Item "youtube_videos.txt" ".\dist\RhythmGame\youtube_videos.txt"
           Copy-Item "YOUTUBE-STREAMING.md" ".\dist\RhythmGame\YOUTUBE-STREAMING.txt"
+          Add-Content ".\dist\RhythmGame\README-Windows.txt" @'
+
+          YouTube video mode:
+          - Edit youtube_videos.txt beside RhythmGame.exe and add YouTube links.
+          - Place the matching chart JSON beside the EXE, named after the
+            YouTube title: Title.chart.json or Title.json.
+          - Microsoft Edge and an internet connection are required.
+          - Use "Title | URL | START_SECONDS" for a video intro offset.
+          See YOUTUBE-STREAMING.txt for full configuration details.
+          '@
           Compress-Archive -Path ".\dist\RhythmGame\*" -DestinationPath ".\dist\RhythmGame-Windows-x64.zip" -CompressionLevel Optimal
 
       - name: Upload Windows app

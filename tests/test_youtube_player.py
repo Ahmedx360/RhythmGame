@@ -187,3 +187,28 @@ def test_resize_updates_only_when_geometry_changes():
         (140, 8, 360, 202),
         (140, 8, 400, 225),
     ]
+
+
+
+def test_required_chromium_flags_use_software_video_decode_but_keep_gpu():
+    from youtube_player import _required_chromium_flags
+
+    flags = _required_chromium_flags("--some-existing-flag")
+    values = set(flags.split())
+
+    assert "--some-existing-flag" in values
+    assert "--disable-accelerated-video-decode" in values
+    assert "--disable-direct-composition" in values
+    assert "--disable-gpu" not in values
+
+
+def test_required_chromium_flags_do_not_duplicate_existing_flags():
+    from youtube_player import _required_chromium_flags
+
+    flags = _required_chromium_flags(
+        "--disable-direct-composition --disable-accelerated-video-decode"
+    )
+    values = flags.split()
+
+    assert values.count("--disable-direct-composition") == 1
+    assert values.count("--disable-accelerated-video-decode") == 1

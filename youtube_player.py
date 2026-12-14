@@ -117,6 +117,29 @@ class PlaybackBridge:
             )
 
 
+def _required_chromium_flags(existing: str) -> str:
+    """Merge the runtime's stability flags without disabling GPU rendering.
+
+    Hardware video decode is disabled separately from GPU compositing. This
+    avoids driver-specific DXVA decoder failures while keeping Chromium's
+    accelerated page compositor available for the embedded video surface.
+    """
+    required = (
+        "--no-proxy-server",
+        "--autoplay-policy=no-user-gesture-required",
+        "--disable-background-timer-throttling",
+        "--disable-direct-composition",
+        "--disable-accelerated-video-decode",
+    )
+    flags = existing.split()
+    present = {flag.split("=", 1)[0] for flag in flags}
+    for flag in required:
+        if flag not in present:
+            flags.append(flag)
+            present.add(flag)
+    return " ".join(flags)
+
+
 def _player_html(video_id: str, start_seconds: float) -> str:
     video_json = json.dumps(video_id)
     start_json = json.dumps(float(start_seconds))
@@ -417,21 +440,14 @@ class YouTubePlayer:
                 "RhythmGame package; it includes Qt WebEngine."
             ) from exc
 
-        # These flags must be present before the Chromium process is started.
-        # In particular, a configured system proxy must not intercept 127.0.0.1.
-        chromium_flags = os.environ.get("QTWEBENGINE_CHROMIUM_FLAGS", "").strip()
-        for flag in (
-            "--no-proxy-server",
-            "--autoplay-policy=no-user-gesture-required",
-            "--disable-background-timer-throttling",
-            # Avoid a Windows DirectComposition video-surface path that can
-            # flash black on some GPU/driver combinations. Chromium GPU
-            # acceleration and hardware video decoding remain enabled.
-            "--disable-direct-composition",
-        ):
-            if flag not in chromium_flags:
-                chromium_flags = f"{chromium_flags} {flag}".strip()
-        os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = chromium_flags
+        # These flags must be present before Chromium's processes are started.
+        # In particular, local bridge traffic must bypass system proxies. The
+        # software video decoder is used because error 5 points to an HTML5
+        # playback failure; page compositing remains GPU accelerated.
+        chromium_flags = os.environ.get("QTWEBENGINE_CHROMIUM_FLAGS", "")
+        os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = (
+            _required_chromium_flags(chromium_flags)
+        )
 
         self._qt_app = QApplication.instance()
         if self._qt_app is None:

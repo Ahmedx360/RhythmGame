@@ -459,9 +459,13 @@ class YouTubePlayer:
         view.load(QUrl(url))
 
         self._view = view
-        # winId() forces creation of a native HWND, but the widget stays hidden
-        # until attach() places it inside the Pygame game window.
+        # Force Qt to create and initialize the native browser window while it
+        # is off-screen. attach() then reparents that already-visible HWND into
+        # the Pygame window, avoiding a flash of a separate browser window.
         self._hwnd = int(view.winId())
+        view.setGeometry(-32000, -32000, 360, 202)
+        view.show()
+        self.process_events()
 
     def _set_window_position(
         self, rect: tuple[int, int, int, int], frame_changed: bool = False
@@ -505,7 +509,9 @@ class YouTubePlayer:
             raise ctypes.WinError(error)
 
         self.resize(rect)
-        self._view.show()
+        # The QWidget was shown off-screen during initialization, so Qt's
+        # visible state is already set. Show the reparented child HWND directly
+        # rather than asking Qt to recreate it as a top-level window.
         self._user32.ShowWindow(self._hwnd, self.SW_SHOW)
         self._user32.SetForegroundWindow(wintypes.HWND(parent_hwnd))
         self.process_events()

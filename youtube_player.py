@@ -1,8 +1,8 @@
-"""Official YouTube IFrame player hosted in a child Edge window on Windows.
+"""YouTube IFrame playback hosted in an embedded Qt WebEngine Chromium view.
 
-The game never extracts or downloads a YouTube media stream. The video is
-rendered by YouTube's embedded player; this module only relays its playback
-clock to the rhythm engine over a loopback HTTP connection.
+The game never extracts or downloads a YouTube media stream. Qt WebEngine
+provides the embedded Chromium surface; YouTube renders the official IFrame
+player, while a loopback HTTP bridge relays its playback clock to the game.
 """
 
 from __future__ import annotations
@@ -13,11 +13,7 @@ from dataclasses import dataclass
 import json
 import math
 import os
-from pathlib import Path
-import shutil
-import subprocess
 import sys
-import tempfile
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -325,31 +321,17 @@ def _load_user32_api():
     return loader("user32", use_last_error=True)
 
 
-def _find_edge_executable() -> Path | None:
-    candidates = []
-    for variable in ("PROGRAMFILES(X86)", "PROGRAMFILES", "LOCALAPPDATA"):
-        root = os.environ.get(variable)
-        if root:
-            candidates.append(
-                Path(root) / "Microsoft" / "Edge" / "Application" / "msedge.exe"
-            )
-    for candidate in candidates:
-        if candidate.is_file():
-            return candidate
-    return None
-
-
 class YouTubePlayer:
-    """Display the official YouTube iframe in an Edge child window of Pygame."""
+    """Display YouTube inside the game using its bundled Chromium widget."""
 
-    WM_CLOSE = 0x0010
     GWL_STYLE = -16
+    GWL_EXSTYLE = -20
     WS_CHILD = 0x40000000
     WS_VISIBLE = 0x10000000
     WS_CLIPSIBLINGS = 0x04000000
+    WS_CLIPCHILDREN = 0x02000000
     WS_OVERLAPPEDWINDOW = 0x00CF0000
     WS_POPUP = 0x80000000
-    GWL_EXSTYLE = -20
     WS_EX_NOACTIVATE = 0x08000000
     SWP_NOZORDER = 0x0004
     SWP_NOACTIVATE = 0x0010
@@ -361,120 +343,131 @@ class YouTubePlayer:
             raise RuntimeError(
                 "Embedded YouTube playback is currently supported by the Windows build."
             )
-        edge = _find_edge_executable()
-        if edge is None:
-            raise RuntimeError(
-                "Microsoft Edge was not found. Install Microsoft Edge, then restart RhythmGame."
-            )
 
         self.video_id = video_id
         self.start_seconds = max(0.0, float(start_seconds))
         self.bridge = PlaybackBridge()
-        # The Win32 API handle must exist before its function signatures are
-        # configured below. use_last_error=True enables ctypes.get_last_error().
         self._user32 = _load_user32_api()
-        self._user32.GetWindowTextLengthW.argtypes = [wintypes.HWND]
-        self._user32.GetWindowTextLengthW.restype = ctypes.c_int
-        self._user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
-        self._user32.GetWindowTextW.restype = ctypes.c_int
-        self._user32.IsWindowVisible.argtypes = [wintypes.HWND]
-        self._user32.IsWindowVisible.restype = wintypes.BOOL
-        self._user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
-        self._user32.ShowWindow.restype = wintypes.BOOL
-        self._user32.SetForegroundWindow.argtypes = [wintypes.HWND]
-        self._user32.SetForegroundWindow.restype = wintypes.BOOL
-        self._enum_proc_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
-        self._user32.EnumWindows.argtypes = [self._enum_proc_type, wintypes.LPARAM]
-        self._user32.EnumWindows.restype = wintypes.BOOL
-        # Declare HWND arguments as pointer-sized to avoid 64-bit truncation.
-        self._user32.SetParent.argtypes = [wintypes.HWND, wintypes.HWND]
-        self._user32.SetParent.restype = wintypes.HWND
-        self._user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT]
-        self._user32.SetWindowPos.restype = wintypes.BOOL
-        self._user32.IsWindow.argtypes = [wintypes.HWND]
-        self._user32.IsWindow.restype = wintypes.BOOL
-        self._user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
-        self._user32.PostMessageW.restype = wintypes.BOOL
+        self._configure_win32_api()
+
         self._server = _PlaylistServer(("127.0.0.1", 0), _RequestHandler)
         self._server.bridge = self.bridge
         self._server.video_id = self.video_id
         self._server.start_seconds = self.start_seconds
         self._server_thread = threading.Thread(
-            target=self._server.serve_forever, name="RhythmGameYouTubeHTTP",
+            target=self._server.serve_forever,
+            name="RhythmGameYouTubeHTTP",
             daemon=True,
         )
         self._server_thread.start()
 
-        startupinfo = None
-        if os.name == "nt":
-            startupinfo = subprocess.STARTUPINFO()
-            startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-            startupinfo.wShowWindow = 0
-
+        self._qt_app = None
+        self._view = None
+        self._hwnd = 0
         try:
             port = int(self._server.server_address[1])
-            # Do not open Edge until the local HTTP service actually responds.
-            # This prevents an opaque "127.0.0.1 refused" browser page when
-            # server startup fails, and identifies the exact failing port.
             url = _wait_for_local_server(port)
-            self._profile = Path(tempfile.mkdtemp(prefix="rhythmgame-edge-"))
-            args = [
-                str(edge),
-                f"--app={url}",
-                f"--user-data-dir={self._profile}",
-                "--no-first-run",
-                "--no-default-browser-check",
-                "--disable-session-crashed-bubble",
-                "--disable-background-timer-throttling",
-                "--autoplay-policy=no-user-gesture-required",
-                # Some Windows installs configure a global proxy/PAC script.
-                # The embedded player must connect directly to its local bridge.
-                "--no-proxy-server",
-            ]
-            self._process = subprocess.Popen(
-                args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL, startupinfo=startupinfo,
-            )
-            self._hwnd = self._wait_for_window(20.0)
+            self._create_chromium_view(url)
         except Exception:
             self.close()
             raise
 
-    def _window_title(self, hwnd: int) -> str:
-        length = self._user32.GetWindowTextLengthW(hwnd)
-        buffer = ctypes.create_unicode_buffer(max(1, length + 1))
-        self._user32.GetWindowTextW(hwnd, buffer, len(buffer))
-        return buffer.value
+    def _configure_win32_api(self) -> None:
+        """Declare pointer-safe Win32 calls used to attach the Qt view."""
+        user32 = self._user32
 
-    def _wait_for_window(self, timeout: float) -> int:
-        deadline = time.monotonic() + timeout
-        found: list[int] = []
+        get_style = getattr(user32, "GetWindowLongPtrW", user32.GetWindowLongW)
+        set_style = getattr(user32, "SetWindowLongPtrW", user32.SetWindowLongW)
+        get_style.argtypes = [wintypes.HWND, ctypes.c_int]
+        get_style.restype = ctypes.c_ssize_t
+        set_style.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t]
+        set_style.restype = ctypes.c_ssize_t
+        self._get_window_long = get_style
+        self._set_window_long = set_style
 
-        def visit(hwnd, _lparam):
-            if not self._user32.IsWindowVisible(hwnd):
-                return True
-            title = self._window_title(hwnd)
-            if title == "RhythmGame YouTube":
-                found.append(int(hwnd))
-                return False
-            return True
+        user32.SetParent.argtypes = [wintypes.HWND, wintypes.HWND]
+        user32.SetParent.restype = wintypes.HWND
+        user32.SetWindowPos.argtypes = [
+            wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
+            ctypes.c_int, ctypes.c_int, wintypes.UINT,
+        ]
+        user32.SetWindowPos.restype = wintypes.BOOL
+        user32.IsWindow.argtypes = [wintypes.HWND]
+        user32.IsWindow.restype = wintypes.BOOL
+        user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+        user32.ShowWindow.restype = wintypes.BOOL
+        user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+        user32.SetForegroundWindow.restype = wintypes.BOOL
 
-        callback = self._enum_proc_type(visit)
-        while time.monotonic() < deadline:
-            found.clear()
-            self._user32.EnumWindows(callback, 0)
-            if found:
-                return found[0]
-            if self._process.poll() is not None:
-                break
-            time.sleep(0.1)
-        raise RuntimeError(
-            "Microsoft Edge started but its YouTube player window could not be located."
+    def _create_chromium_view(self, url: str) -> None:
+        """Create QWebEngineView without starting an external browser process."""
+        try:
+            from PySide6.QtCore import QUrl, Qt
+            from PySide6.QtGui import QColor
+            from PySide6.QtWidgets import QApplication
+            from PySide6.QtWebEngineCore import QWebEngineSettings
+            from PySide6.QtWebEngineWidgets import QWebEngineView
+        except ImportError as exc:
+            raise RuntimeError(
+                "The embedded Chromium component is missing. Reinstall the "
+                "RhythmGame package; it includes Qt WebEngine."
+            ) from exc
+
+        # These flags must be present before the Chromium process is started.
+        # In particular, a configured system proxy must not intercept 127.0.0.1.
+        chromium_flags = os.environ.get("QTWEBENGINE_CHROMIUM_FLAGS", "").strip()
+        for flag in (
+            "--no-proxy-server",
+            "--autoplay-policy=no-user-gesture-required",
+            "--disable-background-timer-throttling",
+        ):
+            if flag not in chromium_flags:
+                chromium_flags = f"{chromium_flags} {flag}".strip()
+        os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = chromium_flags
+
+        self._qt_app = QApplication.instance()
+        if self._qt_app is None:
+            # Qt WebEngine uses GPU-backed rendering; sharing OpenGL contexts
+            # must be enabled before QApplication is created.
+            QApplication.setAttribute(
+                Qt.ApplicationAttribute.AA_ShareOpenGLContexts, True
+            )
+            self._qt_app = QApplication(["RhythmGame"])
+        self._qt_app.setQuitOnLastWindowClosed(False)
+
+        view = QWebEngineView()
+        view.setWindowTitle("RhythmGame YouTube")
+        view.setWindowFlags(
+            Qt.WindowType.FramelessWindowHint | Qt.WindowType.Tool
         )
+        view.setAttribute(Qt.WidgetAttribute.WA_NativeWindow, True)
+        view.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
+        view.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+
+        settings = view.settings()
+        settings.setAttribute(
+            QWebEngineSettings.WebAttribute.JavascriptEnabled, True
+        )
+        settings.setAttribute(
+            QWebEngineSettings.WebAttribute.PlaybackRequiresUserGesture, False
+        )
+        settings.setAttribute(
+            QWebEngineSettings.WebAttribute.FullScreenSupportEnabled, False
+        )
+        view.page().setBackgroundColor(QColor("#080416"))
+        view.resize(360, 202)
+        view.load(QUrl(url))
+
+        self._view = view
+        # winId() forces creation of a native HWND, but the widget stays hidden
+        # until attach() places it inside the Pygame game window.
+        self._hwnd = int(view.winId())
 
     def _set_window_position(
         self, rect: tuple[int, int, int, int], frame_changed: bool = False
     ) -> None:
+        if not self._hwnd or not self._user32.IsWindow(self._hwnd):
+            return
         x, y, width, height = rect
         flags = self.SWP_NOZORDER | self.SWP_NOACTIVATE
         if frame_changed:
@@ -486,27 +479,20 @@ class YouTubePlayer:
             raise ctypes.WinError(ctypes.get_last_error())
 
     def attach(self, parent_hwnd: int, rect: tuple[int, int, int, int]) -> None:
-        """Make the Edge app window a child of the Pygame window."""
-        get_style = getattr(self._user32, "GetWindowLongPtrW",
-                            self._user32.GetWindowLongW)
-        set_style = getattr(self._user32, "SetWindowLongPtrW",
-                            self._user32.SetWindowLongW)
-        get_style.argtypes = [wintypes.HWND, ctypes.c_int]
-        get_style.restype = ctypes.c_ssize_t
-        set_style.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t]
-        set_style.restype = ctypes.c_ssize_t
+        """Attach the embedded Chromium widget to the Pygame native window."""
+        if self._view is None or not parent_hwnd:
+            raise RuntimeError("Could not attach the embedded Chromium view.")
 
-        style = int(get_style(self._hwnd, self.GWL_STYLE))
+        style = int(self._get_window_long(self._hwnd, self.GWL_STYLE))
         style &= ~(self.WS_OVERLAPPEDWINDOW | self.WS_POPUP)
-        style |= self.WS_CHILD | self.WS_VISIBLE | self.WS_CLIPSIBLINGS
-        set_style(self._hwnd, self.GWL_STYLE, style)
+        style |= (
+            self.WS_CHILD | self.WS_VISIBLE |
+            self.WS_CLIPSIBLINGS | self.WS_CLIPCHILDREN
+        )
+        self._set_window_long(self._hwnd, self.GWL_STYLE, style)
 
-        get_exstyle = getattr(self._user32, "GetWindowLongPtrW",
-                              self._user32.GetWindowLongW)
-        set_exstyle = getattr(self._user32, "SetWindowLongPtrW",
-                              self._user32.SetWindowLongW)
-        exstyle = int(get_exstyle(self._hwnd, self.GWL_EXSTYLE))
-        set_exstyle(
+        exstyle = int(self._get_window_long(self._hwnd, self.GWL_EXSTYLE))
+        self._set_window_long(
             self._hwnd, self.GWL_EXSTYLE, exstyle | self.WS_EX_NOACTIVATE
         )
 
@@ -517,13 +503,23 @@ class YouTubePlayer:
         error = ctypes.get_last_error()
         if error:
             raise ctypes.WinError(error)
-        self._set_window_position(rect, frame_changed=True)
+
+        self.resize(rect)
+        self._view.show()
         self._user32.ShowWindow(self._hwnd, self.SW_SHOW)
         self._user32.SetForegroundWindow(wintypes.HWND(parent_hwnd))
+        self.process_events()
 
     def resize(self, rect: tuple[int, int, int, int]) -> None:
-        if self._user32.IsWindow(self._hwnd):
-            self._set_window_position(rect)
+        x, y, width, height = rect
+        if self._view is not None:
+            self._view.resize(max(1, int(width)), max(1, int(height)))
+        self._set_window_position((x, y, width, height))
+
+    def process_events(self) -> None:
+        """Pump Qt/Chromium events from the existing Pygame UI thread."""
+        if self._qt_app is not None:
+            self._qt_app.processEvents()
 
     def play(self) -> None:
         self.bridge.send("play")
@@ -538,13 +534,20 @@ class YouTubePlayer:
         return self.bridge.snapshot()
 
     def close(self) -> None:
-        hwnd = getattr(self, "_hwnd", 0)
-        if hwnd and getattr(self, "_user32", None) is not None:
+        view = getattr(self, "_view", None)
+        if view is not None:
             try:
-                if self._user32.IsWindow(hwnd):
-                    self._user32.PostMessageW(hwnd, self.WM_CLOSE, 0, 0)
+                view.stop()
+                view.hide()
+                view.close()
+                view.deleteLater()
+                self._view = None
+                app = getattr(self, "_qt_app", None)
+                if app is not None:
+                    app.processEvents()
             except Exception:
                 pass
+
         server = getattr(self, "_server", None)
         if server is not None:
             try:
@@ -555,21 +558,6 @@ class YouTubePlayer:
         thread = getattr(self, "_server_thread", None)
         if thread is not None and thread.is_alive():
             thread.join(timeout=1.0)
-        process = getattr(self, "_process", None)
-        if process is not None:
-            try:
-                process.wait(timeout=2.0)
-            except subprocess.TimeoutExpired:
-                # The window has been asked to close; only terminate our isolated
-                # Edge process if it is still the process we launched.
-                try:
-                    process.terminate()
-                    process.wait(timeout=2.0)
-                except (OSError, subprocess.TimeoutExpired):
-                    pass
-        profile = getattr(self, "_profile", None)
-        if profile is not None:
-            shutil.rmtree(profile, ignore_errors=True)
 
     def __enter__(self) -> "YouTubePlayer":
         return self

@@ -519,6 +519,9 @@ def run_youtube_game(
     try:
         while running and nonlocal_running[0]:
             clock.tick(FPS)
+            # Qt WebEngine owns Chromium's UI/render event plumbing. Pump it
+            # alongside Pygame so the embedded browser stays responsive.
+            video.process_events()
             now_ticks = pygame.time.get_ticks()
             current_time, player_state = song_time()
             player_error = _video_error_text(video.snapshot().error_code)

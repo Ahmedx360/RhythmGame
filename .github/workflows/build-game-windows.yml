@@ -42,6 +42,9 @@ jobs:
           --hidden-import rhythm_game --hidden-import game_player
           --hidden-import youtube_mode --hidden-import youtube_player --hidden-import youtube_playlist
           --hidden-import chart_generator --hidden-import rhythm_analysis
+          --hidden-import PySide6.QtWebEngineCore --hidden-import PySide6.QtWebEngineWidgets
+          --collect-all PySide6
+          --collect-all shiboken6
           --collect-all pygame
           --collect-all librosa
           --collect-all numba
@@ -98,7 +101,7 @@ jobs:
           - Edit youtube_videos.txt beside RhythmGame.exe and add YouTube links.
           - Place the matching chart JSON beside the EXE, named after the
             YouTube title: Title.chart.json or Title.json.
-          - Microsoft Edge and an internet connection are required.
+          - The bundled Chromium engine and an internet connection are required.
           - Use "Title | URL | START_SECONDS" for a video intro offset.
           See YOUTUBE-STREAMING.txt for full configuration details.
           '@

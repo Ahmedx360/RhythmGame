@@ -43,8 +43,10 @@ Use the exact title override form when you need to control the filename.
 
 ## Playback and synchronization
 
-The game embeds YouTube's official IFrame player in a child window inside the
-RhythmGame window. It does not download, extract, or save YouTube media.
+The game embeds a Chromium browser widget using Qt WebEngine and loads
+YouTube's official IFrame player inside the RhythmGame window. No separate
+Edge browser window is launched. The game does not download, extract, or save
+YouTube media.
 
 The chart clock comes from the embedded player's reported current playback
 position, not a separate timer or the frame rate. During buffering or pause, the
@@ -58,7 +60,8 @@ Use [ and ] to adjust the in-game judgement offset in 10 ms increments.
 ## Requirements and limitations
 
 - The YouTube mode is currently supported by the Windows desktop build.
-- Microsoft Edge must be installed. It supplies the embedded browser engine.
+- The Windows package includes Qt WebEngine and its Chromium runtime. A separate
+  Microsoft Edge installation is not required.
 - An internet connection is required.
 - Videos must be public and allow embedding. Some videos are restricted by the
   owner, region, age, or account settings and may not play.

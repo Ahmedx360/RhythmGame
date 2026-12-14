@@ -1,0 +1,22 @@
+# RhythmGame YouTube playlist
+# Add one YouTube link per line. Public videos with embedding enabled are required.
+#
+# Supported formats:
+#   https://www.youtube.com/watch?v=VIDEO_ID
+#   https://youtu.be/VIDEO_ID
+#   https://youtu.be/VIDEO_ID | START_SECONDS
+#   Exact video title | https://youtu.be/VIDEO_ID
+#   Exact video title | https://youtu.be/VIDEO_ID | START_SECONDS
+#
+# START_SECONDS selects the point where the song/chart begins in the video.
+# Chart time 0.0 is synchronized to that point. It is useful when a video has
+# an intro before the song starts.
+#
+# Put the pre-generated chart JSON beside RhythmGame.exe and name it:
+#   Exact YouTube title.chart.json
+# or:
+#   Exact YouTube title.json
+#
+# With URL-only entries, RhythmGame asks YouTube for the title automatically.
+# Use the explicit title form if metadata lookup is blocked or you want a
+# filename override. Do not include quotation marks around URLs.

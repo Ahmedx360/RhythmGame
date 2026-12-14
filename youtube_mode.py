@@ -662,7 +662,8 @@ def run_youtube_game(
                 font_tiny, MUTED, (width - 130, height - 22),
             )
 
-            if not started or paused or finished or player_error:
+            if (not started or paused or finished or player_error
+                    or (started and not paused and player_state != 1)):
                 overlay = pygame.Surface((width, height), pygame.SRCALPHA)
                 overlay.fill((8, 4, 24, 165))
                 screen.blit(overlay, (0, header_height))

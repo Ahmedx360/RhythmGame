@@ -269,6 +269,8 @@ class YouTubePlayer:
     WS_CLIPSIBLINGS = 0x04000000
     WS_OVERLAPPEDWINDOW = 0x00CF0000
     WS_POPUP = 0x80000000
+    GWL_EXSTYLE = -20
+    WS_EX_NOACTIVATE = 0x08000000
     SWP_NOZORDER = 0x0004
     SWP_NOACTIVATE = 0x0010
     SWP_FRAMECHANGED = 0x0020
@@ -289,6 +291,19 @@ class YouTubePlayer:
         self.start_seconds = max(0.0, float(start_seconds))
         self.bridge = PlaybackBridge()
         self._user32 = ctypes.WinDLL("user32", use_last_error=True)
+        self._user32.SetParent.argtypes = [wintypes.HWND, wintypes.HWND]
+        self._user32.SetParent.restype = wintypes.HWND
+        self._user32.SetWindowPos.argtypes = [
+            wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
+            ctypes.c_int, ctypes.c_int, wintypes.UINT,
+        ]
+        self._user32.SetWindowPos.restype = wintypes.BOOL
+        self._user32.IsWindow.argtypes = [wintypes.HWND]
+        self._user32.IsWindow.restype = wintypes.BOOL
+        self._user32.PostMessageW.argtypes = [
+            wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM,
+        ]
+        self._user32.PostMessageW.restype = wintypes.BOOL
         self._server = _PlaylistServer(("127.0.0.1", 0), _RequestHandler)
         self._server.bridge = self.bridge
         self._server.video_id = self.video_id
@@ -360,12 +375,16 @@ class YouTubePlayer:
             "Microsoft Edge started but its YouTube player window could not be located."
         )
 
-    def _set_window_position(self, rect: tuple[int, int, int, int]) -> None:
+    def _set_window_position(
+        self, rect: tuple[int, int, int, int], frame_changed: bool = False
+    ) -> None:
         x, y, width, height = rect
-        flags = self.SWP_NOZORDER | self.SWP_NOACTIVATE | self.SWP_FRAMECHANGED
+        flags = self.SWP_NOZORDER | self.SWP_NOACTIVATE
+        if frame_changed:
+            flags |= self.SWP_FRAMECHANGED
         if not self._user32.SetWindowPos(
-            self._hwnd, None, int(x), int(y), max(1, int(width)),
-            max(1, int(height)), flags,
+            wintypes.HWND(self._hwnd), wintypes.HWND(0), int(x), int(y),
+            max(1, int(width)), max(1, int(height)), flags,
         ):
             raise ctypes.WinError(ctypes.get_last_error())
 
@@ -385,12 +404,23 @@ class YouTubePlayer:
         style |= self.WS_CHILD | self.WS_VISIBLE | self.WS_CLIPSIBLINGS
         set_style(self._hwnd, self.GWL_STYLE, style)
 
+        get_exstyle = getattr(self._user32, "GetWindowLongPtrW",
+                              self._user32.GetWindowLongW)
+        set_exstyle = getattr(self._user32, "SetWindowLongPtrW",
+                              self._user32.SetWindowLongW)
+        exstyle = int(get_exstyle(self._hwnd, self.GWL_EXSTYLE))
+        set_exstyle(
+            self._hwnd, self.GWL_EXSTYLE, exstyle | self.WS_EX_NOACTIVATE
+        )
+
         ctypes.set_last_error(0)
-        self._user32.SetParent(self._hwnd, wintypes.HWND(parent_hwnd))
+        self._user32.SetParent(
+            wintypes.HWND(self._hwnd), wintypes.HWND(parent_hwnd)
+        )
         error = ctypes.get_last_error()
         if error:
             raise ctypes.WinError(error)
-        self._set_window_position(rect)
+        self._set_window_position(rect, frame_changed=True)
         self._user32.ShowWindow(self._hwnd, self.SW_SHOW)
         self._user32.SetForegroundWindow(wintypes.HWND(parent_hwnd))
 

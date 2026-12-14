@@ -413,9 +413,12 @@ def run_youtube_game(
 ) -> float:
     """Play the existing three-lane chart against the embedded YouTube clock."""
     clock = pygame.time.Clock()
-    width, height = screen.get_size()
+    surface_size = screen.get_size()
+    width, height = surface_size
     header_height = min(VIDEO_HEADER, max(170, height // 2))
-    playfield = screen.subsurface((0, header_height, width, max(1, height - header_height)))
+    playfield = screen.subsurface(
+        (0, header_height, width, max(1, height - header_height))
+    )
 
     notes = chart["notes"]
     metadata = chart["metadata"]
@@ -516,7 +519,16 @@ def run_youtube_game(
             current_time, player_state = song_time()
             player_error = _video_error_text(video.snapshot().error_code)
 
-            width, height = screen.get_size()
+            current_size = screen.get_size()
+            if current_size != surface_size:
+                surface_size = current_size
+                width, height = surface_size
+                header_height = min(VIDEO_HEADER, max(170, height // 2))
+                playfield = screen.subsurface(
+                    (0, header_height, width, max(1, height - header_height))
+                )
+            else:
+                width, height = current_size
             video_width = min(VIDEO_WIDTH, max(240, width - 32))
             video_height = round(video_width * 9 / 16)
             video.resize(((width - video_width) // 2, 8, video_width, video_height))

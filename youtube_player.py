@@ -290,19 +290,27 @@ class YouTubePlayer:
         self.video_id = video_id
         self.start_seconds = max(0.0, float(start_seconds))
         self.bridge = PlaybackBridge()
-        self._user32 = ctypes.WinDLL("user32", use_last_error=True)
+        self._user32.GetWindowTextLengthW.argtypes = [wintypes.HWND]
+        self._user32.GetWindowTextLengthW.restype = ctypes.c_int
+        self._user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+        self._user32.GetWindowTextW.restype = ctypes.c_int
+        self._user32.IsWindowVisible.argtypes = [wintypes.HWND]
+        self._user32.IsWindowVisible.restype = wintypes.BOOL
+        self._user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+        self._user32.ShowWindow.restype = wintypes.BOOL
+        self._user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+        self._user32.SetForegroundWindow.restype = wintypes.BOOL
+        self._enum_proc_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        self._user32.EnumWindows.argtypes = [self._enum_proc_type, wintypes.LPARAM]
+        self._user32.EnumWindows.restype = wintypes.BOOL
+        # Declare HWND arguments as pointer-sized to avoid 64-bit truncation.
         self._user32.SetParent.argtypes = [wintypes.HWND, wintypes.HWND]
         self._user32.SetParent.restype = wintypes.HWND
-        self._user32.SetWindowPos.argtypes = [
-            wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
-            ctypes.c_int, ctypes.c_int, wintypes.UINT,
-        ]
+        self._user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT]
         self._user32.SetWindowPos.restype = wintypes.BOOL
         self._user32.IsWindow.argtypes = [wintypes.HWND]
         self._user32.IsWindow.restype = wintypes.BOOL
-        self._user32.PostMessageW.argtypes = [
-            wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM,
-        ]
+        self._user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
         self._user32.PostMessageW.restype = wintypes.BOOL
         self._server = _PlaylistServer(("127.0.0.1", 0), _RequestHandler)
         self._server.bridge = self.bridge
@@ -351,7 +359,6 @@ class YouTubePlayer:
     def _wait_for_window(self, timeout: float) -> int:
         deadline = time.monotonic() + timeout
         found: list[int] = []
-        enum_proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 
         def visit(hwnd, _lparam):
             if not self._user32.IsWindowVisible(hwnd):
@@ -362,7 +369,7 @@ class YouTubePlayer:
                 return False
             return True
 
-        callback = enum_proc(visit)
+        callback = self._enum_proc_type(visit)
         while time.monotonic() < deadline:
             found.clear()
             self._user32.EnumWindows(callback, 0)

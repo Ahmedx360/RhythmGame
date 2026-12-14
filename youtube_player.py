@@ -11,6 +11,7 @@ import ctypes
 from ctypes import wintypes
 from dataclasses import dataclass
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -32,14 +33,27 @@ class PlaybackSnapshot:
 
 
 class PlaybackBridge:
-    """Thread-safe commands and playback telemetry shared with the iframe."""
+    """Thread-safe, ordered playback telemetry shared with the iframe.
 
-    def __init__(self) -> None:
+    YouTube reports its playback position periodically. The bridge interpolates
+    briefly between reports so the 120 Hz game loop does not judge against a
+    clock that is up to one polling interval old. Old/out-of-order HTTP samples
+    are ignored, and a missing browser heartbeat eventually pauses the chart.
+    """
+
+    MAX_CLOCK_EXTRAPOLATION = 0.20
+    STALE_AFTER = 0.50
+
+    def __init__(self, clock=None) -> None:
         self._lock = threading.Lock()
+        self._clock = clock or time.monotonic
         self._time_seconds = 0.0
         self._player_state = -1
         self._error_code: int | None = None
         self._video_title = ""
+        self._received_at = self._clock()
+        self._playback_rate = 1.0
+        self._last_sample_sequence = -1
         self._sequence = 0
         self._action = ""
         self._seek_seconds = 0.0
@@ -50,16 +64,32 @@ class PlaybackBridge:
             state = int(payload.get("state", -1))
             error = payload.get("error")
             error_code = int(error) if error is not None else None
+            raw_sample = payload.get("sample")
+            sample = int(raw_sample) if raw_sample is not None else None
+            playback_rate = float(payload.get("rate", 1.0))
         except (TypeError, ValueError, OverflowError):
             return
-        if not (0.0 <= position < 1_000_000.0):
-            position = 0.0
+
+        if not math.isfinite(position) or not (0.0 <= position < 1_000_000.0):
+            return
+        if not math.isfinite(playback_rate) or not (0.0 < playback_rate <= 4.0):
+            playback_rate = 1.0
         title = payload.get("title", "")
+        received_at = self._clock()
+
         with self._lock:
+            # ThreadingHTTPServer may handle overlapping telemetry POSTs on
+            # different workers. Do not let an older sample move the clock back.
+            if sample is not None:
+                if sample < 0 or sample <= self._last_sample_sequence:
+                    return
+                self._last_sample_sequence = sample
             self._time_seconds = position
             self._player_state = state
             self._error_code = error_code
             self._video_title = title[:300] if isinstance(title, str) else ""
+            self._received_at = received_at
+            self._playback_rate = playback_rate
 
     def send(self, action: str, seek_seconds: float | None = None) -> None:
         with self._lock:
@@ -78,9 +108,15 @@ class PlaybackBridge:
 
     def snapshot(self) -> PlaybackSnapshot:
         with self._lock:
+            elapsed = max(0.0, self._clock() - self._received_at)
+            state = self._player_state
+            position = self._time_seconds
+            if state == 1:
+                position += min(elapsed, self.MAX_CLOCK_EXTRAPOLATION) * self._playback_rate
+                if elapsed > self.STALE_AFTER:
+                    state = -1
             return PlaybackSnapshot(
-                self._time_seconds, self._player_state, self._error_code,
-                self._video_title,
+                position, state, self._error_code, self._video_title,
             )
 
 
@@ -110,6 +146,7 @@ const START_SECONDS = __START_SECONDS__;
 let player = null;
 let ready = false;
 let lastSequence = 0;
+let telemetrySequence = 0;
 let lastError = null;
 
 function telemetry() {
@@ -117,16 +154,22 @@ function telemetry() {
   let current = 0;
   let state = -1;
   let title = "";
+  let rate = 1;
   try {
     current = player.getCurrentTime() || 0;
     state = player.getPlayerState();
     title = (player.getVideoData() || {}).title || "";
+    rate = player.getPlaybackRate() || 1;
   } catch (e) {}
+  const sample = telemetrySequence++;
   fetch("/telemetry", {
     method: "POST",
     cache: "no-store",
     headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({time: current, state: state, title: title, error: lastError})
+    body: JSON.stringify({
+      sample: sample, time: current, state: state, rate: rate,
+      title: title, error: lastError
+    })
   }).catch(() => {});
 }
 

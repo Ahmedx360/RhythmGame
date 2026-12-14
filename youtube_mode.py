@@ -434,6 +434,7 @@ def run_youtube_game(
     started = False
     paused = False
     finished = False
+    awaiting_playback_start = False
     running = True
     last_song_time = 0.0
     message_seen = 0
@@ -447,28 +448,31 @@ def run_youtube_game(
     font_tiny = pygame.font.Font(None, 18)
 
     def song_time() -> tuple[float, int]:
-        nonlocal last_song_time, finished
+        nonlocal last_song_time, finished, awaiting_playback_start
         snapshot = video.snapshot()
         state = snapshot.player_state
         if state == 1:
+            awaiting_playback_start = False
             last_song_time = max(0.0, snapshot.time_seconds - video.start_seconds)
-        elif state == 0 and started:
+        elif state == 0 and started and not paused and not awaiting_playback_start:
             finished = True
             last_song_time = duration
         return min(last_song_time, duration), state
 
     def toggle_play() -> None:
-        nonlocal started, paused, finished, last_song_time
+        nonlocal started, paused, finished, last_song_time, awaiting_playback_start
         if finished:
             judge.reset()
             finished = False
             started = True
             paused = False
+            awaiting_playback_start = True
             last_song_time = 0.0
             video.restart()
         elif not started:
             started = True
             paused = False
+            awaiting_playback_start = True
             last_song_time = 0.0
             video.play()
         elif paused:

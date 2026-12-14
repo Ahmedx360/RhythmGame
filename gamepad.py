@@ -53,7 +53,7 @@ class Gamepads:
         self._open[pad.as_joystick().get_instance_id()] = pad
 
     def handle(self, event) -> tuple[str, str | None]:
-        """Return (kind, input name): kind is "press", "removed" or ""."""
+        """Return (kind, input name): "press", "release", "removed" or ""."""
         if event.type == pygame.CONTROLLERDEVICEADDED:
             self._add(event.device_index)
         elif event.type == pygame.CONTROLLERDEVICEREMOVED:
@@ -66,6 +66,10 @@ class Gamepads:
             name = _BUTTONS.get(event.button)
             if name:
                 return "press", name
+        elif event.type == pygame.CONTROLLERBUTTONUP:
+            name = _BUTTONS.get(event.button)
+            if name:
+                return "release", name
         elif event.type == pygame.CONTROLLERAXISMOTION:
             return self._axis(event.instance_id, event.axis, event.value / 32767.0)
         return "", None
@@ -77,15 +81,18 @@ class Gamepads:
             directions = ((_STICKS[axis] + "-", -value), (_STICKS[axis] + "+", value))
         else:
             return "", None
-        pressed = None
+        pressed = released = None
         for name, amount in directions:
             key = (pad, name)
             if amount >= PRESS_AT and key not in self._held:
                 self._held.add(key)
                 pressed = name
-            elif amount <= RELEASE_AT:
+            elif amount <= RELEASE_AT and key in self._held:
                 self._held.discard(key)
-        return ("press", pressed) if pressed else ("", None)
+                released = name
+        if pressed:
+            return "press", pressed
+        return ("release", released) if released else ("", None)
 
     def close(self) -> None:
         for pad in self._open.values():

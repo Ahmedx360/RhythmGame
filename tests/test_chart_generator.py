@@ -39,7 +39,7 @@ def test_generates_versioned_three_lane_chart():
     )
 
     assert chart["format"] == "rhythmgame-chart"
-    assert chart["version"] == 2
+    assert chart["version"] == 3
     assert chart["metadata"]["bpm"] == 120.0
     assert chart["metadata"]["lane_count"] == 3
     assert chart["metadata"]["note_count"] == len(chart["notes"])

@@ -1,8 +1,21 @@
 # RhythmGame — MP3 Chart Lab
 
-A first tooling milestone for a Tap Tap Revenge-style rhythm game: upload a song, analyze its rhythm, inspect a generated three-lane chart, and export JSON/CSV for the game runtime.
+A three-lane rhythm game that builds its charts from your songs. The older browser-based **Chart Lab** is still here for inspecting and exporting charts.
 
-## Windows executable (no Python installation required)
+## The game (generator and player in one)
+
+```bash
+pip install -r game-requirements.txt
+python game_launcher.py            # or: python game_launcher.py "My Song.mp3"
+```
+
+Open a song or drag it onto the window, choose difficulty, hold notes, chords, note amount and BPM, then **Generate and play**. The chart is saved beside the song as `My Song.chart.json`, and **Play saved chart** replays it. Generating again overwrites that file.
+
+Notes are orbs sliding down three lanes onto pads. A ribbon behind an orb is a **hold**: press when the orb reaches the pad and keep the key down until the ribbon ends. Linked orbs are pressed together.
+
+On Windows, run the **Build Windows RhythmGame app** workflow and download `RhythmGame-Windows-x64`.
+
+## Chart Lab executable (optional)
 
 1. Open the repository's **Actions** tab.
 2. Select **Build Windows executable** and open the latest successful run.
@@ -14,19 +27,12 @@ The executable starts a local Streamlit server and opens the app in your browser
 
 The build is a Windows x64 application. It bundles Python, the chart generator, audio dependencies, and FFmpeg. The audio analysis runs locally on your PC.
 
-## Windows rhythm-game test player
+## Playing
 
-The standalone **RhythmGame Player** runs generated charts against their original MP3 files.
-
-1. Put the MP3 and chart JSON in the same folder. The preferred matching names are:
-   - `My Song.mp3`
-   - `My Song.chart.json`
-2. Run the player and choose the MP3 in the file dialog. It automatically loads the matching JSON beside it. A plain `My Song.json` is also accepted as a fallback.
-3. Press **Space** to start or pause the song.
-4. Tap **A / S / D** for left / middle / right. The **Left / Down / Right** arrow keys work too.
-5. A short count-in comes first. Notes joined by a white bar are chords: press both keys together.
-6. If the notes feel out of step with what you hear, press **[** or **]** to shift them by 10 ms. Press **]** if the music sounds later than the notes (common with Bluetooth audio). The setting lasts until you close the player.
-7. The game shows falling notes, Perfect / Great / Good / Miss feedback, score, combo, and accuracy. Press **Space** after the song to replay; press **Esc** to close.
+1. Press **Space** (controller: **Menu**) to start or pause.
+2. Tap **A / S / D** or **Left / Down / Right** as each orb reaches its pad. Keep the key down for a ribbon. Press both keys for linked orbs.
+3. If hits feel early or late, press **[** or **]** to shift by 10 ms. Press **]** if the music sounds later than the notes (common with Bluetooth audio).
+4. After the song, **Space** replays it and **Esc** returns to the menu.
 
 ### Xbox controller
 
@@ -41,19 +47,6 @@ Plug in or pair the controller before or after opening the player.
 | Quit (before playing or paused) | View |
 
 In button setup, pick an action with the D-pad, press **A**, then press the button you want. Any button, trigger or stick direction works, and each action can have two. If the button was already in use, the two actions swap. **X** clears a slot, **B** closes. Your choices are saved to `%APPDATA%\RhythmGame\controller.json`.
-
-### Download the Windows player
-
-Open the repository's **Actions** tab, select **Build Windows rhythm game player**, open the latest successful run, and download the `RhythmGamePlayer-Windows-x64` artifact. Extract the ZIP completely, then run `RhythmGamePlayer.exe`. Keep the EXE and its `_internal` folder together. No Python installation is required.
-
-### Run the player from source
-
-```bash
-python -m pip install -r game-requirements.txt
-python game_launcher.py
-```
-
-The player uses the MP3 playback clock to schedule notes, so falling-note timing is not tied to the computer's frame rate. The initial test build supports three tap lanes; holds, swipes, and chart editing are not implemented yet.
 
 ## Build the EXE yourself
 
@@ -87,6 +80,7 @@ The Python checks workflow compiles the Python files and runs the automated test
 5. Fill each bar up to the difficulty's note budget, strongest and most on-beat first. Louder sections get more notes, and bars that sound alike get the same pattern.
 6. Choose lanes together across the whole song: low hits lean left, mid left-to-right movement follows the melody, high hits lean right, while avoiding fast repeats and balancing the three lanes.
 7. Add two-note chords on the biggest accents (Normal and Hard).
+8. Turn sustained pitched sounds into hold notes (`duration` seconds, 0 for a tap). Easy plays nothing else during a hold; Normal and Hard allow a few notes in the other lanes.
 
 | Difficulty | Target notes/second | Finest rhythm |
 |---|---|---|
@@ -101,7 +95,7 @@ Sparse music yields fewer notes than the target. The analyzer does not identify 
 ```json
 {
   "format": "rhythmgame-chart",
-  "version": 2,
+  "version": 3,
   "metadata": {
     "bpm": 120.0,
     "lane_count": 3,
@@ -115,7 +109,8 @@ Sparse music yields fewer notes than the target. The analyzer does not identify 
       "confidence": 0.82,
       "beat": 1.0,
       "source_grid_time": 0.5,
-      "chord": false
+      "chord": false,
+      "duration": 0.0
     }
   ]
 }
@@ -125,7 +120,6 @@ Times are seconds from the start of the decoded audio. Schedule note arrival aga
 
 ## Current scope
 
-- Three tap lanes; hold notes and swipes are not implemented.
+- Three lanes with taps, holds and two-note chords; no swipes.
 - One base tempo with slow-drift tracking; abrupt tempo changes and time signatures other than 4/4 are not handled.
-- No in-browser chart editing yet.
-- The repository contains the analyzer and CI checks, not the full rhythm-game client.
+- No chart editing yet.

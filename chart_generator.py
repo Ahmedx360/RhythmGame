@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 
+from holds import apply_holds, hold_end, sustain_seconds
 from rhythm_analysis import (
     HOP, Features, analyze, beat_map, estimate_tempo, find_downbeat, is_swung,
 )
@@ -44,6 +45,8 @@ class Candidate:
     score: float = 0.0
     lane: int | None = None
     chord: bool = field(default=False)
+    hold_end: float | None = None  # where the sound stops, if it sustains
+    hold: float = 0.0              # seconds the player keeps the lane pressed
 
 
 def _window_max(features: Features, values: np.ndarray, time: float,
@@ -323,6 +326,10 @@ def _add_chords(notes: list[Candidate], preference: np.ndarray, level: Level) ->
         note = notes[i]
         if note.slot % 12 or note.strength < 0.7:
             continue
+        # A held finger leaves no room for a two-note chord.
+        if any(other.hold and other.time - 0.01 <= note.time
+               <= other.time + other.hold + level.jack_gap for other in notes):
+            continue
         before = note.time - notes[i - 1].time if i else 99.0
         after = notes[i + 1].time - note.time if i + 1 < len(notes) else 99.0
         if min(before, after) < level.jack_gap:
@@ -343,6 +350,7 @@ def make_chart(
     offset_ms: float = 0.0,
     density: float = 0.52,
     chords: bool = True,
+    holds: bool = True,
 ) -> dict[str, Any]:
     """Generate a three-lane chart from an audio waveform.
 
@@ -381,9 +389,16 @@ def make_chart(
     if not candidates:
         raise ValueError("No clear rhythmic onsets were found in this audio.")
     groups = _bar_groups(features, candidates)
+    if holds:
+        for c in candidates:
+            c.hold_end = hold_end(c.time, sustain_seconds(features, c.time), beats)
+            if c.hold_end is not None:
+                c.score *= 1.25  # a long note is worth keeping over a short hit
     selected = _select(features, candidates, groups, level, rate_scale)
     if selected:
         _assign_lanes(selected, groups, level)
+        if holds:
+            apply_holds(selected, difficulty)
         if chords:
             selected = _add_chords(selected, _lane_preferences(selected), level)
 
@@ -400,11 +415,12 @@ def make_chart(
             "beat": round(c.beat, 3),
             "source_grid_time": None if c.grid_time is None else round(c.grid_time, 4),
             "chord": c.chord,
+            "duration": round(max(0.0, min(c.hold, duration - chart_time)), 4),
         })
 
     return {
         "format": "rhythmgame-chart",
-        "version": 2,
+        "version": 3,
         "metadata": {
             "duration": round(duration, 3),
             "bpm": round(bpm, 2),
@@ -417,6 +433,7 @@ def make_chart(
             "subdivisions_per_beat": int(subdivisions),
             "lane_count": 3,
             "note_count": len(notes),
+            "hold_count": sum(1 for n in notes if n["duration"] > 0),
             "generator": "RhythmGame beat-map v3",
         },
         "notes": notes,

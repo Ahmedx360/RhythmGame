@@ -60,6 +60,11 @@ if uploaded:
             5,
             help="Positive values move notes later.",
         )
+        holds = c6.checkbox(
+            "Hold notes",
+            value=True,
+            help="Long notes where the music sustains.",
+        )
         chords = c6.checkbox(
             "Two-note chords on big accents",
             value=True,
@@ -82,6 +87,7 @@ if uploaded:
                     offset_ms,
                     density,
                     chords,
+                    holds,
                 )
                 st.session_state["chart"] = chart
                 st.session_state["audio_name"] = uploaded.name
@@ -104,7 +110,7 @@ if "chart" in st.session_state:
     notes_df = pd.DataFrame(chart["notes"])
     if not notes_df.empty:
         st.dataframe(
-            notes_df[["time", "lane", "chord", "confidence", "beat", "source_grid_time"]],
+            notes_df[["time", "lane", "duration", "chord", "confidence", "beat", "source_grid_time"]],
             use_container_width=True,
             hide_index=True,
         )

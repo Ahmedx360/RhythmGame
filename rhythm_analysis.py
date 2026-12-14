@@ -25,6 +25,8 @@ class Features:
     rms: np.ndarray        # loudness per frame
     chroma: np.ndarray     # (12, frames)
     pitch: np.ndarray      # spectral centroid of the mid band, in octaves
+    spectrum: np.ndarray   # magnitude up to 3 kHz, used to follow sustains
+    tone_level: float      # typical loudest bin, to ignore faint ringing
 
     @property
     def fps(self) -> float:
@@ -55,7 +57,10 @@ def analyze(audio: np.ndarray, sr: int) -> Features:
     power = magnitude[mid] ** 2
     centroid = (frequencies[mid] @ power) / np.maximum(power.sum(axis=0), 1e-9)
     frames = magnitude.shape[1]
+    spectrum = magnitude[frequencies <= 3000].copy()
     return Features(
+        spectrum=spectrum,
+        tone_level=float(np.percentile(spectrum.max(axis=0), 90)),
         sr=sr,
         duration=len(audio) / sr,
         times=np.arange(frames) * HOP / sr - ONSET_LATENCY,

@@ -50,7 +50,11 @@ def load_chart(chart_path: str | Path) -> dict[str, Any]:
         raise ChartLoadError(f"The chart JSON is not valid: {exc}") from exc
     except OSError as exc:
         raise ChartLoadError(f"Could not read chart file: {exc}") from exc
+    return parse_chart(data)
 
+
+def parse_chart(data: Any) -> dict[str, Any]:
+    """Validate and normalize chart data that is already in memory."""
     if not isinstance(data, dict):
         raise ChartLoadError("The chart must be a JSON object.")
     chart_format = data.get("format")
@@ -85,8 +89,16 @@ def load_chart(chart_path: str | Path) -> dict[str, Any]:
                 f'Note {index + 1} must use lane "left", "middle", or "right".'
             )
 
+        try:
+            hold = float(raw_note.get("duration") or 0.0)
+        except (TypeError, ValueError) as exc:
+            raise ChartLoadError(f"Note {index + 1} has an invalid duration.") from exc
+        if not math.isfinite(hold) or hold < 0:
+            raise ChartLoadError(f"Note {index + 1} has an invalid duration.")
+
         notes.append({
             "time": note_time,
+            "duration": hold,
             "lane": lane_name,
             "lane_index": lane_index,
             "confidence": float(raw_note.get("confidence", 1.0)),
@@ -102,7 +114,8 @@ def load_chart(chart_path: str | Path) -> dict[str, Any]:
         duration = notes[-1]["time"] + 3.0
     if not math.isfinite(duration) or duration <= 0:
         duration = notes[-1]["time"] + 3.0
-    duration = max(duration, notes[-1]["time"] + 0.25)
+    last_end = max(note["time"] + note["duration"] for note in notes)
+    duration = max(duration, notes[-1]["time"] + 0.25, last_end)
 
     return {
         "format": "rhythmgame-chart",

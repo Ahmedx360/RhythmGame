@@ -22,7 +22,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
-from urllib.request import urlopen
+from urllib.request import ProxyHandler, build_opener
 
 
 @dataclass(frozen=True)
@@ -295,9 +295,12 @@ def _wait_for_local_server(port: int, timeout: float = 5.0) -> str:
     url = f"http://127.0.0.1:{int(port)}/health"
     deadline = time.monotonic() + max(0.1, timeout)
     last_error: Exception | None = None
+    # urllib follows Windows proxy environment settings by default. Local
+    # loopback health checks must always connect directly to this process.
+    local_opener = build_opener(ProxyHandler({}))
     while time.monotonic() < deadline:
         try:
-            with urlopen(url, timeout=0.35) as response:
+            with local_opener.open(url, timeout=0.35) as response:
                 if response.status == 200 and response.read(64) == b'{"ok":true}':
                     return url.rsplit("/", 1)[0] + "/player"
                 last_error = RuntimeError(

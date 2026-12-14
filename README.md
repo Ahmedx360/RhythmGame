@@ -123,3 +123,8 @@ Times are seconds from the start of the decoded audio. Schedule note arrival aga
 - Three lanes with taps, holds and two-note chords; no swipes.
 - One base tempo with slow-drift tracking; abrupt tempo changes and time signatures other than 4/4 are not handled.
 - No chart editing yet.
+
+
+## YouTube video mode
+
+RhythmGame can stream videos from a configurable YouTube playlist while playing pre-generated charts. See [YOUTUBE-STREAMING.md](YOUTUBE-STREAMING.md) for playlist syntax, chart filenames, start-time alignment, requirements, and limitations. Edit `youtube_videos.txt` beside the game executable to add your videos.

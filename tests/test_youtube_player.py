@@ -1,6 +1,22 @@
 import pytest
 
-from youtube_player import PlaybackBridge, _player_html
+import ctypes
+
+from youtube_player import PlaybackBridge, _load_user32_api, _player_html
+
+
+def test_load_user32_api_uses_last_error_support(monkeypatch):
+    calls = []
+    sentinel = object()
+
+    def fake_loader(name, *, use_last_error):
+        calls.append((name, use_last_error))
+        return sentinel
+
+    monkeypatch.setattr(ctypes, "WinDLL", fake_loader, raising=False)
+
+    assert _load_user32_api() is sentinel
+    assert calls == [("user32", True)]
 
 
 def test_bridge_sequences_playback_commands():

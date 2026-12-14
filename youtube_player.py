@@ -288,6 +288,14 @@ class _RequestHandler(BaseHTTPRequestHandler):
         self._reply(204, b"", "application/json")
 
 
+def _load_user32_api():
+    """Load user32 with last-error support for reliable Win32 diagnostics."""
+    loader = getattr(ctypes, "WinDLL", None)
+    if loader is None:
+        raise RuntimeError("The Windows user32 API is unavailable on this platform.")
+    return loader("user32", use_last_error=True)
+
+
 def _find_edge_executable() -> Path | None:
     candidates = []
     for variable in ("PROGRAMFILES(X86)", "PROGRAMFILES", "LOCALAPPDATA"):
@@ -333,6 +341,9 @@ class YouTubePlayer:
         self.video_id = video_id
         self.start_seconds = max(0.0, float(start_seconds))
         self.bridge = PlaybackBridge()
+        # The Win32 API handle must exist before its function signatures are
+        # configured below. use_last_error=True enables ctypes.get_last_error().
+        self._user32 = _load_user32_api()
         self._user32.GetWindowTextLengthW.argtypes = [wintypes.HWND]
         self._user32.GetWindowTextLengthW.restype = ctypes.c_int
         self._user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]

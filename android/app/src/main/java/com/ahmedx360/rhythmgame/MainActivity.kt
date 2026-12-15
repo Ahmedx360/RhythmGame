@@ -1514,12 +1514,11 @@ class MainActivity : Activity() {
             val videoFrame = FrameLayout(this).apply {
                 background = GradientDrawable().apply {
                     setColor(Color.BLACK)
-                    cornerRadius = dp(9).toFloat()
-                    setStroke(dp(3), 0xFF77717E.toInt())
+                    cornerRadius = dp(7).toFloat()
+                    setStroke(dp(2), 0xFF8CAFD0.toInt())
                 }
-                setPadding(dp(4), dp(4), dp(4), dp(4))
+                setPadding(dp(3), dp(3), dp(3), dp(3))
                 clipToOutline = true
-                elevation = dp(8).toFloat()
             }
             videoFrame.addView(
                 web,
@@ -1530,15 +1529,40 @@ class MainActivity : Activity() {
             )
             val videoWidth = (resources.displayMetrics.widthPixels * 0.64f).toInt()
             val videoHeight = (videoWidth * 9f / 16f).toInt()
-            val videoParams = FrameLayout.LayoutParams(
-                videoWidth,
-                videoHeight,
+
+            // One cabinet surround encloses both the score header and the YouTube screen.
+            // The score remains rendered by the game view beneath this transparent frame.
+            val cabinetFrame = FrameLayout(this).apply {
+                background = GradientDrawable().apply {
+                    setColor(0x180B1B30)
+                    cornerRadius = dp(13).toFloat()
+                    setStroke(dp(4), 0xFF829FBD.toInt())
+                }
+                setPadding(dp(5), dp(5), dp(5), dp(5))
+                clipToOutline = true
+                elevation = dp(9).toFloat()
+            }
+            cabinetFrame.addView(
+                videoFrame,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    videoHeight,
+                    Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                ).apply {
+                    topMargin = dp(40)
+                }
+            )
+            val cabinetWidth = (resources.displayMetrics.widthPixels * 0.68f).toInt()
+            val cabinetHeight = videoHeight + dp(48)
+            val cabinetParams = FrameLayout.LayoutParams(
+                cabinetWidth,
+                cabinetHeight,
                 Gravity.TOP or Gravity.CENTER_HORIZONTAL
             ).apply {
-                topMargin = dp(56)
+                topMargin = dp(14)
             }
-            stage.addView(videoFrame, videoParams)
-            videoFrame.bringToFront()
+            stage.addView(cabinetFrame, cabinetParams)
+            cabinetFrame.bringToFront()
             web.loadDataWithBaseURL(
                 "https://rhythmgame.app/",
                 youtubeHtml(entry.videoId, entry.startSeconds),

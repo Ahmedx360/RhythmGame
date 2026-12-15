@@ -153,4 +153,29 @@ class GameJudgeTest {
         assertEquals(1800, judge.score)
     }
 
+    @Test
+    fun earlyHoldReleaseAwardsProportionalBonusWithoutMiss() {
+        val judge = GameJudge(listOf(ChartNote(time = 1.0, lane = 0, duration = 2.0)))
+        judge.press(lane = 0, source = 7, now = 1.0)
+        judge.release(source = 7, now = 2.0)
+
+        // 50% hold: 300 duration points + 250 of the 500-point bonus.
+        assertEquals(1, judge.hits)
+        assertEquals(0, judge.misses)
+        assertEquals(1, judge.combo)
+        assertEquals(1550, judge.score)
+    }
+
+    @Test
+    fun quarterHoldReleaseAwardsQuarterBonusWithoutMiss() {
+        val judge = GameJudge(listOf(ChartNote(time = 1.0, lane = 1, duration = 4.0)))
+        judge.press(lane = 1, source = 8, now = 1.0)
+        judge.release(source = 8, now = 2.0)
+
+        // 25% hold: 300 duration points + 125 of the 500-point bonus.
+        assertEquals(1, judge.hits)
+        assertEquals(0, judge.misses)
+        assertEquals(1425, judge.score)
+    }
+
 }

@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * End-to-end regression for the production GameplaySession path used by
+ * Regression tests for the production GameplaySession path used by
  * RhythmGameView.onTouchEvent: pointer ID + lane -> GameJudge -> sprite visibility.
  */
 class GameplaySessionTouchRegressionTest {
@@ -40,10 +40,14 @@ class GameplaySessionTouchRegressionTest {
 
         assertEquals(1, session.judge.hits)
         assertEquals(0, session.judge.misses)
-        assertFalse("The first note was hit and must stop rendering",
-            session.isNoteSpriteVisible(0, 1.02, VISIBLE_SECONDS))
-        assertTrue("A single tap must leave the second same-lane note visible",
-            session.isNoteSpriteVisible(1, 1.02, VISIBLE_SECONDS))
+        assertFalse(
+            "The first note was hit and must stop rendering",
+            session.isNoteSpriteVisible(0, 1.02, VISIBLE_SECONDS)
+        )
+        assertTrue(
+            "A single tap must leave the second same-lane note visible",
+            session.isNoteSpriteVisible(1, 1.02, VISIBLE_SECONDS)
+        )
 
         // EASY miss window is 270 ms: second note deadline is 1.43 s.
         session.update(1.35)
@@ -72,6 +76,41 @@ class GameplaySessionTouchRegressionTest {
         assertEquals(0, session.judge.misses)
         assertEquals(2, session.judge.maxCombo)
         assertFalse(session.isNoteSpriteVisible(1, SECOND_NOTE_TIME, VISIBLE_SECONDS))
+    }
+
+    @Test
+    fun secondPointerOnSameLaneIsIgnoredUntilFirstTouchIsReleased() {
+        val session = createSession()
+
+        assertTrue(session.pointerDown(61, lane = 1, now = 1.02, isPlaying = true))
+        assertFalse(
+            "A second pointer must not hit the next note while the first finger is still down",
+            session.pointerDown(62, lane = 1, now = SECOND_NOTE_TIME, isPlaying = true)
+        )
+        assertEquals(1, session.judge.hits)
+        assertTrue(session.isNoteSpriteVisible(1, SECOND_NOTE_TIME, VISIBLE_SECONDS))
+
+        assertTrue(session.pointerUp(61, now = 1.17))
+        assertTrue(session.pointerDown(63, lane = 1, now = 1.18, isPlaying = true))
+        assertEquals(2, session.judge.hits)
+        assertTrue(session.pointerUp(63, now = 1.181))
+    }
+
+    @Test
+    fun briefSameLaneReleaseAndRecontactIsDebouncedButLaterTapWorks() {
+        val session = createSession()
+
+        tap(session, pointerId = 71, now = 1.02)
+        assertFalse(
+            "A brief contact bounce must not consume the next same-lane note",
+            session.pointerDown(72, lane = 1, now = 1.06, isPlaying = true)
+        )
+        assertEquals(1, session.judge.hits)
+        assertTrue(session.isNoteSpriteVisible(1, 1.06, VISIBLE_SECONDS))
+
+        assertTrue(session.pointerDown(73, lane = 1, now = SECOND_NOTE_TIME, isPlaying = true))
+        assertEquals(2, session.judge.hits)
+        assertTrue(session.pointerUp(73, now = SECOND_NOTE_TIME + 0.001))
     }
 
     @Test

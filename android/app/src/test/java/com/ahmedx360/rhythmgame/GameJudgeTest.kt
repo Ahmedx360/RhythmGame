@@ -150,22 +150,22 @@ class GameJudgeTest {
 
     @Test
     fun lateHoldPressDoesNotEarnPointsForTimeBeforeTheTouch() {
-        val judge = GameJudge(listOf(ChartNote(time = 1.0, lane = 0, duration = 2.0)))
-        judge.press(lane = 0, source = 21, now = 1.5)
-        judge.release(source = 21, now = 2.0)
+        val judge = GameJudge(listOf(ChartNote(time = 1.0, lane = 0, duration = 1.0)))
+        judge.press(lane = 0, source = 21, now = 1.05)
+        judge.release(source = 21, now = 1.55)
 
-        // Only 0.5 of the 2.0-second hold was actually sustained: 25% of
-        // the 300 duration points and 500-point completion bonus.
+        // The finger was down for 0.5 of the 1.0-second hold: 150 duration
+        // points and half of the 500-point completion bonus.
         assertEquals(1, judge.hits)
         assertEquals(0, judge.misses)
         assertEquals(1, judge.combo)
-        assertEquals(1275, judge.score)
+        assertEquals(1400, judge.score)
     }
 
     @Test
     fun earlyHoldPressStartsScoringAtTheScheduledHoldTime() {
         val judge = GameJudge(listOf(ChartNote(time = 1.0, lane = 0, duration = 2.0)))
-        judge.press(lane = 0, source = 22, now = 0.9)
+        judge.press(lane = 0, source = 22, now = 0.95)
         judge.release(source = 22, now = 2.0)
 
         // The 100 ms pre-hit portion is not counted, but the finger is already

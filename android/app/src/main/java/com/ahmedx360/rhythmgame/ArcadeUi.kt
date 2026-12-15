@@ -213,7 +213,7 @@ class ArcadeUi(
             orientation = LinearLayout.VERTICAL
             setPadding(0, 0, 0, dp(6f))
         }
-        scroll.addView(body, ScrollView.LayoutParams(
+        scroll.addView(body, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
         ))
@@ -299,20 +299,20 @@ class ArcadeUi(
         val profileBar = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = GradientDrawable().apply {
+            setBackground(GradientDrawable().apply {
                 setColor(0xCC09090D.toInt())
                 cornerRadius = dp(6f).toFloat()
                 setStroke(dp(1f), 0x663D3946)
-            }
+            })
             setPadding(dp(6f), dp(4f), dp(6f), dp(4f))
             setOnClickListener { onProfile() }
         }
         val avatar = text("●", 31f, 0xFFCED7EA.toInt(), true, gravity = Gravity.CENTER).apply {
-            background = GradientDrawable().apply {
+            setBackground(GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(0xFF151C2A.toInt())
                 setStroke(dp(1f), 0xFFBBB5C7.toInt())
-            }
+            })
         }
         profileBar.addView(avatar, LinearLayout.LayoutParams(dp(39f), dp(39f)))
         val profileDetails = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
@@ -342,11 +342,11 @@ class ArcadeUi(
         ))
 
         val playButton = FrameLayout(activity).apply {
-            background = GradientDrawable().apply {
+            setBackground(GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(0x33130824)
                 setStroke(dp(3f), 0xFFD54EFF.toInt())
-            }
+            })
             elevation = dp(8f).toFloat()
         }
         playButton.addView(text("▶", 49f, 0xFFF0C7FF.toInt(), true, gravity = Gravity.CENTER).apply {

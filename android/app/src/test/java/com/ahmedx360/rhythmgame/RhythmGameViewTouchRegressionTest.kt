@@ -62,6 +62,38 @@ class GameplaySessionTouchRegressionTest {
     }
 
     @Test
+    fun tapCloserToNextBubbleStillJudgesOldestPendingNoteFirst() {
+        val session = createSession()
+
+        // At 1.11 s the first note is 110 ms late while the second is only
+        // 50 ms early. Both are inside EASY's hit window. Nearest-note
+        // selection incorrectly hits the second and leaves the first to miss.
+        tap(session, pointerId = 48, now = 1.11)
+
+        assertEquals("The first pending note must be judged first", 0, session.judge.lastPressedNoteIndex)
+        assertEquals(1, session.judge.hits)
+        assertEquals(0, session.judge.misses)
+        assertFalse(session.isNoteSpriteVisible(0, 1.11, VISIBLE_SECONDS))
+        assertTrue(
+            "The next bubble must remain until its own separate tap",
+            session.isNoteSpriteVisible(1, 1.11, VISIBLE_SECONDS)
+        )
+
+        // Its original deadline has passed, but the already-hit first note
+        // must not be converted into a miss.
+        session.update(1.28)
+        assertEquals(0, session.judge.misses)
+
+        // 70 ms after the first tap clears the 65 ms contact-bounce guard.
+        tap(session, pointerId = 49, now = 1.18)
+        session.finish()
+
+        assertEquals(2, session.judge.hits)
+        assertEquals(0, session.judge.misses)
+        assertEquals(2, session.judge.maxCombo)
+    }
+
+    @Test
     fun twoSeparatePointerTapsHitBothCloseSameLaneNotes() {
         val session = createSession()
 

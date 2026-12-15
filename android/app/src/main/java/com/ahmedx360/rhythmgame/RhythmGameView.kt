@@ -81,7 +81,7 @@ class RhythmGameView(
     private var onMenuClick: (() -> Unit)? = null
     private var onRunFinished: ((GameRunSummary) -> Unit)? = null
     private val baseVisibleSeconds = 2.45
-    private var chartBubbleSpacing = 1.0f
+    private var chartBubbleSpacing = 2.0f
     private var orbSprite: Bitmap? = null
 
     private val frameTicker = object : Runnable {

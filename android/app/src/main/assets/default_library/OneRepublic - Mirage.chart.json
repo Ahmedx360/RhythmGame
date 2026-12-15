@@ -1,0 +1,5401 @@
+{
+  "format": "rhythmgame-chart",
+  "version": 3,
+  "metadata": {
+    "duration": 133.584,
+    "bpm": 83.51,
+    "estimated_bpm": 83.51,
+    "beat_phase": 0.178,
+    "tempo_drifts": true,
+    "swing": false,
+    "offset_ms": 0.0,
+    "difficulty": "Hard",
+    "subdivisions_per_beat": 4,
+    "lane_count": 3,
+    "note_count": 538,
+    "hold_count": 0,
+    "generator": "RhythmGame beat-map v3"
+  },
+  "notes": [
+    {
+      "time": 0.178,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": -2.0,
+      "source_grid_time": 0.178,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 0.178,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": -2.0,
+      "source_grid_time": 0.178,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 0.5387,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": -1.5,
+      "source_grid_time": 0.5387,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 0.8994,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": -1.0,
+      "source_grid_time": 0.8994,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 0.8994,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": -1.0,
+      "source_grid_time": 0.8994,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 1.224,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": -0.5,
+      "source_grid_time": 1.2602,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 1.6209,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 0.0,
+      "source_grid_time": 1.6209,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 1.6209,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 0.0,
+      "source_grid_time": 1.6209,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 1.9323,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 0.5,
+      "source_grid_time": 1.9823,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 2.3038,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 1.0,
+      "source_grid_time": 2.3438,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 2.3038,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 1.0,
+      "source_grid_time": 2.3438,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 2.7061,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 1.5,
+      "source_grid_time": 2.7061,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 3.0236,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 2.0,
+      "source_grid_time": 3.0683,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 3.0236,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 2.0,
+      "source_grid_time": 3.0683,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 3.3835,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 2.5,
+      "source_grid_time": 3.4306,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 3.7434,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 3.0,
+      "source_grid_time": 3.7929,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 3.7434,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 3.0,
+      "source_grid_time": 3.7929,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 4.4632,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 4.0,
+      "source_grid_time": 4.5182,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 4.4632,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 4.0,
+      "source_grid_time": 4.5182,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 4.8231,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 4.5,
+      "source_grid_time": 4.881,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 5.1947,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 5.0,
+      "source_grid_time": 5.2438,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 5.1947,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 5.0,
+      "source_grid_time": 5.2438,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 5.5546,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 5.5,
+      "source_grid_time": 5.6066,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 5.8913,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 5.892,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 6.2512,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 6.39,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 6.6111,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 6.889,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 6.971,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 7.388,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 7.3309,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 7.887,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 7.6792,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 8.369,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 8.0507,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 8.884,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 8.4222,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 9.395,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 8.7705,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 9.873,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 9.1188,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 10.351,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 9.4904,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 10.861,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 9.8619,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 11.373,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 10.1986,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 11.837,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 10.5585,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 12.336,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 10.9184,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 12.837,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 11.0925,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 0.821,
+      "beat": 13.0,
+      "source_grid_time": 11.0354,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 11.2783,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 13.338,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 11.6382,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 13.839,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 12.358,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 14.84,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 12.4728,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 15.0,
+      "source_grid_time": 12.4728,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 12.6526,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 15.25,
+      "source_grid_time": 12.6526,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 13.4377,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 16.342,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 13.7315,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 16.75,
+      "source_grid_time": 13.7315,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 13.9114,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 0.773,
+      "beat": 17.0,
+      "source_grid_time": 13.9114,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 14.146,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 17.25,
+      "source_grid_time": 14.091,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 14.5175,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 17.843,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 14.8096,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 0.889,
+      "beat": 18.25,
+      "source_grid_time": 14.8096,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 15.0515,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 18.587,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 15.2257,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 18.75,
+      "source_grid_time": 15.1688,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 15.3485,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 0.689,
+      "beat": 19.0,
+      "source_grid_time": 15.3485,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 15.7597,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.499,
+      "beat": 19.5,
+      "source_grid_time": 15.7077,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 15.9455,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 19.75,
+      "source_grid_time": 15.8873,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 16.1313,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 20.09,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 16.3054,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 20.25,
+      "source_grid_time": 16.2465,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 16.6653,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 20.75,
+      "source_grid_time": 16.6057,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 16.8395,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.353,
+      "beat": 21.0,
+      "source_grid_time": 16.7854,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 17.3851,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 21.835,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 17.5593,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.403,
+      "beat": 22.0,
+      "source_grid_time": 17.5038,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 17.8147,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.375,
+      "beat": 22.5,
+      "source_grid_time": 17.863,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 18.105,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 22.837,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 18.4649,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 23.338,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 18.8248,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.824,
+      "beat": 23.839,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 18.9873,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.514,
+      "beat": 24.0,
+      "source_grid_time": 18.9407,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 19.1847,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 24.34,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 19.5446,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 24.841,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 19.7187,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 25.0,
+      "source_grid_time": 19.6592,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 20.2644,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 25.842,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 20.427,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.631,
+      "beat": 26.0,
+      "source_grid_time": 20.3776,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 20.6127,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 26.25,
+      "source_grid_time": 20.5572,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 20.7368,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 26.5,
+      "source_grid_time": 20.7368,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 20.9726,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 26.75,
+      "source_grid_time": 20.9165,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 21.2757,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 27.25,
+      "source_grid_time": 21.2757,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 21.5299,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 27.604,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 21.704,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 27.846,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 21.8666,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 28.0,
+      "source_grid_time": 21.8145,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 22.4123,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 28.86,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 23.1437,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.689,
+      "beat": 30.0,
+      "source_grid_time": 23.1897,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 23.4688,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 30.41,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 23.7,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.303,
+      "beat": 30.75,
+      "source_grid_time": 23.7,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 23.8701,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 31.0,
+      "source_grid_time": 23.8701,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 24.045,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.398,
+      "beat": 31.25,
+      "source_grid_time": 24.045,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 24.2198,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 31.5,
+      "source_grid_time": 24.2198,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 24.3947,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 31.75,
+      "source_grid_time": 24.3947,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 24.5695,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 32.0,
+      "source_grid_time": 24.5695,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 24.7453,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.791,
+      "beat": 32.25,
+      "source_grid_time": 24.7453,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 24.9211,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 32.5,
+      "source_grid_time": 24.9211,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 25.2726,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 33.0,
+      "source_grid_time": 25.2726,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 25.2726,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 33.0,
+      "source_grid_time": 25.2726,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 25.6245,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 33.5,
+      "source_grid_time": 25.6245,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 25.8005,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 33.75,
+      "source_grid_time": 25.8005,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 25.9765,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 34.0,
+      "source_grid_time": 25.9765,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 26.1561,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 34.25,
+      "source_grid_time": 26.1561,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 26.3713,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 34.5,
+      "source_grid_time": 26.3357,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 26.5153,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 34.75,
+      "source_grid_time": 26.5153,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 26.6949,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 35.0,
+      "source_grid_time": 26.6949,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 26.8745,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 35.25,
+      "source_grid_time": 26.8745,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 27.0542,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 35.5,
+      "source_grid_time": 27.0542,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 27.451,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.714,
+      "beat": 36.0,
+      "source_grid_time": 27.4134,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 27.593,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 36.25,
+      "source_grid_time": 27.593,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 27.8109,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 0.503,
+      "beat": 36.5,
+      "source_grid_time": 27.7726,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 27.9522,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.375,
+      "beat": 36.75,
+      "source_grid_time": 27.9522,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 28.1318,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 37.0,
+      "source_grid_time": 28.1318,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 28.5307,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.48,
+      "beat": 37.5,
+      "source_grid_time": 28.4911,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 28.6707,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.429,
+      "beat": 37.75,
+      "source_grid_time": 28.6707,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 28.8906,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.711,
+      "beat": 38.0,
+      "source_grid_time": 28.8503,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 29.2505,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 0.671,
+      "beat": 38.5,
+      "source_grid_time": 29.2095,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 29.5687,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 39.0,
+      "source_grid_time": 29.5687,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 29.7846,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.438,
+      "beat": 39.25,
+      "source_grid_time": 29.7489,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 29.9291,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 39.5,
+      "source_grid_time": 29.9291,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 30.1093,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 39.75,
+      "source_grid_time": 30.1093,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 30.2895,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 40.0,
+      "source_grid_time": 30.2895,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 30.6512,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 40.5,
+      "source_grid_time": 30.6512,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 31.0128,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 41.0,
+      "source_grid_time": 31.0128,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 31.0128,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 41.0,
+      "source_grid_time": 31.0128,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 31.3744,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.987,
+      "beat": 41.5,
+      "source_grid_time": 31.3744,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 31.5552,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 41.75,
+      "source_grid_time": 31.5552,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 31.736,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 42.0,
+      "source_grid_time": 31.736,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 31.9557,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.966,
+      "beat": 42.25,
+      "source_grid_time": 31.9167,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 32.2781,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 42.75,
+      "source_grid_time": 32.2781,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 32.4588,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 43.0,
+      "source_grid_time": 32.4588,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 32.6395,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 43.25,
+      "source_grid_time": 32.6395,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 32.8202,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 0.702,
+      "beat": 43.5,
+      "source_grid_time": 32.8202,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 33.1815,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.882,
+      "beat": 44.0,
+      "source_grid_time": 33.1815,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 33.1815,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.882,
+      "beat": 44.0,
+      "source_grid_time": 33.1815,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 33.5428,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.591,
+      "beat": 44.5,
+      "source_grid_time": 33.5428,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 33.9041,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 45.0,
+      "source_grid_time": 33.9041,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 34.0838,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 45.25,
+      "source_grid_time": 34.0838,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 34.2635,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.694,
+      "beat": 45.5,
+      "source_grid_time": 34.2635,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 34.6229,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 46.0,
+      "source_grid_time": 34.6229,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 34.6229,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 46.0,
+      "source_grid_time": 34.6229,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 34.9821,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.569,
+      "beat": 46.5,
+      "source_grid_time": 34.9821,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 35.3413,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 47.0,
+      "source_grid_time": 35.3413,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 35.521,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 47.25,
+      "source_grid_time": 35.521,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 35.7006,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 47.5,
+      "source_grid_time": 35.7006,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 35.8802,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 47.75,
+      "source_grid_time": 35.8802,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 36.0598,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 48.0,
+      "source_grid_time": 36.0598,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 36.2394,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 48.25,
+      "source_grid_time": 36.2394,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 36.419,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 48.5,
+      "source_grid_time": 36.419,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 36.7782,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 49.0,
+      "source_grid_time": 36.7782,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 36.7782,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 49.0,
+      "source_grid_time": 36.7782,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 37.1375,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 49.5,
+      "source_grid_time": 37.1375,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 37.3171,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 49.75,
+      "source_grid_time": 37.3171,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 37.4967,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 50.0,
+      "source_grid_time": 37.4967,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 37.6763,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.919,
+      "beat": 50.25,
+      "source_grid_time": 37.6763,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 37.8559,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 50.5,
+      "source_grid_time": 37.8559,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 38.0355,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 50.75,
+      "source_grid_time": 38.0355,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 38.2151,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 51.0,
+      "source_grid_time": 38.2151,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 38.3946,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.778,
+      "beat": 51.25,
+      "source_grid_time": 38.3946,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 38.5742,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 0.838,
+      "beat": 51.5,
+      "source_grid_time": 38.5742,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 38.9333,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 52.0,
+      "source_grid_time": 38.9333,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 39.1129,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 52.25,
+      "source_grid_time": 39.1129,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 39.2924,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 0.939,
+      "beat": 52.5,
+      "source_grid_time": 39.2924,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 39.6515,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 53.0,
+      "source_grid_time": 39.6515,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 39.6515,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 53.0,
+      "source_grid_time": 39.6515,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 40.0107,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 53.5,
+      "source_grid_time": 40.0107,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 40.1903,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 53.75,
+      "source_grid_time": 40.1903,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 40.3699,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.496,
+      "beat": 54.0,
+      "source_grid_time": 40.3699,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 40.5495,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.452,
+      "beat": 54.25,
+      "source_grid_time": 40.5495,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 40.7291,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.683,
+      "beat": 54.5,
+      "source_grid_time": 40.7291,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 40.9087,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.538,
+      "beat": 54.75,
+      "source_grid_time": 40.9087,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 41.0883,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 55.0,
+      "source_grid_time": 41.0883,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 41.268,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 55.25,
+      "source_grid_time": 41.268,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 41.4476,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 55.5,
+      "source_grid_time": 41.4476,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 41.8068,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 56.0,
+      "source_grid_time": 41.8068,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 41.9864,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 56.25,
+      "source_grid_time": 41.9864,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 42.166,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 56.5,
+      "source_grid_time": 42.166,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 42.5252,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 57.0,
+      "source_grid_time": 42.5252,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 42.5252,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 57.0,
+      "source_grid_time": 42.5252,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 42.8845,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 57.5,
+      "source_grid_time": 42.8845,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 43.0641,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.941,
+      "beat": 57.75,
+      "source_grid_time": 43.0641,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 43.2437,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 58.0,
+      "source_grid_time": 43.2437,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 43.4233,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.907,
+      "beat": 58.25,
+      "source_grid_time": 43.4233,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 43.6029,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 58.5,
+      "source_grid_time": 43.6029,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 43.7825,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 58.75,
+      "source_grid_time": 43.7825,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 43.9622,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 59.0,
+      "source_grid_time": 43.9622,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 44.1419,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.933,
+      "beat": 59.25,
+      "source_grid_time": 44.1419,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 44.3216,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 0.782,
+      "beat": 59.5,
+      "source_grid_time": 44.3216,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 44.681,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 60.0,
+      "source_grid_time": 44.681,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 44.8607,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 60.25,
+      "source_grid_time": 44.8607,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 45.0404,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.834,
+      "beat": 60.5,
+      "source_grid_time": 45.0404,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 45.3998,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 61.0,
+      "source_grid_time": 45.3998,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 45.5818,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 61.25,
+      "source_grid_time": 45.5818,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 45.7639,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 61.5,
+      "source_grid_time": 45.7639,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 45.9459,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 61.75,
+      "source_grid_time": 45.9459,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 46.128,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.803,
+      "beat": 62.0,
+      "source_grid_time": 46.128,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 46.5087,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.83,
+      "beat": 62.5,
+      "source_grid_time": 46.5087,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 47.9194,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.953,
+      "beat": 64.355,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 49.0223,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.99,
+      "beat": 65.75,
+      "source_grid_time": 48.9688,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 49.7179,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.855,
+      "beat": 66.75,
+      "source_grid_time": 49.7179,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 50.0874,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.823,
+      "beat": 67.25,
+      "source_grid_time": 50.0874,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 51.1731,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 68.75,
+      "source_grid_time": 51.1731,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 51.3527,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 69.0,
+      "source_grid_time": 51.3527,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 51.5323,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 69.25,
+      "source_grid_time": 51.5323,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 51.7119,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 0.871,
+      "beat": 69.5,
+      "source_grid_time": 51.7119,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 51.8915,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 69.75,
+      "source_grid_time": 51.8915,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 52.1222,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.603,
+      "beat": 70.0,
+      "source_grid_time": 52.0712,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 52.2508,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 0.805,
+      "beat": 70.25,
+      "source_grid_time": 52.2508,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 52.7375,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 71.0,
+      "source_grid_time": 52.7896,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 52.9233,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 71.25,
+      "source_grid_time": 52.9692,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 53.3284,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.845,
+      "beat": 71.75,
+      "source_grid_time": 53.3284,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 53.6871,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 72.25,
+      "source_grid_time": 53.6871,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 54.003,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 72.75,
+      "source_grid_time": 54.0452,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 54.2243,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.996,
+      "beat": 73.0,
+      "source_grid_time": 54.2243,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 54.3974,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 73.25,
+      "source_grid_time": 54.3974,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 55.4775,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 74.75,
+      "source_grid_time": 55.436,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 55.609,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 75.0,
+      "source_grid_time": 55.609,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 55.8258,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 75.25,
+      "source_grid_time": 55.7822,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 56.0115,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 75.5,
+      "source_grid_time": 55.9553,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 56.1857,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 75.75,
+      "source_grid_time": 56.1284,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 56.3714,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 76.101,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 56.5456,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 76.352,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 56.9055,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 76.872,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 57.6253,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.979,
+      "beat": 77.911,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 57.9852,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.796,
+      "beat": 78.5,
+      "source_grid_time": 58.04,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 58.171,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.472,
+      "beat": 78.75,
+      "source_grid_time": 58.2165,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 58.3451,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 79.0,
+      "source_grid_time": 58.3929,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 58.5309,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.775,
+      "beat": 79.25,
+      "source_grid_time": 58.5724,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 58.705,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 79.5,
+      "source_grid_time": 58.7518,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 58.8792,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.558,
+      "beat": 79.75,
+      "source_grid_time": 58.9313,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 59.065,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 80.0,
+      "source_grid_time": 59.1107,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 59.2391,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 80.25,
+      "source_grid_time": 59.2902,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 59.4133,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 80.5,
+      "source_grid_time": 59.4696,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 59.7732,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 81.0,
+      "source_grid_time": 59.8286,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 59.7732,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 81.0,
+      "source_grid_time": 59.8286,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 60.1331,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 81.5,
+      "source_grid_time": 60.1846,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 60.493,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 82.0,
+      "source_grid_time": 60.5407,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 60.6787,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 82.25,
+      "source_grid_time": 60.7182,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 60.8529,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 82.5,
+      "source_grid_time": 60.8957,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 61.0733,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 82.75,
+      "source_grid_time": 61.0733,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 61.2128,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 83.0,
+      "source_grid_time": 61.2508,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 61.3753,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 83.25,
+      "source_grid_time": 61.4283,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 61.6058,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 83.5,
+      "source_grid_time": 61.6058,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 61.9608,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 84.0,
+      "source_grid_time": 61.9608,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 62.1378,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.816,
+      "beat": 84.25,
+      "source_grid_time": 62.1378,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 62.3148,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 0.586,
+      "beat": 84.5,
+      "source_grid_time": 62.3148,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 62.4918,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.605,
+      "beat": 84.75,
+      "source_grid_time": 62.4918,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 62.6688,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 85.0,
+      "source_grid_time": 62.6688,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 63.0228,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.613,
+      "beat": 85.5,
+      "source_grid_time": 63.0228,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 63.3767,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.496,
+      "beat": 86.0,
+      "source_grid_time": 63.3767,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 63.7312,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 86.5,
+      "source_grid_time": 63.7312,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 64.0856,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 87.0,
+      "source_grid_time": 64.0856,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 64.264,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.911,
+      "beat": 87.25,
+      "source_grid_time": 64.264,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 64.4424,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 87.5,
+      "source_grid_time": 64.4424,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 64.6208,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 87.75,
+      "source_grid_time": 64.6208,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 64.7992,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 88.0,
+      "source_grid_time": 64.7992,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 65.1559,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 88.5,
+      "source_grid_time": 65.1559,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 65.5127,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 89.0,
+      "source_grid_time": 65.5127,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 65.5127,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 89.0,
+      "source_grid_time": 65.5127,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 65.8705,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 89.5,
+      "source_grid_time": 65.8705,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 66.0493,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 89.75,
+      "source_grid_time": 66.0493,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 66.2282,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 90.0,
+      "source_grid_time": 66.2282,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 66.5874,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 90.5,
+      "source_grid_time": 66.5874,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 66.767,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 90.75,
+      "source_grid_time": 66.767,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 66.9466,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 91.0,
+      "source_grid_time": 66.9466,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 67.1263,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 91.25,
+      "source_grid_time": 67.1263,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 67.3059,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 91.5,
+      "source_grid_time": 67.3059,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 67.6651,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.699,
+      "beat": 92.0,
+      "source_grid_time": 67.6651,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 67.8447,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 92.25,
+      "source_grid_time": 67.8447,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 68.0243,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 0.772,
+      "beat": 92.5,
+      "source_grid_time": 68.0243,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 68.3835,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 93.0,
+      "source_grid_time": 68.3835,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 68.3835,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 93.0,
+      "source_grid_time": 68.3835,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 68.7428,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.562,
+      "beat": 93.5,
+      "source_grid_time": 68.7428,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 68.9224,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.734,
+      "beat": 93.75,
+      "source_grid_time": 68.9224,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 69.102,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.741,
+      "beat": 94.0,
+      "source_grid_time": 69.102,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 69.2816,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.498,
+      "beat": 94.25,
+      "source_grid_time": 69.2816,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 69.4612,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.915,
+      "beat": 94.5,
+      "source_grid_time": 69.4612,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 69.6408,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.362,
+      "beat": 94.75,
+      "source_grid_time": 69.6408,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 69.8204,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 95.0,
+      "source_grid_time": 69.8204,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 70.0007,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.715,
+      "beat": 95.25,
+      "source_grid_time": 70.0007,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 70.1809,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 95.5,
+      "source_grid_time": 70.1809,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 70.5414,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 96.0,
+      "source_grid_time": 70.5414,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 70.7218,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.676,
+      "beat": 96.25,
+      "source_grid_time": 70.7218,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 70.9022,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 96.5,
+      "source_grid_time": 70.9022,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 71.263,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 97.0,
+      "source_grid_time": 71.263,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 71.263,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 97.0,
+      "source_grid_time": 71.263,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 71.6237,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 97.5,
+      "source_grid_time": 71.6237,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 71.8041,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 97.75,
+      "source_grid_time": 71.8041,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 71.9845,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 98.0,
+      "source_grid_time": 71.9845,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 72.1648,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.946,
+      "beat": 98.25,
+      "source_grid_time": 72.1648,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 72.7057,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 99.0,
+      "source_grid_time": 72.7057,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 72.8859,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.567,
+      "beat": 99.25,
+      "source_grid_time": 72.8859,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 73.0662,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 99.5,
+      "source_grid_time": 73.0662,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 73.4268,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 100.0,
+      "source_grid_time": 73.4268,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 73.4268,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 100.0,
+      "source_grid_time": 73.4268,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 73.7516,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.444,
+      "beat": 100.5,
+      "source_grid_time": 73.787,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 74.0999,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 101.0,
+      "source_grid_time": 74.1473,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 74.0999,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 101.0,
+      "source_grid_time": 74.1473,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 74.3269,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 101.25,
+      "source_grid_time": 74.3269,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 74.5065,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 101.5,
+      "source_grid_time": 74.5065,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 74.8657,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 102.0,
+      "source_grid_time": 74.8657,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 74.8657,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 102.0,
+      "source_grid_time": 74.8657,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 75.225,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.738,
+      "beat": 102.5,
+      "source_grid_time": 75.225,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 75.5842,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 103.0,
+      "source_grid_time": 75.5842,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 75.7638,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.666,
+      "beat": 103.25,
+      "source_grid_time": 75.7638,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 75.9434,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 103.5,
+      "source_grid_time": 75.9434,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 76.123,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 103.75,
+      "source_grid_time": 76.123,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 76.3026,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 104.0,
+      "source_grid_time": 76.3026,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 76.4823,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.988,
+      "beat": 104.25,
+      "source_grid_time": 76.4823,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 76.6619,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 104.5,
+      "source_grid_time": 76.6619,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 77.0211,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 105.0,
+      "source_grid_time": 77.0211,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 77.0211,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 105.0,
+      "source_grid_time": 77.0211,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 77.3803,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 105.5,
+      "source_grid_time": 77.3803,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 77.5599,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 105.75,
+      "source_grid_time": 77.5599,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 77.7395,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 106.0,
+      "source_grid_time": 77.7395,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 77.918,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.772,
+      "beat": 106.25,
+      "source_grid_time": 77.918,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 78.0965,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.972,
+      "beat": 106.5,
+      "source_grid_time": 78.0965,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 78.275,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 106.75,
+      "source_grid_time": 78.275,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 78.4535,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 107.0,
+      "source_grid_time": 78.4535,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 78.6314,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 107.25,
+      "source_grid_time": 78.6314,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 78.8094,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 107.5,
+      "source_grid_time": 78.8094,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 79.1653,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 108.0,
+      "source_grid_time": 79.1653,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 79.3432,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 108.25,
+      "source_grid_time": 79.3432,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 79.5212,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 0.979,
+      "beat": 108.5,
+      "source_grid_time": 79.5212,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 79.8771,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 109.0,
+      "source_grid_time": 79.8771,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 79.8771,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 109.0,
+      "source_grid_time": 79.8771,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 80.2351,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.92,
+      "beat": 109.5,
+      "source_grid_time": 80.2351,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 80.414,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 109.75,
+      "source_grid_time": 80.414,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 80.593,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.553,
+      "beat": 110.0,
+      "source_grid_time": 80.593,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 80.7721,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.564,
+      "beat": 110.25,
+      "source_grid_time": 80.7721,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 80.9512,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.722,
+      "beat": 110.5,
+      "source_grid_time": 80.9512,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 81.1303,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.547,
+      "beat": 110.75,
+      "source_grid_time": 81.1303,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 81.3094,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 111.0,
+      "source_grid_time": 81.3094,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 81.4885,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.971,
+      "beat": 111.25,
+      "source_grid_time": 81.4885,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 81.7044,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 0.98,
+      "beat": 111.5,
+      "source_grid_time": 81.6675,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 81.8466,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 111.75,
+      "source_grid_time": 81.8466,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 82.0256,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 112.0,
+      "source_grid_time": 82.0256,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 82.2043,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 112.25,
+      "source_grid_time": 82.2043,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 82.4242,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 112.5,
+      "source_grid_time": 82.383,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 82.7403,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 113.0,
+      "source_grid_time": 82.7403,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 82.7403,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 113.0,
+      "source_grid_time": 82.7403,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 83.0977,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 113.5,
+      "source_grid_time": 83.0977,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 83.3182,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 113.75,
+      "source_grid_time": 83.2764,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 83.4923,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 114.0,
+      "source_grid_time": 83.4551,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 83.6781,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.712,
+      "beat": 114.25,
+      "source_grid_time": 83.6335,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 83.8523,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.985,
+      "beat": 114.5,
+      "source_grid_time": 83.812,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 84.0264,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 114.75,
+      "source_grid_time": 83.9904,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 84.2122,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 115.0,
+      "source_grid_time": 84.1689,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 84.3863,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 115.25,
+      "source_grid_time": 84.3469,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 84.5721,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 0.958,
+      "beat": 115.5,
+      "source_grid_time": 84.5249,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 84.932,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 116.0,
+      "source_grid_time": 84.8809,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 85.1177,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.738,
+      "beat": 116.25,
+      "source_grid_time": 85.0589,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 85.3035,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.789,
+      "beat": 116.594,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 85.6518,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 117.0,
+      "source_grid_time": 85.5929,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 85.6518,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 117.0,
+      "source_grid_time": 85.5929,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 86.0117,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 117.587,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 86.1859,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 117.75,
+      "source_grid_time": 86.1278,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 86.8825,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 118.75,
+      "source_grid_time": 86.8418,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 87.0798,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 119.0,
+      "source_grid_time": 87.0204,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 87.4513,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 119.603,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 87.6255,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 119.847,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 87.7996,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 120.091,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 87.9854,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 120.349,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 88.3453,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 120.851,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 88.5195,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 121.094,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 88.891,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 121.611,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 89.0651,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 121.853,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 89.2393,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 122.096,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 89.9591,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 123.098,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 90.319,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 123.599,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 90.5048,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 123.858,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 90.6789,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 124.1,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 90.8647,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 124.359,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 91.0388,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 0.943,
+      "beat": 124.601,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 91.213,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.95,
+      "beat": 124.844,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 91.3987,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 125.103,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 91.747,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 125.588,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 92.4901,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.946,
+      "beat": 126.622,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 92.6178,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.78,
+      "beat": 126.75,
+      "source_grid_time": 92.5819,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 92.8268,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 127.091,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 93.1983,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 127.608,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 93.5466,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 128.093,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 93.7323,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 128.351,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 94.0923,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 128.852,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 94.2664,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 129.095,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 94.6379,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 129.612,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 94.8121,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.958,
+      "beat": 129.854,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 94.9862,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 130.097,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 95.706,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 131.099,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 96.0776,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 131.62,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 96.2517,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.839,
+      "beat": 131.864,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 96.4259,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 132.109,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 96.6116,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 132.37,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 96.7858,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 132.615,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 96.9599,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.818,
+      "beat": 132.861,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 97.1457,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 133.122,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 97.5056,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 133.629,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 97.6913,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.812,
+      "beat": 133.891,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 97.8655,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 134.134,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 98.2138,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 134.62,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 98.5853,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 135.138,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 98.9452,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.92,
+      "beat": 135.639,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 99.1194,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 135.881,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 99.2935,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.853,
+      "beat": 136.124,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 99.4793,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.837,
+      "beat": 136.382,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 99.665,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 136.641,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 99.8392,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 136.883,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 100.025,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 137.142,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 100.1991,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 0.816,
+      "beat": 137.384,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 100.3849,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 137.643,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 100.559,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 137.885,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 100.7448,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 138.144,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 100.8609,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.648,
+      "beat": 138.25,
+      "source_grid_time": 100.8212,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 101.0931,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 138.628,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 101.2788,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 138.887,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 101.453,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 139.129,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 101.9987,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 139.886,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 102.1728,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 140.127,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 102.3586,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 140.383,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 102.5443,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 140.639,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 102.7185,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.738,
+      "beat": 140.879,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 102.8926,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 141.119,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 103.0784,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 141.375,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 103.2525,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 141.615,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 103.4383,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 141.871,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 103.7866,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.86,
+      "beat": 142.353,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 103.9723,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 142.61,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 104.3323,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 143.109,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 104.6922,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 143.61,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 105.2262,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.906,
+      "beat": 144.354,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 105.412,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 144.612,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 105.7719,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 145.113,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 105.946,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 145.356,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 106.1318,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 145.614,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 106.306,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 145.857,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 106.4917,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 146.115,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 106.6659,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.999,
+      "beat": 146.358,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 106.8516,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 146.616,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 107.0258,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 146.859,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 107.1999,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 147.101,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 107.3857,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 147.36,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 107.5714,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 147.618,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 107.7456,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 147.86,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 107.9197,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 148.103,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 108.1055,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 148.362,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 108.2796,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 148.605,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 108.4654,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 0.863,
+      "beat": 148.864,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 108.6396,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 149.107,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 108.9995,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 149.609,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 109.1852,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 149.868,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 109.3594,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 150.111,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 109.5451,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 150.37,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 109.7193,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 150.613,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 110.0792,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 151.115,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 110.6249,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.765,
+      "beat": 151.875,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 110.7874,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 0.777,
+      "beat": 152.101,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 110.9732,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.857,
+      "beat": 152.359,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 111.1589,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 152.618,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 111.3331,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 152.86,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 111.5188,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 153.119,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 111.693,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 0.831,
+      "beat": 153.361,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 111.8787,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 153.62,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 112.0529,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.773,
+      "beat": 153.863,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 112.2387,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 154.122,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 112.5986,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 0.891,
+      "beat": 154.623,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 112.7727,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 154.866,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 112.9469,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 155.109,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 113.1326,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.98,
+      "beat": 155.368,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 113.4925,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 155.87,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 113.6783,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 156.129,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 113.8524,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 156.372,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 114.0382,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 156.631,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 114.2123,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 156.874,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 114.3865,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 157.117,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 114.5723,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 157.376,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 114.7464,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 157.619,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 114.9322,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 0.789,
+      "beat": 157.878,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 115.1179,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.864,
+      "beat": 158.137,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 115.2921,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 0.841,
+      "beat": 158.38,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 115.4662,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.929,
+      "beat": 158.623,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 115.6288,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.766,
+      "beat": 158.85,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 115.8261,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 159.125,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 116.186,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 159.626,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 116.4066,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.634,
+      "beat": 160.0,
+      "source_grid_time": 116.4543,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 116.5227,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 160.095,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 116.7317,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 160.386,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 117.2658,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 161.129,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 117.4399,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 0.868,
+      "beat": 161.372,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 117.6257,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 161.63,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 117.7998,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 161.873,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 117.9856,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 162.133,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 118.1597,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 162.377,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 118.3455,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 162.638,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 118.5313,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.917,
+      "beat": 162.899,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 118.7054,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 163.143,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 119.0653,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 163.649,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 119.2395,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 163.893,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 119.4252,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 164.155,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 119.5994,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 164.401,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 119.7851,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 164.663,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 119.9593,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 164.909,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 120.1334,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 165.158,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 120.3192,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 0.947,
+      "beat": 165.5,
+      "source_grid_time": 120.3707,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 120.505,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 165.75,
+      "source_grid_time": 120.5443,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 120.6791,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 166.0,
+      "source_grid_time": 120.7178,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 120.8913,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.724,
+      "beat": 166.25,
+      "source_grid_time": 120.8913,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 121.1899,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 166.75,
+      "source_grid_time": 121.2384,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 121.4119,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 0.567,
+      "beat": 167.0,
+      "source_grid_time": 121.4119,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 121.5881,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.889,
+      "beat": 167.25,
+      "source_grid_time": 121.5881,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 121.9404,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 167.75,
+      "source_grid_time": 121.9404,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 122.1166,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 168.0,
+      "source_grid_time": 122.1166,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 122.2962,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 168.25,
+      "source_grid_time": 122.2962,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 122.6555,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 168.75,
+      "source_grid_time": 122.6555,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 123.3739,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 169.75,
+      "source_grid_time": 123.3739,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 123.7331,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 170.25,
+      "source_grid_time": 123.7331,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 123.9127,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 170.5,
+      "source_grid_time": 123.9127,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 124.0924,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 170.75,
+      "source_grid_time": 124.0924,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 124.4516,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 171.25,
+      "source_grid_time": 124.4516,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 124.8108,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 171.75,
+      "source_grid_time": 124.8108,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 125.3497,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 0.949,
+      "beat": 172.5,
+      "source_grid_time": 125.3497,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 125.5293,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 172.75,
+      "source_grid_time": 125.5293,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 125.6482,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 0.848,
+      "beat": 172.916,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 125.8956,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 0.749,
+      "beat": 173.25,
+      "source_grid_time": 125.8956,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 126.1242,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.579,
+      "beat": 173.5,
+      "source_grid_time": 126.0824,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 126.6438,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.633,
+      "beat": 174.25,
+      "source_grid_time": 126.6438,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 126.9717,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 174.75,
+      "source_grid_time": 127.0195,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 127.262,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 175.0,
+      "source_grid_time": 127.2074,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 127.262,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 175.0,
+      "source_grid_time": 127.2074,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 127.6915,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 175.645,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 127.8425,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 175.846,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 128.0514,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 176.127,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 128.7713,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 177.1,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 129.1312,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 177.587,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 129.3169,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 177.838,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 129.4911,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 178.0,
+      "source_grid_time": 129.4364,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 129.6884,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 178.341,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 130.1757,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 179.0,
+      "source_grid_time": 130.1757,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 130.3605,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 179.25,
+      "source_grid_time": 130.3605,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 130.5453,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 179.5,
+      "source_grid_time": 130.5453,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 130.9148,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.638,
+      "beat": 180.0,
+      "source_grid_time": 130.9148,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 131.2442,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.768,
+      "beat": 180.5,
+      "source_grid_time": 131.2844,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 131.654,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.869,
+      "beat": 181.0,
+      "source_grid_time": 131.654,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 131.8386,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.641,
+      "beat": 181.25,
+      "source_grid_time": 131.8386,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 132.0233,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 0.832,
+      "beat": 181.5,
+      "source_grid_time": 132.0233,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 132.5213,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 182.25,
+      "source_grid_time": 132.5771,
+      "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 132.649,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.824,
+      "beat": 182.347,
+      "source_grid_time": null,
+      "chord": false,
+      "duration": 0.0
+    }
+  ]
+}

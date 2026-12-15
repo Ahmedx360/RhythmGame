@@ -493,7 +493,8 @@ class RhythmGameView(
     }
 
     private fun drawNotes(canvas: Canvas, w: Float, h: Float, current: Double) {
-        val lineY = h * 0.815f
+        // At the chart timestamp, each note head must be centered on the tap targets.
+        val lineY = targetY()
         val range = h * 0.59f
         val visibleSeconds = baseVisibleSeconds / chartBubbleSpacing
         fun noteY(at: Double): Float =
@@ -544,7 +545,8 @@ class RhythmGameView(
     }
 
     private fun drawHitTargets(canvas: Canvas, w: Float, h: Float, now: Long) {
-        val hitLine = h * 0.815f
+        // Keep the horizontal guide aligned with the note arrival point and target centers.
+        val hitLine = targetY()
         paint.color = 0xCCF5C879.toInt()
         paint.strokeWidth = max(2f, h * 0.003f)
         canvas.drawLine(w * 0.04f, hitLine, w * 0.96f, hitLine, paint)

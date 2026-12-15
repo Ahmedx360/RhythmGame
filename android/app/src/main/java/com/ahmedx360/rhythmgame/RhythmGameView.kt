@@ -78,8 +78,8 @@ class RhythmGameView(
         }
     }
     private val popEffects = mutableListOf<PopEffect>()
-    // Screen-space endpoint for the trail of a hold note currently being pressed.
-    private val holdTouchPoints = mutableMapOf<Int, Pair<Float, Float>>()
+    // Screen-space Y cutoff captured at initial hold contact. X is derived from the lane centerline.
+    private val holdTouchCutoffs = mutableMapOf<Int, Float>()
     private val chords = chart.notes.indices
         .groupBy { chart.notes[it].time }
         .filterValues { it.size > 1 }
@@ -273,8 +273,8 @@ class RhythmGameView(
             if (holdIndex != null && chart.notes[holdIndex].duration > 0.0 &&
                 session.activeNoteIndices().contains(holdIndex)
             ) {
-                // Keep the sustain trail anchored at the exact location of the touch.
-                holdTouchPoints[holdIndex] = x to y
+                // Clip the sustain trail at the initial touch height; rendering keeps it centered in its lane.
+                holdTouchCutoffs[holdIndex] = y
             }
             if (effectsEnabled) spawnPop(lane)
             if (vibrationEnabled) performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
@@ -290,7 +290,7 @@ class RhythmGameView(
         val activeBeforeRelease = session.activeNoteIndices()
         val released = session.pointerUp(pointerId, current)
         val activeAfterRelease = session.activeNoteIndices()
-        (activeBeforeRelease - activeAfterRelease).forEach { holdTouchPoints.remove(it) }
+        (activeBeforeRelease - activeAfterRelease).forEach { holdTouchCutoffs.remove(it) }
         Log.i(
             TOUCH_TRACE_TAG,
             "UP action=${event.actionMasked} actionIndex=$pointerIndex pointers=${event.pointerCount} " +
@@ -515,7 +515,7 @@ class RhythmGameView(
         val active = session.activeNoteIndices()
         // Holds can also end automatically at their chart endpoint or after
         // the pause-resume grace period, so discard stale touch anchors here.
-        holdTouchPoints.keys.removeAll { it !in active }
+        holdTouchCutoffs.keys.removeAll { it !in active }
         for (index in chart.notes.indices) {
             val note = chart.notes[index]
             val headDelta = note.time - current
@@ -526,9 +526,11 @@ class RhythmGameView(
                 val tailY = noteY(note.time + note.duration)
                 val headX = laneCenter(note.lane, headY, w, h)
                 val tailX = laneCenter(note.lane, tailY, w, h)
-                val touchPoint = if (active.contains(index)) holdTouchPoints[index] else null
-                val trailEndX = touchPoint?.first ?: headX
-                val trailEndY = touchPoint?.second ?: headY
+                val touchCutoffY = if (active.contains(index)) holdTouchCutoffs[index] else null
+                val trailEndY = touchCutoffY ?: headY
+                // The endpoint follows the lane centerline, not the finger's horizontal offset.
+                // Since laneCenter varies linearly with Y, this keeps the sustain trail straight.
+                val trailEndX = laneCenter(note.lane, trailEndY, w, h)
                 paint.color = laneColors[note.lane]
                 paint.alpha = if (active.contains(index)) 230 else 150
                 paint.strokeWidth = max(16f, w * 0.060f)
@@ -551,7 +553,7 @@ class RhythmGameView(
 
         for (index in chart.notes.indices) {
             val note = chart.notes[index]
-            if (!session.isNoteSpriteVisible(index, current, visibleSeconds, active)) continue
+            if (!session.isNoteSpriteVisible(index, current, visibleSeconds)) continue
             val y = noteY(note.time)
             val x = laneCenter(note.lane, y, w, h)
             val baseRadius = min(w * 0.084f, h * 0.048f)

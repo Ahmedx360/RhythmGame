@@ -114,11 +114,12 @@ class GameplaySession(
     fun isNoteSpriteVisible(
         index: Int,
         current: Double,
-        visibleSeconds: Double,
-        active: Set<Int> = judge.activeNoteIndices()
+        visibleSeconds: Double
     ): Boolean {
         if (index !in notes.indices) return false
-        if (judge.isJudged(index) && !active.contains(index)) return false
+        // Once a hold is accepted its head disappears immediately. The active
+        // sustain trail is rendered separately from activeNoteIndices().
+        if (judge.isJudged(index)) return false
         val delta = notes[index].time - current
         return delta in -0.2..visibleSeconds
     }

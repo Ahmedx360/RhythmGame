@@ -146,6 +146,33 @@ class GameplaySessionTouchRegressionTest {
     }
 
     @Test
+    fun acceptedHoldHidesHeadImmediatelyWhileSustainRemainsActive() {
+        val session = GameplaySession(
+            notes = listOf(ChartNote(time = 1.0, lane = 1, duration = 2.0)),
+            difficulty = GameDifficulty.EASY
+        )
+
+        assertTrue(session.isNoteSpriteVisible(0, 1.0, VISIBLE_SECONDS))
+        assertTrue(session.pointerDown(81, lane = 1, now = 1.0, isPlaying = true))
+
+        assertEquals(1, session.judge.hits)
+        assertTrue("The hold must remain active after its head is hit", session.activeNoteIndices().contains(0))
+        assertFalse(
+            "The hold bubble must disappear immediately after a successful press",
+            session.isNoteSpriteVisible(0, 1.0, VISIBLE_SECONDS)
+        )
+
+        session.update(1.5)
+        assertTrue("The sustain remains active while the finger is held", session.activeNoteIndices().contains(0))
+        assertFalse(session.isNoteSpriteVisible(0, 1.5, VISIBLE_SECONDS))
+
+        assertTrue(session.pointerUp(81, now = 1.5))
+        assertTrue("Early release ends the active trail", session.activeNoteIndices().isEmpty())
+        assertFalse(session.isNoteSpriteVisible(0, 1.5, VISIBLE_SECONDS))
+        assertEquals(0, session.judge.misses)
+    }
+
+    @Test
     fun duplicatePointerDownCannotRegisterAnotherTapUntilPointerIsReleased() {
         val session = createSession()
 

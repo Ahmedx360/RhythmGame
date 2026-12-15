@@ -75,6 +75,7 @@ class RhythmGameView(
     private var timingOffset = 0.0
     private var completed = false
     private var onMenuClick: (() -> Unit)? = null
+    private var onRunFinished: ((GameRunSummary) -> Unit)? = null
     private val visibleSeconds = 2.45
 
     private val frameTicker = object : Runnable {
@@ -95,6 +96,10 @@ class RhythmGameView(
 
     fun setOnMenuClickListener(listener: () -> Unit) {
         onMenuClick = listener
+    }
+
+    fun setOnRunFinishedListener(listener: (GameRunSummary) -> Unit) {
+        onRunFinished = listener
     }
 
     fun setTimingOffset(seconds: Double) {
@@ -126,9 +131,19 @@ class RhythmGameView(
     }
 
     fun finishRun() {
+        if (completed) return
         completed = true
         judge.finish()
         invalidate()
+        onRunFinished?.invoke(
+            GameRunSummary(
+                score = judge.score,
+                accuracy = judge.accuracy,
+                maxCombo = judge.maxCombo,
+                hits = judge.hits,
+                misses = judge.misses
+            )
+        )
     }
 
     private fun laneAt(x: Float): Int {

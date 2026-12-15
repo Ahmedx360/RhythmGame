@@ -13,6 +13,9 @@ It deliberately does **not** include chart generation.
   score, accuracy and combo HUD.
 - Combo score multipliers: x2 at 10 combo, x4 at 25, and x8 at 50. A miss
   resets the combo and multiplier.
+- Main menu, song select, results, player settings and a device-local leaderboard.
+- Local top-ten per song and an all-song high-score table. Each player keeps
+  their best score for each song. Scores never leave the device.
 - Existing `.chart.json` files are used directly; no conversion is required.
 
 The Python/Streamlit chart generator, Librosa analysis, Pygame desktop window,
@@ -85,11 +88,17 @@ keyboard, or mouse is required.
 - Keep a finger pressed on a lane until its hold ribbon ends.
 - Each finger is tracked independently, so simultaneous lanes and holds work.
 - Tap the round menu button in the upper-right corner for Play/Pause, Restart,
-  ±10 ms timing correction, and Back to Library.
+  ±10 ms timing correction, and Back to Song Select.
+- The main menu opens Play, Leaderboard, Settings and Music Library. The
+  results screen offers Replay, Song Select, Leaderboard and Main Menu.
 - A successful tap triggers a short expanding ring and particle pop effect.
 - The multiplier advances from x1 to x2 (10 combo), x4 (25 combo), and x8
   (50 combo). Missing a note resets the combo and multiplier.
 
+
+Leaderboard records and the player name are saved locally with Android
+SharedPreferences. The leaderboard is single-device only and does not use
+accounts, online rankings, or multiplayer.
 
 The Android player has no A/S/D or arrow-key gameplay bindings. Bluetooth/Xbox
 controller remapping is not included in this first port.

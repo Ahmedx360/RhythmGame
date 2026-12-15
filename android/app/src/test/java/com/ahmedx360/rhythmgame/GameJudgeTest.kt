@@ -131,15 +131,21 @@ class GameJudgeTest {
     }
 
     @Test
-    fun closestNoteIsChosenWhenTwoSameLaneNotesShareTheHitWindow() {
+    fun earliestPendingNoteIsChosenWhenTwoSameLaneNotesShareTheHitWindow() {
         val judge = GameJudge(listOf(
             ChartNote(time = 1.0, lane = 0, duration = 0.0),
             ChartNote(time = 1.18, lane = 0, duration = 0.0)
         ))
+
+        // At 1.16 the first note is 160 ms late and the second is only
+        // 20 ms early. Both are eligible, but the tap must not skip the first.
         judge.press(lane = 0, source = 1, now = 1.16)
+
         assertEquals(1, judge.hits)
         assertEquals(0, judge.misses)
-        assertEquals(1000, judge.score)
+        assertEquals(true, judge.isJudged(0))
+        assertEquals(false, judge.isJudged(1))
+        assertEquals(400, judge.score)
     }
 
     @Test

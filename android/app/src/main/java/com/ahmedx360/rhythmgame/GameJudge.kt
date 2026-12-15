@@ -42,6 +42,15 @@ class GameJudge(private val notes: List<ChartNote>) {
     var message: String = ""
         private set
 
+    /** Multiplier rises with sustained combos and drops back to x1 on a miss. */
+    val multiplier: Int
+        get() = when {
+            combo >= 50 -> 8
+            combo >= 25 -> 4
+            combo >= 10 -> 2
+            else -> 1
+        }
+
     val accuracy: Double
         get() = 100.0 * hits / max(1, hits + misses)
 
@@ -65,10 +74,11 @@ class GameJudge(private val notes: List<ChartNote>) {
     }
 
     private fun success(points: Int, label: String) {
+        val appliedMultiplier = multiplier
         hits++
         combo++
         maxCombo = max(maxCombo, combo)
-        score += points
+        score += points * appliedMultiplier
         message = label
     }
 
@@ -164,7 +174,7 @@ class GameJudge(private val notes: List<ChartNote>) {
         val note = notes[index]
         val end = note.time + note.duration
         val kept = max(0.0, min(now, end) - note.time)
-        score += (kept * HOLD_POINTS_PER_SECOND).toInt()
+        score += (kept * HOLD_POINTS_PER_SECOND * multiplier).toInt()
         if (now >= end - RELEASE_WINDOW) {
             success(HOLD_BONUS, "HOLD!")
         } else {

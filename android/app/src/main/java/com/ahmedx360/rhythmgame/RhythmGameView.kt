@@ -3,12 +3,34 @@ package com.ahmedx360.rhythmgame
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RadialGradient
 import android.graphics.RectF
+import android.graphics.Shader
+import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sin
+import kotlin.random.Random
+
+private data class Star(
+    val x: Float,
+    val y: Float,
+    val radius: Float,
+    val alpha: Int,
+    val phase: Float
+)
+
+private data class PopEffect(
+    val lane: Int,
+    val startedAt: Long
+)
 
 class RhythmGameView(
     context: Context,
@@ -19,23 +41,42 @@ class RhythmGameView(
     private val judge = GameJudge(chart.notes)
     private val pointerLanes = mutableMapOf<Int, Int>()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val laneColors = intArrayOf(
-        Color.rgb(90, 170, 255),
-        Color.rgb(190, 130, 255),
-        Color.rgb(255, 120, 180)
+    private val text = Color.rgb(250, 246, 255)
+    private val muted = Color.rgb(194, 177, 223)
+    private val gold = Color.rgb(255, 207, 126)
+    private val purple = intArrayOf(
+        Color.rgb(248, 224, 255),
+        Color.rgb(223, 97, 255),
+        Color.rgb(142, 43, 214),
+        Color.rgb(71, 24, 130)
     )
-    private val background = Color.rgb(16, 10, 40)
-    private val panel = Color.rgb(36, 23, 72)
-    private val text = Color.rgb(240, 236, 255)
-    private val muted = Color.rgb(160, 148, 200)
-    private val hitY = 0.78f
-    private val visibleSeconds = 2.4
+    private val laneColors = intArrayOf(
+        Color.rgb(120, 172, 255),
+        Color.rgb(194, 126, 255),
+        Color.rgb(242, 132, 255)
+    )
+    private val stars = run {
+        val random = Random(741)
+        List(105) {
+            Star(
+                random.nextFloat(),
+                random.nextFloat(),
+                0.7f + random.nextFloat() * 1.8f,
+                55 + random.nextInt(150),
+                random.nextFloat() * (PI.toFloat() * 2f)
+            )
+        }
+    }
+    private val popEffects = mutableListOf<PopEffect>()
     private val chords = chart.notes.indices
         .groupBy { chart.notes[it].time }
         .filterValues { it.size > 1 }
 
     private var timingOffset = 0.0
     private var completed = false
+    private var onMenuClick: (() -> Unit)? = null
+    private val visibleSeconds = 2.45
+
     private val frameTicker = object : Runnable {
         override fun run() {
             if (!isAttachedToWindow) return
@@ -48,7 +89,12 @@ class RhythmGameView(
         isFocusable = true
         isClickable = true
         keepScreenOn = true
-        setBackgroundColor(background)
+        setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        contentDescription = "Three-lane rhythm game. Tap the glowing targets at the bottom."
+    }
+
+    fun setOnMenuClickListener(listener: () -> Unit) {
+        onMenuClick = listener
     }
 
     fun setTimingOffset(seconds: Double) {
@@ -75,6 +121,7 @@ class RhythmGameView(
         completed = false
         judge.reset()
         pointerLanes.clear()
+        popEffects.clear()
         invalidate()
     }
 
@@ -89,14 +136,28 @@ class RhythmGameView(
         return lane.coerceIn(0, 2)
     }
 
+    private fun targetY(): Float = height * 0.885f
+
+    private fun spawnPop(lane: Int) {
+        popEffects += PopEffect(lane, SystemClock.uptimeMillis())
+    }
+
     private fun handlePointerDown(event: MotionEvent, pointerIndex: Int) {
+        val x = event.getX(pointerIndex)
+        val y = event.getY(pointerIndex)
+        if (pointerIndex == 0 && y < height * 0.13f && x > width * 0.82f) {
+            onMenuClick?.invoke()
+            return
+        }
+
         val pointerId = event.getPointerId(pointerIndex)
         if (pointerLanes.containsKey(pointerId)) return
-        val lane = laneAt(event.getX(pointerIndex))
+        val lane = laneAt(x)
         pointerLanes[pointerId] = lane
         val now = chartTime()
         if (isPlaying()) {
             judge.press(lane, pointerId, now)
+            spawnPop(lane)
         } else {
             judge.keepDown(lane, pointerId)
         }
@@ -124,71 +185,182 @@ class RhythmGameView(
         return true
     }
 
-    private fun roundRect(
-        canvas: Canvas, rect: RectF, color: Int, radius: Float, stroke: Float = 0f
+    private fun drawText(
+        canvas: Canvas,
+        value: String,
+        x: Float,
+        y: Float,
+        size: Float,
+        color: Int,
+        bold: Boolean = false,
+        align: Paint.Align = Paint.Align.CENTER
     ) {
+        paint.shader = null
         paint.color = color
-        paint.style = if (stroke > 0f) Paint.Style.STROKE else Paint.Style.FILL
-        paint.strokeWidth = stroke
-        canvas.drawRoundRect(rect, radius, radius, paint)
-        paint.style = Paint.Style.FILL
-    }
-
-    private fun drawLabel(
-        canvas: Canvas, value: String, x: Float, y: Float, size: Float, color: Int,
-        bold: Boolean = false, centered: Boolean = true
-    ) {
-        paint.color = color
+        paint.alpha = 255
         paint.textSize = size
-        paint.typeface = if (bold) android.graphics.Typeface.DEFAULT_BOLD
-        else android.graphics.Typeface.DEFAULT
-        paint.textAlign = if (centered) Paint.Align.CENTER else Paint.Align.LEFT
+        paint.textAlign = align
+        paint.typeface = if (bold) android.graphics.Typeface.create(
+            "sans-serif-condensed",
+            android.graphics.Typeface.BOLD
+        ) else android.graphics.Typeface.create(
+            "sans-serif",
+            android.graphics.Typeface.NORMAL
+        )
         canvas.drawText(value, x, y, paint)
     }
 
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        val w = width.toFloat()
-        val h = height.toFloat()
-        if (w <= 0f || h <= 0f) return
+    private fun drawBackground(canvas: Canvas, w: Float, h: Float, now: Long) {
+        canvas.drawColor(Color.rgb(12, 5, 24))
+        paint.shader = RadialGradient(
+            w * 0.50f,
+            h * 0.12f,
+            w * 0.95f,
+            intArrayOf(
+                Color.rgb(102, 26, 110),
+                Color.rgb(43, 12, 63),
+                Color.rgb(12, 5, 24)
+            ),
+            null,
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, 0f, w, h, paint)
+        paint.shader = null
 
-        canvas.drawColor(background)
-        val top = h * 0.10f
-        val bottom = h * 0.93f
-        val laneWidth = w / 3f
-        for (lane in 0..2) {
-            val left = lane * laneWidth + 5f
-            val right = (lane + 1) * laneWidth - 5f
-            roundRect(
-                canvas, RectF(left, top, right, bottom), panel, 18f
-            )
-            paint.color = laneColors[lane]
-            paint.alpha = 70
-            canvas.drawRoundRect(RectF(left + 2f, top + 3f, right - 2f, bottom), 16f, 16f, paint)
-            paint.alpha = 255
-            drawLabel(
-                canvas,
-                arrayOf("LEFT", "MIDDLE", "RIGHT")[lane],
-                lane * laneWidth + laneWidth / 2f,
-                h * 0.975f,
-                min(13f, w / 42f),
-                muted,
-                true
-            )
+        paint.shader = RadialGradient(
+            w * 0.08f,
+            h * 0.68f,
+            w * 0.55f,
+            intArrayOf(0x553D42FF, 0x11372A88, Color.TRANSPARENT),
+            null,
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, h * 0.36f, w * 0.55f, h, paint)
+        paint.shader = null
+
+        for (star in stars) {
+            val twinkle = (sin(now / 580.0 + star.phase) * 0.30 + 0.70).toFloat()
+            paint.color = Color.WHITE
+            paint.alpha = (star.alpha * twinkle).toInt().coerceIn(15, 220)
+            canvas.drawCircle(star.x * w, star.y * h, star.radius, paint)
+        }
+        paint.alpha = 255
+        paint.shader = null
+    }
+
+    private fun roadEdges(y: Float, w: Float, h: Float): Pair<Float, Float> {
+        val top = h * 0.205f
+        val bottom = h * 0.955f
+        val t = ((y - top) / (bottom - top)).coerceIn(0f, 1f)
+        val left = w * (0.325f + (0.035f - 0.325f) * t)
+        val right = w * (0.675f + (0.965f - 0.675f) * t)
+        return left to right
+    }
+
+    private fun laneCenter(lane: Int, y: Float, w: Float, h: Float): Float {
+        val (left, right) = roadEdges(y, w, h)
+        return left + (lane + 0.5f) * (right - left) / 3f
+    }
+
+    private fun drawRoad(canvas: Canvas, w: Float, h: Float) {
+        val top = h * 0.205f
+        val bottom = h * 0.955f
+        val (topLeft, topRight) = roadEdges(top, w, h)
+        val (bottomLeft, bottomRight) = roadEdges(bottom, w, h)
+        val road = Path().apply {
+            moveTo(topLeft, top)
+            lineTo(topRight, top)
+            lineTo(bottomRight, bottom)
+            lineTo(bottomLeft, bottom)
+            close()
         }
 
-        val current = chartTime()
-        if (isPlaying()) judge.update(current)
+        paint.shader = LinearGradient(
+            0f, top, 0f, bottom,
+            intArrayOf(
+                Color.rgb(47, 31, 64),
+                Color.rgb(27, 24, 43),
+                Color.rgb(15, 17, 30)
+            ),
+            null,
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawPath(road, paint)
+        paint.shader = null
 
-        val lineY = h * hitY
-        paint.color = Color.rgb(235, 225, 255)
-        paint.strokeWidth = max(2f, h * 0.004f)
-        canvas.drawLine(10f, lineY, w - 10f, lineY, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeJoin = Paint.Join.ROUND
+        paint.strokeCap = Paint.Cap.ROUND
+        paint.color = 0xAA090713.toInt()
+        paint.strokeWidth = max(15f, w * 0.045f)
+        canvas.drawPath(road, paint)
+        paint.color = 0xFF7C7590.toInt()
+        paint.strokeWidth = max(4f, w * 0.012f)
+        canvas.drawPath(road, paint)
+        paint.color = 0x88D7C8F4.toInt()
+        paint.strokeWidth = max(1.5f, w * 0.0035f)
+        canvas.drawPath(road, paint)
+        paint.style = Paint.Style.FILL
 
-        val range = h * 0.58f
-        fun noteY(at: Double): Float {
-            return lineY - (((at - current) / visibleSeconds).toFloat() * range)
+        for (divider in 1..2) {
+            val topX = topLeft + (topRight - topLeft) * divider / 3f
+            val bottomX = bottomLeft + (bottomRight - bottomLeft) * divider / 3f
+            paint.color = 0x667A6A9B.toInt()
+            paint.strokeWidth = max(2f, w * 0.005f)
+            canvas.drawLine(topX, top, bottomX, bottom, paint)
         }
+
+        // Subtle perspective bands make the track feel like a physical cabinet lane.
+        for (index in 1..5) {
+            val t = index / 6f
+            val y = top + (bottom - top) * t * t
+            val (left, right) = roadEdges(y, w, h)
+            paint.color = 0x227D70A6.toInt()
+            paint.strokeWidth = 1f
+            canvas.drawLine(left, y, right, y, paint)
+        }
+    }
+
+    private fun drawOrb(canvas: Canvas, x: Float, y: Float, radius: Float, lane: Int, alpha: Int = 255) {
+        paint.shader = null
+        paint.color = 0x88000000.toInt()
+        paint.alpha = (120 * alpha / 255f).toInt()
+        canvas.drawCircle(x, y + radius * 0.22f, radius * 1.12f, paint)
+
+        paint.alpha = alpha
+        paint.shader = RadialGradient(
+            x - radius * 0.30f,
+            y - radius * 0.38f,
+            radius * 1.35f,
+            intArrayOf(
+                Color.WHITE,
+                purple[0],
+                purple[1],
+                purple[2],
+                purple[3]
+            ),
+            floatArrayOf(0f, 0.20f, 0.48f, 0.76f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawCircle(x, y, radius, paint)
+        paint.shader = null
+        paint.alpha = alpha
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = max(1.4f, radius * 0.055f)
+        paint.color = 0xCCF8E9FF.toInt()
+        canvas.drawCircle(x, y, radius * 0.96f, paint)
+        paint.style = Paint.Style.FILL
+        paint.color = Color.WHITE
+        paint.alpha = (175 * alpha / 255f).toInt()
+        canvas.drawCircle(x - radius * 0.31f, y - radius * 0.35f, radius * 0.19f, paint)
+        paint.alpha = 255
+    }
+
+    private fun drawNotes(canvas: Canvas, w: Float, h: Float, current: Double) {
+        val lineY = h * 0.815f
+        val range = h * 0.59f
+        fun noteY(at: Double): Float =
+            lineY - (((at - current) / visibleSeconds).toFloat() * range)
 
         val active = judge.activeNoteIndices()
         for (index in chart.notes.indices) {
@@ -199,12 +371,13 @@ class RhythmGameView(
             if (note.duration > 0.0 && (!judge.isJudged(index) || active.contains(index))) {
                 val headY = noteY(note.time)
                 val tailY = noteY(note.time + note.duration)
-                val laneCenter = (note.lane + 0.5f) * laneWidth
+                val headX = laneCenter(note.lane, headY, w, h)
+                val tailX = laneCenter(note.lane, tailY, w, h)
                 paint.color = laneColors[note.lane]
-                paint.alpha = if (active.contains(index)) 230 else 145
-                paint.strokeWidth = max(12f, laneWidth * 0.22f)
+                paint.alpha = if (active.contains(index)) 230 else 150
+                paint.strokeWidth = max(12f, w * 0.047f)
                 paint.strokeCap = Paint.Cap.ROUND
-                canvas.drawLine(laneCenter, tailY, laneCenter, headY, paint)
+                canvas.drawLine(tailX, tailY, headX, headY, paint)
                 paint.alpha = 255
             }
         }
@@ -212,20 +385,12 @@ class RhythmGameView(
         for ((time, indexes) in chords) {
             val delta = time - current
             if (delta !in -0.2..visibleSeconds) continue
-            val lanes = indexes.map { chart.notes[it].lane }
-            if (lanes.size < 2 || indexes.all { judge.isJudged(it) }) continue
+            if (indexes.size < 2 || indexes.all { judge.isJudged(it) }) continue
             val y = noteY(time)
-            paint.color = Color.rgb(220, 205, 255)
-            paint.alpha = 170
-            paint.strokeWidth = max(3f, laneWidth * 0.035f)
-            canvas.drawLine(
-                (lanes.minOrNull()!! + 0.5f) * laneWidth,
-                y,
-                (lanes.maxOrNull()!! + 0.5f) * laneWidth,
-                y,
-                paint
-            )
-            paint.alpha = 255
+            val xs = indexes.map { laneCenter(chart.notes[it].lane, y, w, h) }
+            paint.color = 0xAADDCCFF.toInt()
+            paint.strokeWidth = max(2.5f, w * 0.008f)
+            canvas.drawLine(xs.minOrNull() ?: 0f, y, xs.maxOrNull() ?: 0f, y, paint)
         }
 
         for (index in chart.notes.indices) {
@@ -233,57 +398,277 @@ class RhythmGameView(
             if (judge.isJudged(index) && !active.contains(index)) continue
             val delta = note.time - current
             if (delta !in -0.2..visibleSeconds) continue
-            val x = (note.lane + 0.5f) * laneWidth
             val y = noteY(note.time)
-            val radius = min(laneWidth * 0.23f, h * 0.035f)
-            paint.color = Color.argb(60, 0, 0, 0)
-            canvas.drawCircle(x, y + radius * 0.18f, radius * 1.16f, paint)
-            paint.color = laneColors[note.lane]
-            canvas.drawCircle(x, y, radius, paint)
-            paint.color = Color.argb(155, 255, 255, 255)
-            canvas.drawCircle(x - radius * 0.28f, y - radius * 0.30f, radius * 0.22f, paint)
+            val x = laneCenter(note.lane, y, w, h)
+            val radius = min(w * 0.070f, h * 0.040f)
+            drawOrb(canvas, x, y, radius, note.lane)
+        }
+    }
+
+    private fun drawHitTargets(canvas: Canvas, w: Float, h: Float, now: Long) {
+        val hitLine = h * 0.815f
+        paint.color = 0xCCF5C879.toInt()
+        paint.strokeWidth = max(2f, h * 0.003f)
+        canvas.drawLine(w * 0.04f, hitLine, w * 0.96f, hitLine, paint)
+
+        val y = targetY()
+        val radius = min(w * 0.090f, h * 0.054f)
+        for (lane in 0..2) {
+            val x = laneCenter(lane, y, w, h)
+            val pressed = pointerLanes.values.contains(lane)
+            paint.shader = null
+            paint.color = 0x66000000
+            canvas.drawCircle(x, y + radius * 0.18f, radius * 1.18f, paint)
+
+            paint.shader = RadialGradient(
+                x, y, radius * 1.55f,
+                intArrayOf(0x55F9D8FF, 0x224E37C8, Color.TRANSPARENT),
+                null,
+                Shader.TileMode.CLAMP
+            )
+            canvas.drawCircle(x, y, radius * 1.9f, paint)
+            paint.shader = null
+
+            paint.color = 0xFF4D3E5D.toInt()
+            canvas.drawCircle(x, y, radius * 1.12f, paint)
+            paint.color = 0xFFE8DCEB.toInt()
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = max(3f, radius * 0.12f)
+            canvas.drawCircle(x, y, radius * 1.02f, paint)
+            paint.style = Paint.Style.FILL
+
+            paint.shader = RadialGradient(
+                x - radius * 0.24f,
+                y - radius * 0.30f,
+                radius * 1.18f,
+                intArrayOf(
+                    Color.WHITE,
+                    Color.rgb(255, 174, 255),
+                    Color.rgb(194, 65, 240),
+                    Color.rgb(89, 27, 155)
+                ),
+                null,
+                Shader.TileMode.CLAMP
+            )
+            canvas.drawCircle(x, y, radius * 0.84f, paint)
+            paint.shader = null
+
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = max(1.5f, radius * 0.045f)
+            paint.color = 0xFFF9E9FF.toInt()
+            canvas.drawCircle(x, y, radius * 0.84f, paint)
+            paint.style = Paint.Style.FILL
+            paint.color = Color.WHITE
+            paint.alpha = 190
+            canvas.drawCircle(x - radius * 0.27f, y - radius * 0.27f, radius * 0.17f, paint)
+            paint.alpha = 255
+
+            if (pressed && isPlaying()) {
+                paint.color = 0x99F5A9FF.toInt()
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = radius * 0.09f
+                canvas.drawCircle(x, y, radius * 1.30f, paint)
+                paint.style = Paint.Style.FILL
+            }
+        }
+    }
+
+    private fun drawPopEffects(canvas: Canvas, w: Float, h: Float, now: Long) {
+        val iterator = popEffects.iterator()
+        while (iterator.hasNext()) {
+            val effect = iterator.next()
+            val age = now - effect.startedAt
+            if (age > 420L) {
+                iterator.remove()
+                continue
+            }
+            val progress = (age / 420f).coerceIn(0f, 1f)
+            val x = laneCenter(effect.lane, targetY(), w, h)
+            val y = targetY()
+            val base = min(w * 0.09f, h * 0.054f)
+            val alpha = (255 * (1f - progress)).toInt()
+
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = max(1.5f, base * (0.12f - 0.06f * progress))
+            paint.color = Color.argb(alpha, 255, 226, 255)
+            canvas.drawCircle(x, y, base * (1.0f + progress * 1.5f), paint)
+            paint.color = Color.argb(alpha, 189, 93, 255)
+            paint.strokeWidth = max(1f, base * 0.045f)
+            canvas.drawCircle(x, y, base * (0.72f + progress * 1.75f), paint)
+            paint.style = Paint.Style.FILL
+
+            for (particle in 0 until 9) {
+                val angle = particle * (PI.toFloat() * 2f / 9f) + 0.2f
+                val distance = base * (0.45f + progress * 1.45f)
+                val px = x + cos(angle) * distance
+                val py = y + sin(angle) * distance
+                paint.color = Color.argb(alpha, 255, 231, 255)
+                canvas.drawCircle(px, py, max(1.5f, base * (0.07f * (1f - progress))), paint)
+            }
+        }
+    }
+
+    private fun drawScorePanel(canvas: Canvas, w: Float, h: Float) {
+        val left = w * 0.16f
+        val right = w * 0.84f
+        val top = h * 0.018f
+        val bottom = h * 0.105f
+        val rect = RectF(left, top, right, bottom)
+
+        paint.color = 0xCC09090F.toInt()
+        canvas.drawRoundRect(rect, 12f, 12f, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = max(2f, w * 0.009f)
+        paint.color = 0xFF4B4650.toInt()
+        canvas.drawRoundRect(rect, 12f, 12f, paint)
+        paint.style = Paint.Style.FILL
+        paint.color = text
+        drawText(canvas, judge.score.toString(), w * 0.5f, h * 0.064f, min(26f, w * 0.060f), text, true)
+    }
+
+    private fun drawMenuButton(canvas: Canvas, w: Float, h: Float) {
+        val x = w * 0.91f
+        val y = h * 0.055f
+        val radius = min(w * 0.055f, 28f)
+        paint.color = 0xFF4C4054.toInt()
+        canvas.drawCircle(x, y, radius * 1.16f, paint)
+        paint.color = gold
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 2.5f
+        canvas.drawCircle(x, y, radius * 1.08f, paint)
+        paint.style = Paint.Style.FILL
+        paint.color = 0xFF17101E.toInt()
+        canvas.drawCircle(x, y, radius * 0.91f, paint)
+        paint.color = text
+        paint.strokeWidth = max(3.5f, radius * 0.20f)
+        paint.strokeCap = Paint.Cap.ROUND
+        val gap = radius * 0.35f
+        for (offset in -1..1) {
+            val barX = x + offset * gap
+            canvas.drawLine(barX, y - radius * 0.35f, barX, y + radius * 0.35f, paint)
+        }
+    }
+
+    private fun drawSideMeters(canvas: Canvas, w: Float, h: Float) {
+        val x = w * 0.082f
+        val top = h * 0.17f
+        val bottom = h * 0.565f
+        paint.color = 0xFF8A6F9D.toInt()
+        paint.strokeWidth = max(3f, w * 0.010f)
+        canvas.drawLine(x, top, x, bottom, paint)
+        for (i in 0..4) {
+            val y = top + (bottom - top) * i / 4f
+            paint.color = 0xFFFFD79D.toInt()
+            canvas.drawCircle(x, y, max(6f, w * 0.026f), paint)
+            paint.color = 0xFFFEF1D9.toInt()
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = max(1.5f, w * 0.006f)
+            canvas.drawCircle(x, y, max(6f, w * 0.026f), paint)
+            paint.style = Paint.Style.FILL
         }
 
-        drawLabel(canvas, "SCORE", 18f, 26f, 12f, muted, true, false)
-        drawLabel(canvas, judge.score.toString(), 18f, 54f, 25f, text, true, false)
-        drawLabel(canvas, "${String.format("%.1f", judge.accuracy)}%  ACCURACY", w - 18f, 29f, 13f, text, true)
-        drawLabel(canvas, "COMBO  ${judge.combo}", w / 2f, 29f, 13f, muted, true)
-        drawLabel(
-            canvas,
-            "${formatTime(current)} / ${formatTime(chart.duration)}",
-            w / 2f,
-            h - 8f,
-            12f,
-            muted
-        )
+        val meterX = w * 0.905f
+        val meterRect = RectF(meterX - w * 0.034f, h * 0.155f, meterX + w * 0.034f, h * 0.295f)
+        paint.color = 0xFF17151E.toInt()
+        canvas.drawRoundRect(meterRect, w * 0.04f, w * 0.04f, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 3f
+        paint.color = 0xFF756C80.toInt()
+        canvas.drawRoundRect(meterRect, w * 0.04f, w * 0.04f, paint)
+        paint.style = Paint.Style.FILL
+        paint.color = 0xFF26E800.toInt()
+        canvas.drawCircle(meterX, h * (0.217f + timingOffset.toFloat() * 0.12f), w * 0.029f, paint)
+        paint.color = Color.WHITE
+        paint.textSize = min(12f, w * 0.026f)
+        paint.textAlign = Paint.Align.CENTER
+        canvas.save()
+        canvas.rotate(90f, w * 0.958f, h * 0.22f)
+        canvas.drawText("EARLY / LATE", w * 0.958f, h * 0.22f, paint)
+        canvas.restore()
+        drawText(canvas, "TAP", w * 0.905f, h * 0.312f, min(10f, w * 0.022f), text, true)
+        drawText(canvas, "ACC", w * 0.905f, h * 0.328f, min(10f, w * 0.022f), text, true)
+    }
 
-        if (!isPlaying()) {
-            paint.color = Color.argb(105, 5, 3, 20)
-            canvas.drawRect(0f, 0f, w, h, paint)
-            drawLabel(
-                canvas,
-                if (completed || current >= chart.duration) "SONG COMPLETE" else "PRESS PLAY TO START",
-                w / 2f,
-                h * 0.52f,
-                min(21f, w / 17f),
-                text,
-                true
-            )
-            drawLabel(
-                canvas,
-                "Tap one lane · use multiple fingers for chords · hold for ribbons",
-                w / 2f,
-                h * 0.57f,
-                min(12f, w / 30f),
-                muted
-            )
+    private fun drawStatBadges(canvas: Canvas, w: Float, h: Float) {
+        val centerY = h * 0.675f
+        val badgeHeight = h * 0.102f
+        val leftRect = RectF(-w * 0.055f, centerY - badgeHeight / 2f, w * 0.225f, centerY + badgeHeight / 2f)
+        val rightRect = RectF(w * 0.775f, centerY - badgeHeight / 2f, w * 1.055f, centerY + badgeHeight / 2f)
+
+        for (rect in listOf(leftRect, rightRect)) {
+            paint.color = 0xFF08080F.toInt()
+            canvas.drawRoundRect(rect, badgeHeight * 0.5f, badgeHeight * 0.5f, paint)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = max(2f, w * 0.008f)
+            paint.color = gold
+            canvas.drawRoundRect(rect, badgeHeight * 0.5f, badgeHeight * 0.5f, paint)
+            paint.style = Paint.Style.FILL
+        }
+
+        drawText(
+            canvas,
+            "${judge.multiplier} x",
+            w * 0.085f,
+            centerY - h * 0.004f,
+            min(23f, w * 0.055f),
+            text,
+            true
+        )
+        drawText(
+            canvas,
+            judge.combo.toString(),
+            w * 0.085f,
+            centerY + h * 0.034f,
+            min(20f, w * 0.047f),
+            text,
+            true
+        )
+        drawText(
+            canvas,
+            "${judge.accuracy.toInt()} %",
+            w * 0.915f,
+            centerY + h * 0.012f,
+            min(24f, w * 0.055f),
+            text,
+            true
+        )
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return
+
+        val nowMillis = SystemClock.uptimeMillis()
+        drawBackground(canvas, w, h, nowMillis)
+        drawRoad(canvas, w, h)
+
+        val current = chartTime()
+        if (isPlaying()) judge.update(current)
+
+        drawNotes(canvas, w, h, current)
+        drawHitTargets(canvas, w, h, nowMillis)
+        drawPopEffects(canvas, w, h, nowMillis)
+        drawScorePanel(canvas, w, h)
+        drawMenuButton(canvas, w, h)
+        drawSideMeters(canvas, w, h)
+        drawStatBadges(canvas, w, h)
+
+        if (!isPlaying() && !completed) {
+            paint.color = 0xAA090712.toInt()
+            val label = RectF(w * 0.33f, h * 0.765f, w * 0.67f, h * 0.815f)
+            canvas.drawRoundRect(label, h * 0.025f, h * 0.025f, paint)
+            drawText(canvas, "PAUSED", w * 0.5f, h * 0.798f, min(16f, w * 0.039f), text, true)
+        } else if (completed || current >= chart.duration) {
+            drawText(canvas, "SONG COMPLETE", w * 0.5f, h * 0.40f, min(24f, w * 0.06f), text, true)
         } else if (judge.message.isNotEmpty()) {
             val color = when (judge.message) {
-                "PERFECT", "HOLD!" -> Color.rgb(255, 221, 115)
-                "MISS", "RELEASED" -> Color.rgb(255, 105, 135)
-                else -> Color.rgb(100, 225, 215)
+                "PERFECT", "HOLD!" -> gold
+                "MISS", "RELEASED" -> Color.rgb(255, 116, 154)
+                else -> Color.rgb(143, 245, 226)
             }
-            drawLabel(canvas, judge.message, w / 2f, h * 0.34f, 26f, color, true)
+            drawText(canvas, judge.message, w * 0.5f, h * 0.355f, min(25f, w * 0.06f), color, true)
         }
     }
 

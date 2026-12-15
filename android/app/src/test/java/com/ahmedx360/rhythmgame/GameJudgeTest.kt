@@ -38,4 +38,55 @@ class GameJudgeTest {
         assertEquals(0, judge.misses)
         assertEquals(2100, judge.score)
     }
+
+    @Test
+    fun multiplierStepsUpAtTenTwentyFiveAndFiftyCombo() {
+        val notes = (0 until 51).map { index ->
+            ChartNote(time = index + 1.0, lane = 0, duration = 0.0)
+        }
+        val judge = GameJudge(notes)
+
+        assertEquals(1, judge.multiplier)
+        for (index in 0 until 10) {
+            judge.press(lane = 0, source = 100 + index, now = index + 1.0)
+            judge.release(source = 100 + index, now = index + 1.0)
+        }
+        assertEquals(2, judge.multiplier)
+        val scoreAtTen = judge.score
+
+        for (index in 10 until 25) {
+            judge.press(lane = 0, source = 100 + index, now = index + 1.0)
+            judge.release(source = 100 + index, now = index + 1.0)
+        }
+        assertEquals(4, judge.multiplier)
+        val scoreAtTwentyFive = judge.score
+
+        for (index in 25 until 50) {
+            judge.press(lane = 0, source = 100 + index, now = index + 1.0)
+            judge.release(source = 100 + index, now = index + 1.0)
+        }
+        assertEquals(8, judge.multiplier)
+        judge.press(lane = 0, source = 999, now = 51.0)
+
+        assertEquals(10000, scoreAtTen)
+        assertEquals(10000 + 15 * 2000, scoreAtTwentyFive)
+        assertEquals(10000 + 15 * 2000 + 25 * 4000 + 8000, judge.score)
+    }
+
+    @Test
+    fun aMissResetsMultiplier() {
+        val judge = GameJudge(
+            (0 until 10).map { index ->
+                ChartNote(time = index + 1.0, lane = 0, duration = 0.0)
+            } + ChartNote(time = 12.0, lane = 1, duration = 0.0)
+        )
+        repeat(10) { index ->
+            judge.press(0, 200 + index, index + 1.0)
+            judge.release(200 + index, index + 1.0)
+        }
+        assertEquals(2, judge.multiplier)
+        judge.press(lane = 1, source = 999, now = 20.0)
+        assertEquals(1, judge.multiplier)
+        assertEquals(0, judge.combo)
+    }
 }

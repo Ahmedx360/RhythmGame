@@ -8,8 +8,11 @@ It deliberately does **not** include chart generation.
 - Play local MP3 files with the matching pre-generated RhythmGame chart.
 - Stream public, embeddable YouTube videos through the official YouTube IFrame
   Player API and play the matching pre-generated chart.
-- Three lanes, taps, two-finger chords, holds, scoring, accuracy, combo,
-  pause/resume, replay and timing correction.
+- Full-screen portrait note highway with three glowing touch targets, two-finger
+  chords, hold ribbons, a floating YouTube video panel, animated tap-pop effects,
+  score, accuracy and combo HUD.
+- Combo score multipliers: x2 at 10 combo, x4 at 25, and x8 at 50. A miss
+  resets the combo and multiplier.
 - Existing `.chart.json` files are used directly; no conversion is required.
 
 The Python/Streamlit chart generator, Librosa analysis, Pygame desktop window,
@@ -77,12 +80,16 @@ player lifecycle is create, prepare, play, and release.
 Gameplay is designed for a touchscreen. No Windows keyboard, hardware
 keyboard, or mouse is required.
 
-- Tap the left, middle, or right lane when a note reaches the hit line.
+- Tap one of the three glowing targets when a bubble reaches the gold hit line.
 - Use two or three fingers at once to hit chords.
-- Keep a finger pressed on the lane until a hold ribbon ends.
+- Keep a finger pressed on a lane until its hold ribbon ends.
 - Each finger is tracked independently, so simultaneous lanes and holds work.
-- Use the on-screen Play/Pause and Restart controls; the timing buttons adjust
-  judgement by 10 ms.
+- Tap the round menu button in the upper-right corner for Play/Pause, Restart,
+  ±10 ms timing correction, and Back to Library.
+- A successful tap triggers a short expanding ring and particle pop effect.
+- The multiplier advances from x1 to x2 (10 combo), x4 (25 combo), and x8
+  (50 combo). Missing a note resets the combo and multiplier.
+
 
 The Android player has no A/S/D or arrow-key gameplay bindings. Bluetooth/Xbox
 controller remapping is not included in this first port.

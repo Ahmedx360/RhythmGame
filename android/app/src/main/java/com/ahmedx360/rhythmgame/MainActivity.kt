@@ -4,11 +4,13 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
+import android.widget.FrameLayout
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -75,10 +77,30 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        applyImmersiveMode()
         val saved = getSharedPreferences(PREFS, MODE_PRIVATE)
             .getString(LIBRARY_URI, null)
         libraryTreeUri = saved?.let(Uri::parse)
         buildHome()
+    }
+
+    private fun applyImmersiveMode() {
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = (
+            View.SYSTEM_UI_FLAG_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            )
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) applyImmersiveMode()
     }
 
     private fun dp(value: Int): Int =
@@ -505,31 +527,25 @@ class MainActivity : Activity() {
 
     private fun buildGameScreen(chart: RhythmChart, entry: YoutubeEntry?) {
         youtubeMode = entry != null
-        val page = makeColumn()
-        root = page
-        page.setPadding(dp(8), dp(6), dp(8), dp(8))
-        val titleRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        addAction(titleRow, "← Library", 0.85f) {
-            leaveGame()
-        }
-        val title = makeText(sessionTitle, 16f, COLOR_TEXT, true)
-        title.maxLines = 1
-        title.ellipsize = android.text.TextUtils.TruncateAt.END
-        titleRow.addView(title, LinearLayout.LayoutParams(0, dp(46), 1f))
-        page.addView(titleRow)
+        val stage = FrameLayout(this)
+        stage.setBackgroundColor(Color.BLACK)
 
-        val controls = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        addAction(controls, "Play", 1f) { togglePlayback() }
-        addAction(controls, "Restart", 1f) { restartPlayback() }
-        addAction(controls, "−10 ms", 0.85f) { adjustTiming(-0.01) }
-        addAction(controls, "+10 ms", 0.85f) { adjustTiming(0.01) }
-        page.addView(controls)
+        val view = RhythmGameView(
+            this,
+            chart,
+            playbackSeconds = { currentPlaybackSeconds() },
+            isPlaying = { currentPlaybackIsPlaying() }
+        )
+        view.setTimingOffset(timingOffset)
+        view.setOnMenuClickListener { showGameMenu() }
+        gameView = view
+        stage.addView(
+            view,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
 
         if (entry != null) {
             val web = WebView(this)
@@ -552,9 +568,35 @@ class MainActivity : Activity() {
                 }
             }
             web.addJavascriptInterface(YoutubeBridge(), "AndroidRhythmGame")
-            page.addView(web, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(215)
-            ))
+
+            val videoFrame = FrameLayout(this).apply {
+                background = GradientDrawable().apply {
+                    setColor(Color.BLACK)
+                    cornerRadius = dp(9).toFloat()
+                    setStroke(dp(3), 0xFF77717E.toInt())
+                }
+                setPadding(dp(4), dp(4), dp(4), dp(4))
+                clipToOutline = true
+                elevation = dp(8).toFloat()
+            }
+            videoFrame.addView(
+                web,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            )
+            val videoWidth = (resources.displayMetrics.widthPixels * 0.64f).toInt()
+            val videoHeight = (videoWidth * 9f / 16f).toInt()
+            val videoParams = FrameLayout.LayoutParams(
+                videoWidth,
+                videoHeight,
+                Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            ).apply {
+                topMargin = dp(56)
+            }
+            stage.addView(videoFrame, videoParams)
+            videoFrame.bringToFront()
             web.loadDataWithBaseURL(
                 "https://rhythmgame.app/",
                 youtubeHtml(entry.videoId, entry.startSeconds),
@@ -564,19 +606,32 @@ class MainActivity : Activity() {
             )
         }
 
-        val view = RhythmGameView(
-            this,
-            chart,
-            playbackSeconds = { currentPlaybackSeconds() },
-            isPlaying = { currentPlaybackIsPlaying() }
-        )
-        view.setTimingOffset(timingOffset)
-        gameView = view
-        page.addView(view, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-        ))
-        setContentView(page)
+        setContentView(stage)
+        applyImmersiveMode()
         refreshPlaybackButton()
+    }
+
+    private fun showGameMenu() {
+        val options = arrayOf(
+            if (currentPlaybackIsPlaying()) "Pause" else "Play",
+            "Restart song",
+            "Timing correction: −10 ms",
+            "Timing correction: +10 ms",
+            "Back to library"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("Game menu")
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> togglePlayback()
+                    1 -> restartPlayback()
+                    2 -> adjustTiming(-0.01)
+                    3 -> adjustTiming(0.01)
+                    4 -> leaveGame()
+                }
+            }
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     private fun currentPlaybackSeconds(): Double {
@@ -651,20 +706,7 @@ class MainActivity : Activity() {
     }
 
     private fun refreshPlaybackButton() {
-        val playing = currentPlaybackIsPlaying()
-        val button = findButtonWithText(root, "Play", "Pause")
-        button?.text = if (playing) "Pause" else "Play"
-    }
-
-    private fun findButtonWithText(view: View, vararg labels: String): Button? {
-        if (view is Button && view.text.toString() in labels) return view
-        if (view is ViewGroup) {
-            for (index in 0 until view.childCount) {
-                val result = findButtonWithText(view.getChildAt(index), *labels)
-                if (result != null) return result
-            }
-        }
-        return null
+        gameView?.invalidate()
     }
 
     private fun youtubeHtml(videoId: String, startSeconds: Double): String {

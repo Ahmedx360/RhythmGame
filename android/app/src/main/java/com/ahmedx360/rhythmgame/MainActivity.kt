@@ -208,195 +208,21 @@ class MainActivity : Activity() {
 
     private fun buildHome() {
         releasePlaybackResources()
-        root = makeColumn().apply {
-            setPadding(dp(24), dp(30), dp(24), dp(24))
-            gravity = Gravity.CENTER_HORIZONTAL
-        }
-        val scroll = ScrollView(this)
-        scroll.addView(root)
-        setContentView(scroll)
-
-        root.addView(makeText("RHYTHMGAME", 38f, COLOR_TEXT, true).apply {
-            gravity = Gravity.CENTER
-            letterSpacing = 0.12f
-            setPadding(0, dp(30), 0, dp(2))
-        })
-        root.addView(makeText(
-            "ARCADE MUSIC PLAYER",
-            13f,
-            0xFFD7B3FF.toInt(),
-            true
-        ).apply {
-            gravity = Gravity.CENTER
-            letterSpacing = 0.22f
-            setPadding(0, 0, 0, dp(28))
-        })
-
-        root.addView(makeText(
-            if (libraryTreeUri == null) "SET UP YOUR MUSIC LIBRARY" else "READY TO PLAY",
-            13f,
-            COLOR_MUTED,
-            true
-        ).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, dp(18))
-        })
-
-        fun menuButton(label: String, detail: String, action: () -> Unit) {
-            val button = makeButton("$label\n$detail", action).apply {
-                textSize = 17f
-                minHeight = dp(68)
-                letterSpacing = 0.03f
-            }
-            root.addView(button, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(68)
-            ).apply { setMargins(0, dp(6), 0, dp(6)) })
-        }
-
-        menuButton(
-            "PLAY",
-            if (libraryTreeUri == null) "SELECT A MUSIC FOLDER" else "CHOOSE A SONG"
-        ) { buildLibrary() }
-        menuButton("LEADERBOARD", "LOCAL HIGH SCORES") { buildLeaderboard() }
-        menuButton("SETTINGS", "PLAYER NAME · TIMING OFFSET") { buildSettings() }
-        menuButton("MUSIC LIBRARY", "MP3 · YOUTUBE · CHART FILES") { buildLibrary() }
-
-        root.addView(makeText(
-            "OFFLINE SINGLE PLAYER  •  NO ONLINE RANKINGS",
-            11f,
-            COLOR_MUTED,
-            true
-        ).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, dp(30), 0, dp(8))
-        })
+        val home = arcade.mainMenu(
+            onPlay = { buildSongbook(0) },
+            onProfile = { buildProfile() },
+            onOptions = { buildOptions() },
+            onShop = { buildShop(0) },
+            onChallenge = { buildChallenge(true) },
+            onLeaderboard = { buildLeaderboard() },
+            onAchievements = { buildAchievements(true) },
+            onMessages = { showMessages() }
+        )
+        setContentView(home)
     }
 
     private fun buildLibrary(message: String? = null) {
-        youtubeView?.let {
-            it.stopLoading()
-            it.removeJavascriptInterface("AndroidRhythmGame")
-            it.destroy()
-        }
-        youtubeView = null
-        gameView = null
-        exoPlayer?.release()
-        exoPlayer = null
-        youtubeMode = false
-        sessionFinished = false
-
-        root = makeColumn()
-        val scroll = ScrollView(this)
-        scroll.addView(root)
-        setContentView(scroll)
-
-        root.addView(makeButton("← MAIN MENU") { buildHome() }, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(44)
-        ))
-        root.addView(makeText("SONG SELECT", 27f, COLOR_TEXT, true))
-        root.addView(makeText(
-            "Android player · chart generation is not included",
-            14f,
-            COLOR_MUTED
-        ))
-
-        val folderName = libraryTreeUri?.lastPathSegment ?: "No song folder selected"
-        root.addView(makeText("Library: $folderName", 13f, COLOR_MUTED))
-        val folderActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        addAction(folderActions, "Choose music folder", 1f) { chooseLibraryFolder() }
-        addAction(folderActions, "Refresh", 0.65f) { buildLibrary() }
-        root.addView(folderActions)
-
-        if (message != null) {
-            root.addView(makeText(message, 14f, 0xFFFFB4C4.toInt()))
-        }
-
-        if (libraryTreeUri == null) {
-            root.addView(makeText(
-                "Select a folder containing MP3 files and their matching .chart.json files. " +
-                    "You can also put youtube_videos.txt and YouTube chart files in this folder.",
-                15f,
-                COLOR_TEXT
-            ))
-            return
-        }
-
-        val folder = libraryFolder()
-        if (folder == null) {
-            root.addView(makeText(
-                "The selected folder is no longer available. Please select it again.",
-                14f,
-                0xFFFFB4C4.toInt()
-            ))
-            return
-        }
-
-        root.addView(makeText("LOCAL MP3 SONGS", 18f, COLOR_TEXT, true))
-        val children = folder.listFiles().filter { it.isFile }
-        val audioFiles = children.filter { it.name.orEmpty().endsWith(".mp3", true) }
-            .sortedBy { it.name.orEmpty().lowercase() }
-        var localCount = 0
-        for (audio in audioFiles) {
-            val chart = findLocalChart(audio, children)
-            if (chart == null) continue
-            localCount++
-            val label = audio.name.orEmpty().removeSuffixIgnoreCase(".mp3")
-            val button = makeButton(label) { openLocalSong(audio, chart) }
-            root.addView(button, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(50)
-            ).apply { setMargins(0, dp(3), 0, dp(3)) })
-        }
-        if (localCount == 0) {
-            root.addView(makeText(
-                "No playable MP3s found. Each song needs Song Name.chart.json " +
-                    "(or Song Name.json) in the same folder.",
-                13f,
-                COLOR_MUTED
-            ))
-        }
-
-        root.addView(makeText("YOUTUBE VIDEO LIBRARY", 18f, COLOR_TEXT, true))
-        val playlistFile = children.firstOrNull {
-            it.name.equals("youtube_videos.txt", ignoreCase = true)
-        }
-        if (playlistFile != null) {
-            try {
-                val entries = parseYoutubePlaylist(readDocumentText(playlistFile))
-                if (entries.isEmpty()) {
-                    root.addView(makeText("youtube_videos.txt is empty.", 13f, COLOR_MUTED))
-                }
-                entries.forEach { entry ->
-                    val button = makeButton(entry.displayName) { openYoutubeEntry(entry) }
-                    root.addView(button, LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, dp(50)
-                    ).apply { setMargins(0, dp(3), 0, dp(3)) })
-                }
-            } catch (error: Exception) {
-                root.addView(makeText(
-                    "Playlist error: ${error.message}",
-                    13f,
-                    0xFFFFB4C4.toInt()
-                ))
-            }
-        } else {
-            root.addView(makeText(
-                "No youtube_videos.txt found. You can still add a video URL below.",
-                13f,
-                COLOR_MUTED
-            ))
-        }
-
-        val addYoutube = makeButton("Add YouTube video URL") { promptYoutubeUrl() }
-        root.addView(addYoutube, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(50)
-        ).apply { setMargins(0, dp(6), 0, dp(3)) })
-
-        root.addView(makeText(
-            "Charts are loaded only. This Android edition does not generate or edit charts.",
-            12f,
-            COLOR_MUTED
-        ))
+        buildSongbook(0, message)
     }
 
     private fun releasePlaybackResources() {
@@ -1103,6 +929,34 @@ class MainActivity : Activity() {
         volumeRow.addView(volumeLabel, LinearLayout.LayoutParams(dp(45), dp(38)))
         panel.addView(volumeRow)
 
+        val currentSpacing = progress.chartBubbleSpacing()
+        val spacingRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val spacingValue = arcade.text("%.0f%%".format(currentSpacing * 100f), 13f, ArcadeUi.WHITE, true)
+        val spacingSeek = SeekBar(this).apply {
+            max = 80
+            progress = ((currentSpacing - 0.70f) * 100f).toInt().coerceIn(0, 80)
+            progressTintList = android.content.res.ColorStateList.valueOf(ArcadeUi.PURPLE)
+            thumbTintList = android.content.res.ColorStateList.valueOf(ArcadeUi.WHITE)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
+                    val spacing = 0.70f + value / 100f
+                    this@MainActivity.progress.setChartBubbleSpacing(spacing)
+                    gameView?.setChartBubbleSpacing(spacing)
+                    spacingValue.text = "%.0f%%".format(spacing * 100f)
+                }
+                override fun onStartTrackingTouch(bar: SeekBar?) = Unit
+                override fun onStopTrackingTouch(bar: SeekBar?) = Unit
+            })
+        }
+        panel.addView(arcade.text("CHART BUBBLE SPACING", 14f, ArcadeUi.WHITE, true))
+        spacingRow.addView(spacingSeek, LinearLayout.LayoutParams(0, dp(42), 1f))
+        spacingRow.addView(spacingValue, LinearLayout.LayoutParams(dp(52), dp(42)))
+        panel.addView(spacingRow)
+        panel.addView(arcade.text("COMPACT  ←                         →  SPREAD OUT", 11f, ArcadeUi.MUTED))
+
         fun addToggle(label: String, initial: Boolean, changed: (Boolean) -> Unit) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -1310,7 +1164,8 @@ class MainActivity : Activity() {
             progress.effectsEnabled(),
             progress.hdGraphicsEnabled(),
             progress.vibrateEnabled(),
-            progress.shakeSlashEnabled()
+            progress.shakeSlashEnabled(),
+            progress.chartBubbleSpacing()
         )
         applyVolume()
     }
@@ -1620,7 +1475,8 @@ class MainActivity : Activity() {
             progress.effectsEnabled(),
             progress.hdGraphicsEnabled(),
             progress.vibrateEnabled(),
-            progress.shakeSlashEnabled()
+            progress.shakeSlashEnabled(),
+            progress.chartBubbleSpacing()
         )
         view.setOnMenuClickListener { showGameMenu() }
         view.setOnRunFinishedListener { summary -> onRunFinished(summary) }
@@ -1702,33 +1558,94 @@ class MainActivity : Activity() {
     }
 
     private fun showGameMenu() {
-        val wasPlaying = currentPlaybackIsPlaying()
-        if (wasPlaying) togglePlayback()
-        val options = arrayOf(
-            if (wasPlaying) "Resume" else "Play",
-            "Restart song",
-            "Timing correction: −10 ms",
-            "Timing correction: +10 ms",
-            "Back to Songbook",
-            "Main menu"
-        )
-        AlertDialog.Builder(this)
-            .setTitle("GAME MENU")
-            .setItems(options) { _, which ->
-                when (which) {
-                    0 -> togglePlayback()
-                    1 -> restartPlayback()
-                    2 -> adjustTiming(-0.01)
-                    3 -> adjustTiming(0.01)
-                    4 -> leaveGame()
-                    5 -> {
-                        releasePlaybackResources()
-                        buildHome()
-                    }
-                }
+        if (currentPlaybackIsPlaying()) togglePlayback()
+
+        var dialog: AlertDialog? = null
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(12), dp(18), dp(16))
+            background = GradientDrawable().apply {
+                setColor(ArcadeUi.PANEL)
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(2), ArcadeUi.PURPLE)
             }
-            .setNegativeButton("CLOSE", null)
-            .show()
+            elevation = dp(12).toFloat()
+        }
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(arcade.text("PAUSED", 23f, ArcadeUi.WHITE, true),
+            LinearLayout.LayoutParams(0, dp(48), 1f))
+        header.addView(arcade.button("✕", { dialog?.dismiss() }, compact = true),
+            LinearLayout.LayoutParams(dp(48), dp(42)))
+        content.addView(header)
+        content.addView(View(this).apply {
+            setBackgroundColor(0x665E426F)
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)))
+        content.addView(arcade.text(
+            sessionTitle.ifBlank { "RHYTHM GAME" }.uppercase(),
+            13f, ArcadeUi.MUTED, true, gravity = Gravity.CENTER
+        ).apply {
+            setPadding(0, dp(8), 0, dp(5))
+        })
+
+        val timingValue = arcade.text(
+            "TIMING OFFSET  %+.0f MS".format(timingOffset * 1000.0),
+            12f, ArcadeUi.WHITE, true, gravity = Gravity.CENTER
+        )
+        content.addView(timingValue, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(36)
+        ))
+        val timingActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        timingActions.addView(arcade.button("−10 MS", {
+            adjustTiming(-0.01)
+            timingValue.text = "TIMING OFFSET  %+.0f MS".format(timingOffset * 1000.0)
+        }, compact = true), LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+            setMargins(dp(3), 0, dp(3), dp(4))
+        })
+        timingActions.addView(arcade.button("+10 MS", {
+            adjustTiming(0.01)
+            timingValue.text = "TIMING OFFSET  %+.0f MS".format(timingOffset * 1000.0)
+        }, compact = true), LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+            setMargins(dp(3), 0, dp(3), dp(4))
+        })
+        content.addView(timingActions)
+
+        fun addAction(label: String, gold: Boolean = false, action: () -> Unit) {
+            content.addView(arcade.button(label, {
+                dialog?.dismiss()
+                action()
+            }, gold = gold), LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(49)
+            ).apply {
+                setMargins(0, dp(4), 0, dp(4))
+            })
+        }
+
+        addAction("RESUME", gold = true) { togglePlayback() }
+        addAction("RESTART SONG") { restartPlayback() }
+        addAction("BACK TO COLLECTION") { leaveGame() }
+        addAction("MAIN MENU") {
+            releasePlaybackResources()
+            buildHome()
+        }
+
+        val pauseDialog = AlertDialog.Builder(this).setView(content).create()
+        dialog = pauseDialog
+        pauseDialog.window?.setBackgroundDrawable(GradientDrawable().apply {
+            setColor(Color.TRANSPARENT)
+        })
+        pauseDialog.show()
+        pauseDialog.setCanceledOnTouchOutside(true)
+        pauseDialog.window?.setLayout(
+            minOf(resources.displayMetrics.widthPixels - dp(32), dp(420)),
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
     }
 
     private fun currentPlaybackSeconds(): Double {

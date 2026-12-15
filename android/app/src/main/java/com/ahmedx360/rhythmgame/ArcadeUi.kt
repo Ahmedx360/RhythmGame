@@ -40,14 +40,20 @@ class ArcadeUi(
 
     fun text(
         value: String,
-        size: Float = 13f,
+        size: Float = 15f,
         color: Int = WHITE,
         bold: Boolean = false,
         italic: Boolean = false,
         gravity: Int = Gravity.START
     ): TextView = TextView(activity).apply {
         text = value
-        textSize = size
+        textSize = when {
+            size < 9.5f -> 12f
+            size < 11.5f -> 13.5f
+            size < 14f -> size + 2f
+            size < 18f -> size + 1.5f
+            else -> size * 1.08f
+        }
         setTextColor(color)
         this.gravity = gravity or Gravity.CENTER_VERTICAL
         typeface = Typeface.create(
@@ -71,11 +77,11 @@ class ArcadeUi(
     ): Button = Button(activity).apply {
         text = label
         isAllCaps = false
-        textSize = if (compact) 11f else 14f
+        textSize = if (compact) 13f else 16f
         setTextColor(if (gold) GOLD else WHITE)
         typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
         gravity = Gravity.CENTER
-        minHeight = dp(if (compact) 37f else 45f)
+        minHeight = dp(if (compact) 41f else 49f)
         setPadding(dp(9f), dp(3f), dp(9f), dp(3f))
         background = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
@@ -142,7 +148,7 @@ class ArcadeUi(
         }
         val topParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
-            dp(43f)
+            dp(48f)
         ).apply { setMargins(dp(10f), dp(7f), dp(10f), 0) }
         root.addView(top, topParams)
 
@@ -200,7 +206,7 @@ class ArcadeUi(
             ViewGroup.LayoutParams.MATCH_PARENT
         ))
         root.addView(titleBar, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(43f)
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(47f)
         ).apply { setMargins(0, dp(3f), 0, 0) })
 
         val scroll = ScrollView(activity).apply {
@@ -246,7 +252,7 @@ class ArcadeUi(
                 true,
                 gravity = Gravity.CENTER
             ), LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(36f)
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(42f)
             ))
             val underline = View(activity).apply {
                 setBackgroundColor(if (index == selected) PURPLE else Color.TRANSPARENT)
@@ -258,7 +264,7 @@ class ArcadeUi(
             tabs.addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
         parent.addView(tabs, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(39f)
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(45f)
         ))
     }
 
@@ -323,7 +329,7 @@ class ArcadeUi(
             setOnClickListener { onOptions() }
         }, LinearLayout.LayoutParams(dp(42f), dp(42f)))
         overlay.addView(profileBar, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(49f)
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(54f)
         ))
 
         val logoBlock = LinearLayout(activity).apply {
@@ -369,7 +375,7 @@ class ArcadeUi(
                 setOnClickListener { action() }
             }
             overlay.addView(item, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(42f)
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(45f)
             ))
         }
         menu("SHOP") { onShop() }

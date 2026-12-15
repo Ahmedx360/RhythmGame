@@ -79,7 +79,8 @@ class RhythmGameView(
     private var completed = false
     private var onMenuClick: (() -> Unit)? = null
     private var onRunFinished: ((GameRunSummary) -> Unit)? = null
-    private val visibleSeconds = 2.45
+    private val baseVisibleSeconds = 2.45
+    private var chartBubbleSpacing = 1.0f
 
     private val frameTicker = object : Runnable {
         override fun run() {
@@ -112,13 +113,20 @@ class RhythmGameView(
 
     fun getTimingOffset(): Double = timingOffset
 
+    fun setChartBubbleSpacing(value: Float) {
+        chartBubbleSpacing = value.coerceIn(0.70f, 1.50f)
+        invalidate()
+    }
+
     fun applyVisualOptions(
         theme: GameTheme,
         effects: Boolean,
         hdGraphics: Boolean,
         vibration: Boolean,
-        shakeSlash: Boolean
+        shakeSlash: Boolean,
+        bubbleSpacing: Float = 1.0f
     ) {
+        chartBubbleSpacing = bubbleSpacing.coerceIn(0.70f, 1.50f)
         activeTheme = theme
         effectsEnabled = effects
         hdGraphicsEnabled = hdGraphics
@@ -410,6 +418,7 @@ class RhythmGameView(
     private fun drawNotes(canvas: Canvas, w: Float, h: Float, current: Double) {
         val lineY = h * 0.815f
         val range = h * 0.59f
+        val visibleSeconds = baseVisibleSeconds / chartBubbleSpacing
         fun noteY(at: Double): Float =
             lineY - (((at - current) / visibleSeconds).toFloat() * range)
 

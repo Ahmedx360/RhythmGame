@@ -34,6 +34,7 @@ class LocalGameData(context: Context) {
         private const val HD_GRAPHICS = "hd_graphics"
         private const val SHAKE_SLASH = "shake_slash"
         private const val THEME = "theme"
+        private const val CHART_BUBBLE_SPACING = "chart_bubble_spacing"
         private const val FAVORITES = "favorites"
         private const val DAILY_DATE = "daily_date"
         private const val DAILY_RUNS = "daily_runs"
@@ -75,6 +76,13 @@ class LocalGameData(context: Context) {
     fun setEffectsEnabled(value: Boolean) = prefs.edit().putBoolean(EFFECTS, value).apply()
     fun setHdGraphicsEnabled(value: Boolean) = prefs.edit().putBoolean(HD_GRAPHICS, value).apply()
     fun setShakeSlashEnabled(value: Boolean) = prefs.edit().putBoolean(SHAKE_SLASH, value).apply()
+
+    fun chartBubbleSpacing(): Float =
+        prefs.getFloat(CHART_BUBBLE_SPACING, 1.0f).coerceIn(0.70f, 1.50f)
+
+    fun setChartBubbleSpacing(value: Float) {
+        prefs.edit().putFloat(CHART_BUBBLE_SPACING, value.coerceIn(0.70f, 1.50f)).apply()
+    }
 
     fun theme(): GameTheme = GameTheme.fromName(prefs.getString(THEME, GameTheme.GALAXY.name))
     fun setTheme(value: GameTheme) = prefs.edit().putString(THEME, value.name).apply()

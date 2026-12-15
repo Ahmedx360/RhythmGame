@@ -421,6 +421,27 @@ class RhythmGameView(
         paint.alpha = 255
     }
 
+    /**
+     * True when the renderer should draw this note's head at the supplied
+     * chart time. Kept shared with drawNotes so touch regressions can verify
+     * that a neighbouring note remains render-eligible after another is hit.
+     */
+    internal fun isNoteSpriteVisible(index: Int, current: Double): Boolean {
+        if (index !in chart.notes.indices) return false
+        return isNoteSpriteVisible(index, current, judge.activeNoteIndices())
+    }
+
+    private fun isNoteSpriteVisible(
+        index: Int,
+        current: Double,
+        active: Set<Int>
+    ): Boolean {
+        if (judge.isJudged(index) && !active.contains(index)) return false
+        val delta = chart.notes[index].time - current
+        val visibleSeconds = baseVisibleSeconds / chartBubbleSpacing
+        return delta in -0.2..visibleSeconds
+    }
+
     private fun drawNotes(canvas: Canvas, w: Float, h: Float, current: Double) {
         val lineY = h * 0.815f
         val range = h * 0.59f
@@ -461,9 +482,7 @@ class RhythmGameView(
 
         for (index in chart.notes.indices) {
             val note = chart.notes[index]
-            if (judge.isJudged(index) && !active.contains(index)) continue
-            val delta = note.time - current
-            if (delta !in -0.2..visibleSeconds) continue
+            if (!isNoteSpriteVisible(index, current, active)) continue
             val y = noteY(note.time)
             val x = laneCenter(note.lane, y, w, h)
             val baseRadius = min(w * 0.084f, h * 0.048f)

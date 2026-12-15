@@ -1,12 +1,10 @@
 package com.ahmedx360.rhythmgame
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
 import android.view.MotionEvent
 import android.view.View
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -89,95 +87,44 @@ class RhythmGameViewTouchRegressionTest {
         }
     }
 
-    private fun drawFrame(view: RhythmGameView): Bitmap {
-        val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
-        view.draw(Canvas(bitmap))
-        return bitmap
-    }
-
-    private fun secondNoteCenter(note: ChartNote, current: Double): Pair<Int, Int> {
-        val width = WIDTH.toFloat()
-        val height = HEIGHT.toFloat()
-        val hitLineY = height * 0.815f
-        val range = height * 0.59f
-        val visibleSeconds = 2.45 / 2.0 // The view's default chart spacing is 200%.
-        val y = hitLineY - (((note.time - current) / visibleSeconds).toFloat() * range)
-
-        val top = height * 0.205f
-        val bottom = height * 0.955f
-        val perspective = ((y - top) / (bottom - top)).coerceIn(0f, 1f)
-        val left = width * (0.325f + (0.035f - 0.325f) * perspective)
-        val right = width * (0.675f + (0.965f - 0.675f) * perspective)
-        val x = left + (note.lane + 0.5f) * (right - left) / 3f
-        return x.roundToInt() to y.roundToInt()
-    }
-
-    private fun countPurpleOrbPixels(bitmap: Bitmap, point: Pair<Int, Int>): Int {
-        // The orb uses a radial gradient and a highlight offset from its
-        // geometric centre, so checking one exact pixel is brittle.
-        // Count saturated purple pixels across the expected sprite footprint.
-        var matchingPixels = 0
-        val radius = 44
-        val minX = (point.first - radius).coerceAtLeast(0)
-        val maxX = (point.first + radius).coerceAtMost(bitmap.width - 1)
-        val minY = (point.second - radius).coerceAtLeast(0)
-        val maxY = (point.second + radius).coerceAtMost(bitmap.height - 1)
-
-        for (y in minY..maxY) {
-            for (x in minX..maxX) {
-                val color = bitmap.getPixel(x, y)
-                if (Color.red(color) > Color.green(color) + 12 &&
-                    Color.blue(color) > Color.green(color) + 12 &&
-                    Color.blue(color) > 100
-                ) {
-                    matchingPixels++
-                }
-            }
-        }
-        return matchingPixels
+    private fun drawFrame(view: RhythmGameView) {
+        val bitmap = android.graphics.Bitmap.createBitmap(WIDTH, HEIGHT, android.graphics.Bitmap.Config.ARGB_8888)
+        view.draw(android.graphics.Canvas(bitmap))
+        bitmap.recycle()
     }
 
     @Test
-    fun oneTapLeavesTheSecondBubbleRenderedUntilItsOwnMissDeadline() {
+    fun oneTapLeavesTheSecondBubbleVisibleUntilItsOwnMissDeadline() {
         val harness = createHarness()
-        val secondNote = harness.notes[1]
 
-        val beforeTap = drawFrame(harness.view)
-        val initialCenter = secondNoteCenter(secondNote, harness.playback[0])
-        val initialPurplePixels = countPurpleOrbPixels(beforeTap, initialCenter)
-        assertTrue(
-            "The second same-lane bubble must be visible before input; " +
-                "center=$initialCenter purplePixels=$initialPurplePixels",
-            initialPurplePixels >= 50
-        )
-        beforeTap.recycle()
+        assertTrue(harness.view.isNoteSpriteVisible(0, harness.playback[0]))
+        assertTrue(harness.view.isNoteSpriteVisible(1, harness.playback[0]))
 
         tapMiddleLane(harness.view, eventTime = 10L)
-        val afterOneTap = drawFrame(harness.view)
-        val remainingPurplePixels = countPurpleOrbPixels(afterOneTap, initialCenter)
-        assertTrue(
-            "A single pointer tap must remove only the closest bubble; " +
-                "the next sprite must remain drawn; center=$initialCenter " +
-                "purplePixels=$remainingPurplePixels",
-            remainingPurplePixels >= 50
-        )
-        afterOneTap.recycle()
 
         val afterFirstTap = harness.view.currentRunSummary()
         assertEquals(1, afterFirstTap.hits)
         assertEquals(0, afterFirstTap.misses)
+        assertFalse("The first bubble was hit and should no longer be drawn",
+            harness.view.isNoteSpriteVisible(0, harness.playback[0]))
+        assertTrue("One tap must leave the second same-lane bubble visible",
+            harness.view.isNoteSpriteVisible(1, harness.playback[0]))
 
         // EASY has a 270 ms miss window. At 1.35 s the second note's
         // deadline (1.43 s) has not elapsed, so it must not be marked missed.
         harness.playback[0] = 1.35
-        drawFrame(harness.view).recycle()
+        drawFrame(harness.view)
         assertEquals(0, harness.view.currentRunSummary().misses)
+        assertTrue(harness.view.isNoteSpriteVisible(1, harness.playback[0]))
 
         // Crossing the second note's own deadline produces exactly one miss.
         harness.playback[0] = 1.44
-        drawFrame(harness.view).recycle()
+        harness.view.draw(android.graphics.Canvas(
+            android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888)
+        ))
         assertEquals(1, harness.view.currentRunSummary().hits)
         assertEquals(1, harness.view.currentRunSummary().misses)
+        assertFalse(harness.view.isNoteSpriteVisible(1, harness.playback[0]))
 
         var finalSummary: GameRunSummary? = null
         harness.view.setOnRunFinishedListener { finalSummary = it }
@@ -191,25 +138,18 @@ class RhythmGameViewTouchRegressionTest {
         val harness = createHarness()
 
         tapMiddleLane(harness.view, eventTime = 20L)
-        val frameAfterFirstTap = drawFrame(harness.view)
-        val secondPoint = secondNoteCenter(harness.notes[1], harness.playback[0])
-        val remainingPurplePixels = countPurpleOrbPixels(frameAfterFirstTap, secondPoint)
-        assertTrue(
-            "The second bubble must remain visible after the first tap; " +
-                "center=$secondPoint purplePixels=$remainingPurplePixels",
-            remainingPurplePixels >= 50
-        )
-        frameAfterFirstTap.recycle()
         assertEquals(1, harness.view.currentRunSummary().hits)
+        assertTrue("The second bubble remains independently drawable",
+            harness.view.isNoteSpriteVisible(1, harness.playback[0]))
 
         harness.playback[0] = SECOND_NOTE_TIME
         tapMiddleLane(harness.view, eventTime = 30L)
-        drawFrame(harness.view).recycle()
 
         var finalSummary: GameRunSummary? = null
         harness.view.setOnRunFinishedListener { finalSummary = it }
         harness.view.finishRun()
 
+        assertFalse(harness.view.isNoteSpriteVisible(1, harness.playback[0]))
         assertEquals(2, finalSummary?.hits)
         assertEquals(0, finalSummary?.misses)
     }

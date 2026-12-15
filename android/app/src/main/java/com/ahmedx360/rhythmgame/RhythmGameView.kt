@@ -11,6 +11,7 @@ import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.os.SystemClock
+import android.util.Log
 import android.view.MotionEvent
 import android.view.View
 import kotlin.math.PI
@@ -19,6 +20,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.random.Random
+import java.util.Locale
 
 private data class Star(
     val x: Float,
@@ -40,6 +42,10 @@ class RhythmGameView(
     private val isPlaying: () -> Boolean,
     private val difficulty: GameDifficulty = GameDifficulty.NORMAL
 ) : View(context) {
+    companion object {
+        private const val TOUCH_TRACE_TAG = "RhythmTouch"
+    }
+
     private val session = GameplaySession(chart.notes, difficulty)
     private val judge = session.judge
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -98,6 +104,12 @@ class RhythmGameView(
         keepScreenOn = true
         setLayerType(View.LAYER_TYPE_HARDWARE, null)
         rebuildOrbSprite()
+        Log.i(
+            TOUCH_TRACE_TAG,
+            "GAME_START notes=${chart.notes.size} duration=${chart.duration} difficulty=${difficulty.name} " +
+                "hitWindow=${difficulty.hitWindow} missWindow=${difficulty.missWindow} " +
+                "spacing=${chartBubbleSpacing} size=${width}x${height}"
+        )
         contentDescription = "Three-lane rhythm game. Tap the glowing targets at the bottom."
     }
 
@@ -201,6 +213,30 @@ class RhythmGameView(
         popEffects += PopEffect(lane, SystemClock.uptimeMillis())
     }
 
+    private fun noteTrace(index: Int?): String {
+        if (index == null) return "none"
+        val note = judge.noteAt(index) ?: return "index=$index missing"
+        return "index=$index time=${"%.4f".format(Locale.US, note.time)} lane=${note.lane} " +
+            "duration=${"%.3f".format(Locale.US, note.duration)}"
+    }
+
+    private fun pendingLaneTrace(lane: Int, current: Double): String {
+        val visibleSeconds = baseVisibleSeconds / chartBubbleSpacing
+        return chart.notes.indices.asSequence()
+            .filter { index ->
+                val note = chart.notes[index]
+                note.lane == lane && !judge.isJudged(index) &&
+                    note.time - current in -0.25..(visibleSeconds + 0.1)
+            }
+            .take(5)
+            .joinToString(";") { index ->
+                val note = chart.notes[index]
+                "${index}@${"%.3f".format(Locale.US, note.time)}" +
+                    "(dt=${"%.3f".format(Locale.US, note.time - current)})"
+            }
+            .ifEmpty { "none" }
+    }
+
     private fun handlePointerDown(event: MotionEvent, pointerIndex: Int) {
         val x = event.getX(pointerIndex)
         val y = event.getY(pointerIndex)
@@ -211,10 +247,26 @@ class RhythmGameView(
 
         val pointerId = event.getPointerId(pointerIndex)
         val lane = laneAt(x)
-        if (!session.pointerDown(
-                pointerId, lane, chartTime(), isPlaying(), eventTimeMillis = event.eventTime
-            )) return
-        if (isPlaying()) {
+        val current = chartTime()
+        val playing = isPlaying()
+        val hitsBefore = judge.hits
+        val missesBefore = judge.misses
+        val accepted = session.pointerDown(
+            pointerId, lane, current, playing, eventTimeMillis = event.eventTime
+        )
+        Log.i(
+            TOUCH_TRACE_TAG,
+            "DOWN action=${event.actionMasked} actionIndex=$pointerIndex pointers=${event.pointerCount} " +
+                "id=$pointerId lane=$lane xy=(${"%.1f".format(Locale.US, x)},${"%.1f".format(Locale.US, y)}) " +
+                "eventTimeMs=${event.eventTime} uptimeMs=${SystemClock.uptimeMillis()} " +
+                "chartTime=${"%.4f".format(Locale.US, current)} playing=$playing accepted=$accepted " +
+                "decision=${session.lastPointerDownDecision} " +
+                "hit=${if (accepted) noteTrace(judge.lastPressedNoteIndex) else "n/a"} " +
+                "hitDelta=${judge.hits - hitsBefore} missDelta=${judge.misses - missesBefore} " +
+                "totals=${judge.hits}/${judge.misses} pendingLane=${pendingLaneTrace(lane, current)}"
+        )
+        if (!accepted) return
+        if (playing) {
             if (effectsEnabled) spawnPop(lane)
             if (vibrationEnabled) performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
             if (shakeSlashEnabled) shakeUntil = SystemClock.uptimeMillis() + 85L
@@ -224,17 +276,45 @@ class RhythmGameView(
 
     private fun handlePointerUp(event: MotionEvent, pointerIndex: Int) {
         val pointerId = event.getPointerId(pointerIndex)
-        session.pointerUp(pointerId, chartTime())
+        val pressedBefore = (0..2).filter { session.isLanePressed(it) }
+        val current = chartTime()
+        val released = session.pointerUp(pointerId, current)
+        Log.i(
+            TOUCH_TRACE_TAG,
+            "UP action=${event.actionMasked} actionIndex=$pointerIndex pointers=${event.pointerCount} " +
+                "id=$pointerId eventTimeMs=${event.eventTime} " +
+                "chartTime=${"%.4f".format(Locale.US, current)} released=$released " +
+                "pressedLanesBefore=$pressedBefore totals=${judge.hits}/${judge.misses}"
+        )
         invalidate()
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN ->
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                Log.i(
+                    TOUCH_TRACE_TAG,
+                    "EVENT action=${event.actionMasked} pointers=${event.pointerCount} " +
+                        "actionIndex=${event.actionIndex} eventTimeMs=${event.eventTime}"
+                )
                 handlePointerDown(event, event.actionIndex)
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP ->
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
+                Log.i(
+                    TOUCH_TRACE_TAG,
+                    "EVENT action=${event.actionMasked} pointers=${event.pointerCount} " +
+                        "actionIndex=${event.actionIndex} eventTimeMs=${event.eventTime}"
+                )
                 handlePointerUp(event, event.actionIndex)
-            MotionEvent.ACTION_CANCEL -> session.cancel(chartTime())
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                Log.i(
+                    TOUCH_TRACE_TAG,
+                    "CANCEL pointers=${event.pointerCount} eventTimeMs=${event.eventTime} " +
+                        "chartTime=${"%.4f".format(Locale.US, chartTime())}"
+                )
+                session.cancel(chartTime())
+            }
         }
         return true
     }
@@ -671,7 +751,19 @@ class RhythmGameView(
         drawRoad(canvas, w, h)
 
         val current = chartTime()
-        if (isPlaying()) judge.update(current)
+        if (isPlaying()) {
+            val missesBefore = judge.misses
+            judge.update(current)
+            if (judge.misses > missesBefore) {
+                val missed = judge.lastMissedNoteIndices.joinToString(";") { index -> noteTrace(index) }
+                Log.i(
+                    TOUCH_TRACE_TAG,
+                    "MISS_UPDATE chartTime=${"%.4f".format(Locale.US, current)} " +
+                        "newMisses=${judge.misses - missesBefore} missed=[$missed] " +
+                        "totals=${judge.hits}/${judge.misses}"
+                )
+            }
+        }
 
         val shake = shakeSlashEnabled && nowMillis < shakeUntil
         if (shake) canvas.save()

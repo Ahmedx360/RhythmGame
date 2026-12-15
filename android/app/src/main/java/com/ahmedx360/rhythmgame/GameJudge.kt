@@ -117,9 +117,10 @@ class GameJudge(
             return
         }
 
-        // Select the closest eligible note, rather than the first note in chart order.
-        // A stray tap does not consume a note; the note is counted as a miss once,
-        // when its deadline passes in update().
+        // Always judge the oldest still-pending eligible note in this lane.
+        // If we choose the closest note instead, a late tap on note A can hit
+        // nearby future note B; A then expires as a MISS, making one tap appear
+        // to remove both bubbles.
         val index = notes.indices
             .asSequence()
             .filter { candidate ->
@@ -127,7 +128,7 @@ class GameJudge(
                 !judged[candidate] && note.lane == lane &&
                     abs(note.time - now) <= hitWindow
             }
-            .minByOrNull { abs(notes[it].time - now) } ?: -1
+            .minByOrNull { notes[it].time } ?: -1
         if (index < 0) return
 
         lastPressedNoteIndex = index

@@ -179,14 +179,16 @@ class GameJudge(
         val end = note.time + note.duration
         val kept = max(0.0, min(now, end) - note.time)
         score += (kept * HOLD_POINTS_PER_SECOND * multiplier).toInt()
-        if (now >= end - releaseWindow) {
-            // A hold is one chart note: completion awards bonus points, not
-            // a second hit/combo increment.
-            score += HOLD_BONUS * multiplier
-            message = "HOLD!"
+        // The 500-point hold bonus is earned proportionally to the fraction
+        // of the hold that was maintained. Early release never creates a miss.
+        val heldFraction = if (note.duration > 0.0) {
+            (kept / note.duration).coerceIn(0.0, 1.0)
         } else {
-            fail("RELEASED")
+            1.0
         }
+        val earnedBonus = (HOLD_BONUS * heldFraction).toInt()
+        score += earnedBonus * multiplier
+        message = if (heldFraction >= 0.999) "HOLD!" else "HOLD ${(heldFraction * 100).toInt()}%"
     }
 
     fun update(now: Double) {

@@ -37,7 +37,22 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0"
       - name: Compile and run unit tests
-        run: gradle -p android assembleDebug testDebugUnitTest
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            echo "Gradle build attempt ${attempt}/3"
+            if gradle -p android assembleDebug testDebugUnitTest; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              delay=$((attempt * 30))
+              echo "Gradle failed; retrying in ${delay}s (this can recover from Maven Central HTTP 429 responses)."
+              sleep "$delay"
+            fi
+          done
+          echo "Gradle build failed after 3 attempts."
+          exit 1
       - name: Publish standalone APK
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/feature/android-port'
         env:
@@ -69,4 +84,4 @@ jobs:
           echo "## Android APK" >> "$GITHUB_STEP_SUMMARY"
           echo "[Download RhythmGame-debug.apk](https://github.com/${GITHUB_REPOSITORY}/releases/download/android-debug-latest/app-debug.apk)" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "The APK includes the files committed under `android/app/src/main/assets/default_library/`." >> "$GITHUB_STEP_SUMMARY"
+          echo "The APK includes the files committed under android/app/src/main/assets/default_library/." >> "$GITHUB_STEP_SUMMARY"

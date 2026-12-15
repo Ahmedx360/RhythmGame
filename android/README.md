@@ -72,16 +72,17 @@ The project uses JDK 17, Android Gradle Plugin 8.13.2, Kotlin 2.2.20, and
 AndroidX Media3 1.11.1. Media3 is used for local MP3 playback; its documented
 player lifecycle is create, prepare, play, and release.
 
-## Controls
+## Touch controls
 
-- **Play/Pause** starts or pauses the MP3 or YouTube video and its chart clock.
-- **Restart** resets the score and restarts the audio/video from its configured
-  start point.
-- **−10 ms / +10 ms** adjust note judgement timing.
-- Tap a lane when a note reaches the horizontal hit line.
-- Use multiple fingers for simultaneous chord notes.
-- Keep a finger on the lane until a hold ribbon ends.
+Gameplay is designed for a touchscreen. No Windows keyboard, hardware
+keyboard, or mouse is required.
 
-The initial port focuses on touch input and phone-sized layouts. Bluetooth/Xbox
-controller remapping and desktop keyboard shortcuts are not part of this
-Android branch yet.
+- Tap the left, middle, or right lane when a note reaches the hit line.
+- Use two or three fingers at once to hit chords.
+- Keep a finger pressed on the lane until a hold ribbon ends.
+- Each finger is tracked independently, so simultaneous lanes and holds work.
+- Use the on-screen Play/Pause and Restart controls; the timing buttons adjust
+  judgement by 10 ms.
+
+The Android player has no A/S/D or arrow-key gameplay bindings. Bluetooth/Xbox
+controller remapping is not included in this first port.

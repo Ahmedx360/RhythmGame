@@ -148,8 +148,14 @@ class GameJudge(private val notes: List<ChartNote>) {
     }
 
     fun resume() {
-        // The grace deadline is already running in chart time. A new press
-        // clears it in press(), matching the desktop player's hold behavior.
+        // Fingers pressed while paused are remembered with keepDown().
+        // Treat those lanes as still held so a resumed hold does not expire
+        // just because playback was paused.
+        for (lane in activeHolds.keys) {
+            if (held[lane].isNotEmpty()) {
+                graceUntil.remove(lane)
+            }
+        }
     }
 
     private fun endHold(lane: Int, now: Double) {

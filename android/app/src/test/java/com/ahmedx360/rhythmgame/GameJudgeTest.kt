@@ -86,6 +86,7 @@ class GameJudgeTest {
         }
         assertEquals(2, judge.multiplier)
         judge.press(lane = 1, source = 999, now = 20.0)
+        judge.update(20.0)
         assertEquals(1, judge.multiplier)
         assertEquals(0, judge.combo)
     } 
@@ -97,6 +98,7 @@ class GameJudgeTest {
 
         easy.press(lane = 0, source = 1, now = 1.22)
         hard.press(lane = 0, source = 2, now = 1.22)
+        hard.update(1.22)
 
         assertEquals(1, easy.hits)
         assertEquals(0, easy.misses)

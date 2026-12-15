@@ -117,7 +117,7 @@ class RhythmGameView(
     fun getTimingOffset(): Double = timingOffset
 
     fun setChartBubbleSpacing(value: Float) {
-        chartBubbleSpacing = value.coerceIn(0.50f, 2.00f)
+        chartBubbleSpacing = value.coerceIn(1.00f, 3.00f)
         invalidate()
     }
 
@@ -647,7 +647,7 @@ class RhythmGameView(
             "${judge.multiplier} x",
             w * 0.065f,
             centerY - h * 0.002f,
-            min(48f, w * 0.108f),
+            min(56f, w * 0.128f),
             text,
             true
         )
@@ -656,7 +656,7 @@ class RhythmGameView(
             judge.combo.toString(),
             w * 0.065f,
             centerY + h * 0.032f,
-            min(42f, w * 0.096f),
+            min(52f, w * 0.118f),
             text,
             true
         )

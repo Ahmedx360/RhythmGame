@@ -35,6 +35,18 @@ private data class PopEffect(
     val startedAt: Long
 )
 
+private data class MultiplierPopup(
+    val multiplier: Int,
+    val startedAt: Long
+)
+
+private data class FireEmber(
+    val x: Float,
+    val phase: Float,
+    val speed: Float,
+    val radius: Float
+)
+
 class RhythmGameView(
     context: Context,
     private val chart: RhythmChart,
@@ -78,6 +90,27 @@ class RhythmGameView(
         }
     }
     private val popEffects = mutableListOf<PopEffect>()
+    private var multiplierPopup: MultiplierPopup? = null
+    private val fireAccent = 0xFFFF792D.toInt()
+    private val fireLaneColors = intArrayOf(
+        0xFFFF6536.toInt(), 0xFFFFA12E.toInt(), 0xFFFFD36A.toInt()
+    )
+    private val fireEmbers = run {
+        val random = Random(841)
+        List(28) { index ->
+            FireEmber(
+                x = if (index % 2 == 0) {
+                    0.008f + random.nextFloat() * 0.035f
+                } else {
+                    0.957f + random.nextFloat() * 0.035f
+                },
+                phase = random.nextFloat(),
+                speed = 0.24f + random.nextFloat() * 0.42f,
+                radius = 1.2f + random.nextFloat() * 2.8f
+            )
+        }
+    }
+    private var fireOrbSprite: Bitmap? = null
     // Screen-space Y cutoff captured at initial hold contact. X is derived from the lane centerline.
     private val holdTouchCutoffs = mutableMapOf<Int, Float>()
     private val chords = chart.notes.indices
@@ -160,6 +193,17 @@ class RhythmGameView(
         invalidate()
     }
 
+    private val isFireMode: Boolean
+        get() = judge.multiplier >= 8
+
+    private fun accentColor(): Int = if (isFireMode) fireAccent else activeTheme.accent
+
+    private fun onMultiplierTransition(previous: Int, current: Int) {
+        if (current <= previous) return
+        val reached = listOf(2, 4, 8).lastOrNull { it > previous && it <= current } ?: return
+        multiplierPopup = MultiplierPopup(reached, SystemClock.uptimeMillis())
+    }
+
     private fun blendColor(first: Int, second: Int, amount: Float): Int {
         val inverse = 1f - amount
         return Color.rgb(
@@ -185,13 +229,16 @@ class RhythmGameView(
         completed = false
         session.reset()
         popEffects.clear()
+        multiplierPopup = null
         invalidate()
     }
 
     fun finishRun() {
         if (completed) return
         completed = true
+        val multiplierBeforeFinish = judge.multiplier
         judge.finish()
+        onMultiplierTransition(multiplierBeforeFinish, judge.multiplier)
         invalidate()
         onRunFinished?.invoke(
             GameRunSummary(
@@ -251,6 +298,7 @@ class RhythmGameView(
         val lane = laneAt(x)
         val current = chartTime()
         val playing = isPlaying()
+        val multiplierBefore = judge.multiplier
         val hitsBefore = judge.hits
         val missesBefore = judge.misses
         val accepted = session.pointerDown(
@@ -268,6 +316,10 @@ class RhythmGameView(
                 "totals=${judge.hits}/${judge.misses} pendingLane=${pendingLaneTrace(lane, current)}"
         )
         if (!accepted) return
+        if (judge.hits > hitsBefore) {
+            onMultiplierTransition(multiplierBefore, judge.multiplier)
+            invalidate()
+        }
         if (playing) {
             val holdIndex = judge.lastPressedNoteIndex
             if (holdIndex != null && chart.notes[holdIndex].duration > 0.0 &&
@@ -357,15 +409,18 @@ class RhythmGameView(
     }
 
     private fun drawBackground(canvas: Canvas, w: Float, h: Float, now: Long) {
+        val fire = isFireMode
+        val backgroundTop = if (fire) 0xFF4A1609.toInt() else activeTheme.backgroundTop
+        val backgroundBottom = if (fire) 0xFF090407.toInt() else activeTheme.backgroundBottom
         canvas.drawColor(Color.rgb(12, 5, 24))
         paint.shader = RadialGradient(
             w * 0.50f,
             h * 0.12f,
             w * 0.95f,
             intArrayOf(
-                activeTheme.backgroundTop,
-                blendColor(activeTheme.backgroundTop, activeTheme.backgroundBottom, 0.5f),
-                activeTheme.backgroundBottom
+                backgroundTop,
+                blendColor(backgroundTop, backgroundBottom, 0.5f),
+                backgroundBottom
             ),
             null,
             Shader.TileMode.CLAMP
@@ -374,24 +429,86 @@ class RhythmGameView(
         paint.shader = null
 
         paint.shader = RadialGradient(
-            w * 0.08f,
+            if (fire) w * 0.50f else w * 0.08f,
             h * 0.68f,
-            w * 0.55f,
-            intArrayOf(0x553D42FF, 0x11372A88, Color.TRANSPARENT),
+            w * if (fire) 0.75f else 0.55f,
+            if (fire) {
+                intArrayOf(0x665A1408, 0x333B0A08, Color.TRANSPARENT)
+            } else {
+                intArrayOf(0x553D42FF, 0x11372A88, Color.TRANSPARENT)
+            },
             null,
             Shader.TileMode.CLAMP
         )
-        canvas.drawRect(0f, h * 0.36f, w * 0.55f, h, paint)
+        canvas.drawRect(0f, h * 0.36f, w, h, paint)
         paint.shader = null
 
         for (star in stars) {
             val twinkle = (sin(now / 580.0 + star.phase) * 0.30 + 0.70).toFloat()
-            paint.color = Color.WHITE
+            paint.color = if (fire) Color.rgb(255, 166, 92) else Color.WHITE
             paint.alpha = (star.alpha * twinkle).toInt().coerceIn(15, 220)
             canvas.drawCircle(star.x * w, star.y * h, star.radius, paint)
         }
         paint.alpha = 255
         paint.shader = null
+    }
+
+    private fun drawFireAtmosphere(canvas: Canvas, w: Float, h: Float, now: Long) {
+        if (!isFireMode) return
+
+        // Flickering flame tongues sit just outside the highway, leaving the notes
+        // and the three playable lanes unobstructed.
+        for (index in 0..9) {
+            val y = h * (0.27f + index * 0.073f)
+            val (left, right) = roadEdges(y, w, h)
+            for (side in 0..1) {
+                val phase = now / 145.0 + index * 1.31 + side * 0.82
+                val flicker = (sin(phase) * 0.5 + 0.5).toFloat()
+                val baseX = if (side == 0) left - w * 0.012f else right + w * 0.012f
+                val flameHeight = h * (0.026f + flicker * 0.027f)
+                val spread = w * (0.014f + flicker * 0.010f)
+                val sway = sin(phase * 0.73).toFloat() * spread * 0.18f
+                val flame = Path().apply {
+                    moveTo(baseX - spread * 0.55f, y)
+                    cubicTo(
+                        baseX - spread * 0.52f, y - flameHeight * 0.32f,
+                        baseX - spread * 0.10f + sway, y - flameHeight * 0.63f,
+                        baseX + sway, y - flameHeight
+                    )
+                    cubicTo(
+                        baseX + spread * 0.18f, y - flameHeight * 0.62f,
+                        baseX + spread * 0.58f, y - flameHeight * 0.30f,
+                        baseX + spread * 0.55f, y
+                    )
+                    close()
+                }
+                paint.shader = LinearGradient(
+                    baseX, y - flameHeight, baseX, y,
+                    intArrayOf(0x00FFE36B, 0xBBFF852B.toInt(), 0xCCB91D0A.toInt()),
+                    floatArrayOf(0f, 0.48f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+                paint.style = Paint.Style.FILL
+                canvas.drawPath(flame, paint)
+                paint.shader = null
+            }
+        }
+
+        // Lightweight embers rise along the screen edges without covering notes.
+        for (ember in fireEmbers) {
+            val travel = ((now / 1000f) * ember.speed + ember.phase) % 1f
+            val y = h * (0.94f - travel * 0.76f)
+            val sideWave = sin(now / 260.0 + ember.phase * 6.0).toFloat()
+            val x = ember.x * w + sideWave * w * 0.004f
+            val alpha = (65 + 145 * (1f - travel)).toInt().coerceIn(0, 210)
+            paint.color = Color.argb(alpha, 255, 124 + (ember.phase * 75).toInt(), 35)
+            canvas.drawCircle(x, y, ember.radius, paint)
+            paint.color = Color.argb(alpha / 2, 255, 224, 151)
+            canvas.drawCircle(x, y, ember.radius * 0.38f, paint)
+        }
+        paint.alpha = 255
+        paint.shader = null
+        paint.style = Paint.Style.FILL
     }
 
     private fun roadEdges(y: Float, w: Float, h: Float): Pair<Float, Float> {
@@ -421,12 +538,14 @@ class RhythmGameView(
             close()
         }
 
+        val roadTop = if (isFireMode) 0xFF38100A.toInt() else activeTheme.roadTop
+        val roadBottom = if (isFireMode) 0xFF110608.toInt() else activeTheme.roadBottom
         paint.shader = LinearGradient(
             0f, top, 0f, bottom,
             intArrayOf(
-                activeTheme.roadTop,
-                blendColor(activeTheme.roadTop, activeTheme.roadBottom, 0.55f),
-                activeTheme.roadBottom
+                roadTop,
+                blendColor(roadTop, roadBottom, 0.55f),
+                roadBottom
             ),
             null,
             Shader.TileMode.CLAMP
@@ -434,16 +553,29 @@ class RhythmGameView(
         canvas.drawPath(road, paint)
         paint.shader = null
 
+        if (isFireMode) {
+            paint.style = Paint.Style.STROKE
+            paint.strokeJoin = Paint.Join.ROUND
+            paint.strokeCap = Paint.Cap.ROUND
+            paint.color = 0x55FF4A16
+            paint.strokeWidth = max(18f, w * 0.046f)
+            canvas.drawPath(road, paint)
+            paint.color = 0xAAFF8B32.toInt()
+            paint.strokeWidth = max(3f, w * 0.008f)
+            canvas.drawPath(road, paint)
+            paint.style = Paint.Style.FILL
+        }
+
         paint.style = Paint.Style.STROKE
         paint.strokeJoin = Paint.Join.ROUND
         paint.strokeCap = Paint.Cap.ROUND
-        paint.color = 0xAA090713.toInt()
+        paint.color = if (isFireMode) 0xAA210905.toInt() else 0xAA090713.toInt()
         paint.strokeWidth = max(15f, w * 0.045f)
         canvas.drawPath(road, paint)
-        paint.color = 0xFF7C7590.toInt()
+        paint.color = if (isFireMode) 0xFFFF8540.toInt() else 0xFF7C7590.toInt()
         paint.strokeWidth = max(4f, w * 0.012f)
         canvas.drawPath(road, paint)
-        paint.color = 0x88D7C8F4.toInt()
+        paint.color = if (isFireMode) 0x88FFD59A.toInt() else 0x88D7C8F4.toInt()
         paint.strokeWidth = max(1.5f, w * 0.0035f)
         canvas.drawPath(road, paint)
         paint.style = Paint.Style.FILL
@@ -467,13 +599,13 @@ class RhythmGameView(
         }
     }
 
-    private fun rebuildOrbSprite() {
+    private fun createOrbSprite(colors: IntArray): Bitmap {
         val bitmap = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
         val spriteCanvas = Canvas(bitmap)
         val spritePaint = Paint(Paint.ANTI_ALIAS_FLAG)
         spritePaint.shader = RadialGradient(
             46f, 38f, 88f,
-            intArrayOf(Color.WHITE, purple[0], purple[1], purple[2], purple[3]),
+            intArrayOf(Color.WHITE, colors[0], colors[1], colors[2], colors[3]),
             floatArrayOf(0f, 0.20f, 0.48f, 0.76f, 1f),
             Shader.TileMode.CLAMP
         )
@@ -487,8 +619,19 @@ class RhythmGameView(
         spritePaint.color = Color.WHITE
         spritePaint.alpha = 175
         spriteCanvas.drawCircle(46f, 43f, 11f, spritePaint)
+        return bitmap
+    }
+
+    private fun rebuildOrbSprite() {
         orbSprite?.recycle()
-        orbSprite = bitmap
+        fireOrbSprite?.recycle()
+        orbSprite = createOrbSprite(purple)
+        fireOrbSprite = createOrbSprite(
+            intArrayOf(
+                0xFFFFF5D8.toInt(), 0xFFFFB347.toInt(),
+                0xFFE9531A.toInt(), 0xFF651008.toInt()
+            )
+        )
     }
 
     private fun drawOrb(canvas: Canvas, x: Float, y: Float, radius: Float, lane: Int, alpha: Int = 255) {
@@ -497,7 +640,12 @@ class RhythmGameView(
         paint.color = 0x88000000.toInt()
         paint.alpha = (105 * alpha / 255f).toInt()
         canvas.drawCircle(x, y + radius * 0.20f, radius * 1.05f, paint)
-        val sprite = orbSprite ?: return
+        val sprite = (if (isFireMode) fireOrbSprite else orbSprite) ?: return
+        if (isFireMode) {
+            paint.color = 0x55FF5A1A
+            paint.alpha = (150 * alpha / 255f).toInt()
+            canvas.drawCircle(x, y, radius * 1.48f, paint)
+        }
         paint.alpha = alpha
         val scaledRadius = radius * 1.16f
         canvas.drawBitmap(sprite, null, RectF(x - scaledRadius, y - scaledRadius, x + scaledRadius, y + scaledRadius), paint)
@@ -531,7 +679,7 @@ class RhythmGameView(
                 // The endpoint follows the lane centerline, not the finger's horizontal offset.
                 // Since laneCenter varies linearly with Y, this keeps the sustain trail straight.
                 val trailEndX = laneCenter(note.lane, trailEndY, w, h)
-                paint.color = laneColors[note.lane]
+                paint.color = if (isFireMode) fireLaneColors[note.lane] else laneColors[note.lane]
                 paint.alpha = if (active.contains(index)) 230 else 150
                 paint.strokeWidth = max(16f, w * 0.060f)
                 paint.strokeCap = Paint.Cap.ROUND
@@ -582,7 +730,11 @@ class RhythmGameView(
 
             paint.shader = RadialGradient(
                 x, y, radius * 1.55f,
-                intArrayOf(0x55F9D8FF, 0x224E37C8, Color.TRANSPARENT),
+                if (isFireMode) {
+                    intArrayOf(0x66FFB15C, 0x33E94A18, Color.TRANSPARENT)
+                } else {
+                    intArrayOf(0x55F9D8FF, 0x224E37C8, Color.TRANSPARENT)
+                },
                 null,
                 Shader.TileMode.CLAMP
             )
@@ -601,12 +753,21 @@ class RhythmGameView(
                 x - radius * 0.24f,
                 y - radius * 0.30f,
                 radius * 1.18f,
-                intArrayOf(
-                    Color.WHITE,
-                    Color.rgb(255, 174, 255),
-                    Color.rgb(194, 65, 240),
-                    Color.rgb(89, 27, 155)
-                ),
+                if (isFireMode) {
+                    intArrayOf(
+                        Color.WHITE,
+                        Color.rgb(255, 220, 148),
+                        Color.rgb(255, 119, 35),
+                        Color.rgb(135, 24, 9)
+                    )
+                } else {
+                    intArrayOf(
+                        Color.WHITE,
+                        Color.rgb(255, 174, 255),
+                        Color.rgb(194, 65, 240),
+                        Color.rgb(89, 27, 155)
+                    )
+                },
                 null,
                 Shader.TileMode.CLAMP
             )
@@ -615,7 +776,7 @@ class RhythmGameView(
 
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = max(1.5f, radius * 0.045f)
-            paint.color = 0xFFF9E9FF.toInt()
+            paint.color = if (isFireMode) 0xFFFFE4B6.toInt() else 0xFFF9E9FF.toInt()
             canvas.drawCircle(x, y, radius * 0.84f, paint)
             paint.style = Paint.Style.FILL
             paint.color = Color.WHITE
@@ -624,7 +785,7 @@ class RhythmGameView(
             paint.alpha = 255
 
             if (pressed && isPlaying()) {
-                paint.color = activeTheme.accent
+                paint.color = accentColor()
                 paint.style = Paint.Style.STROKE
                 paint.strokeWidth = radius * 0.09f
                 canvas.drawCircle(x, y, radius * 1.30f, paint)
@@ -652,11 +813,12 @@ class RhythmGameView(
             paint.strokeWidth = max(1.5f, base * (0.12f - 0.06f * progress))
             paint.color = Color.argb(alpha, 255, 226, 255)
             canvas.drawCircle(x, y, base * (1.0f + progress * 1.5f), paint)
+            val accent = accentColor()
             paint.color = Color.argb(
                 alpha,
-                Color.red(activeTheme.accent),
-                Color.green(activeTheme.accent),
-                Color.blue(activeTheme.accent)
+                Color.red(accent),
+                Color.green(accent),
+                Color.blue(accent)
             )
             paint.strokeWidth = max(1f, base * 0.045f)
             canvas.drawCircle(x, y, base * (0.72f + progress * 1.75f), paint)
@@ -667,7 +829,11 @@ class RhythmGameView(
                 val distance = base * (0.45f + progress * 1.45f)
                 val px = x + cos(angle) * distance
                 val py = y + sin(angle) * distance
-                paint.color = Color.argb(alpha, 255, 231, 255)
+                paint.color = if (isFireMode) {
+                    Color.argb(alpha, 255, 224, 170)
+                } else {
+                    Color.argb(alpha, 255, 231, 255)
+                }
                 if (hdGraphicsEnabled || particle < 5) {
                     canvas.drawCircle(px, py, max(1.5f, base * (0.07f * (1f - progress))), paint)
                 }
@@ -686,7 +852,7 @@ class RhythmGameView(
         canvas.drawRoundRect(rect, 12f, 12f, paint)
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = max(2f, w * 0.009f)
-        paint.color = 0xFF4B4650.toInt()
+        paint.color = if (isFireMode) 0xFFFF7130.toInt() else 0xFF4B4650.toInt()
         canvas.drawRoundRect(rect, 12f, 12f, paint)
         paint.style = Paint.Style.FILL
         paint.color = text
@@ -728,18 +894,18 @@ class RhythmGameView(
             canvas.drawRoundRect(rect, badgeHeight * 0.5f, badgeHeight * 0.5f, paint)
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = max(2f, w * 0.008f)
-            paint.color = gold
+            paint.color = if (isFireMode) fireAccent else gold
             canvas.drawRoundRect(rect, badgeHeight * 0.5f, badgeHeight * 0.5f, paint)
             paint.style = Paint.Style.FILL
         }
 
         drawText(
             canvas,
-            "${judge.multiplier} x",
+            "x${judge.multiplier}",
             w * 0.065f,
             centerY - h * 0.002f,
             min(56f, w * 0.128f),
-            text,
+            if (isFireMode) 0xFFFFB56A.toInt() else text,
             true
         )
         drawText(
@@ -762,6 +928,67 @@ class RhythmGameView(
         )
     }
 
+    private fun drawMultiplierPopup(canvas: Canvas, w: Float, h: Float, now: Long) {
+        val popup = multiplierPopup ?: return
+        val age = now - popup.startedAt
+        if (age < 0L || age > 1050L) {
+            multiplierPopup = null
+            return
+        }
+
+        val progress = (age / 1050f).coerceIn(0f, 1f)
+        val scale = when {
+            progress < 0.22f -> 0.58f + (progress / 0.22f) * 0.76f
+            progress < 0.40f -> 1.34f - ((progress - 0.22f) / 0.18f) * 0.30f
+            else -> 1.04f + sin(progress * PI.toFloat() * 5f) * 0.012f
+        }
+        val alpha = if (progress < 0.62f) 255 else {
+            (255f * (1f - (progress - 0.62f) / 0.38f)).toInt().coerceIn(0, 255)
+        }
+        val color = when (popup.multiplier) {
+            2 -> 0xFFB98BFF.toInt()
+            4 -> 0xFFFFD36A.toInt()
+            else -> 0xFFFF762C.toInt()
+        }
+        val centerX = w * 0.5f
+        val centerY = h * 0.255f
+        val radius = min(w * 0.19f, h * 0.105f)
+
+        canvas.save()
+        canvas.scale(scale, scale, centerX, centerY)
+        paint.shader = RadialGradient(
+            centerX, centerY, radius * 1.65f,
+            intArrayOf(
+                Color.argb(alpha / 5, Color.red(color), Color.green(color), Color.blue(color)),
+                Color.TRANSPARENT
+            ),
+            null,
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawCircle(centerX, centerY, radius * 1.65f, paint)
+        paint.shader = null
+        paint.color = Color.argb(alpha / 7, Color.red(color), Color.green(color), Color.blue(color))
+        canvas.drawCircle(centerX, centerY, radius * 0.94f, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = max(2.5f, w * 0.009f)
+        paint.color = Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
+        canvas.drawCircle(centerX, centerY, radius * (0.83f + progress * 0.24f), paint)
+        paint.style = Paint.Style.FILL
+        drawText(
+            canvas,
+            "x${popup.multiplier}",
+            centerX,
+            centerY + min(w * 0.055f, h * 0.027f),
+            min(w * 0.29f, h * 0.112f),
+            Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color)),
+            true
+        )
+        canvas.restore()
+        paint.shader = null
+        paint.alpha = 255
+        paint.style = Paint.Style.FILL
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val w = width.toFloat()
@@ -769,13 +996,12 @@ class RhythmGameView(
         if (w <= 0f || h <= 0f) return
 
         val nowMillis = SystemClock.uptimeMillis()
-        drawBackground(canvas, w, h, nowMillis)
-        drawRoad(canvas, w, h)
-
         val current = chartTime()
         if (isPlaying()) {
+            val multiplierBeforeUpdate = judge.multiplier
             val missesBefore = judge.misses
             judge.update(current)
+            onMultiplierTransition(multiplierBeforeUpdate, judge.multiplier)
             if (judge.misses > missesBefore) {
                 val missed = judge.lastMissedNoteIndices.joinToString(";") { index -> noteTrace(index) }
                 Log.i(
@@ -786,6 +1012,10 @@ class RhythmGameView(
                 )
             }
         }
+
+        drawBackground(canvas, w, h, nowMillis)
+        drawRoad(canvas, w, h)
+        if (isFireMode) drawFireAtmosphere(canvas, w, h, nowMillis)
 
         val shake = shakeSlashEnabled && nowMillis < shakeUntil
         if (shake) canvas.save()
@@ -813,6 +1043,7 @@ class RhythmGameView(
             }
             drawText(canvas, judge.message, w * 0.5f, h * 0.355f, min(42f, w * 0.096f), color, true)
         }
+        drawMultiplierPopup(canvas, w, h, nowMillis)
     }
 
     private fun formatTime(seconds: Double): String {

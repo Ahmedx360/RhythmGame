@@ -117,7 +117,7 @@ class RhythmGameView(
     fun getTimingOffset(): Double = timingOffset
 
     fun setChartBubbleSpacing(value: Float) {
-        chartBubbleSpacing = value.coerceIn(0.70f, 1.50f)
+        chartBubbleSpacing = value.coerceIn(0.50f, 2.00f)
         invalidate()
     }
 
@@ -129,7 +129,7 @@ class RhythmGameView(
         shakeSlash: Boolean,
         bubbleSpacing: Float = 1.0f
     ) {
-        chartBubbleSpacing = bubbleSpacing.coerceIn(0.70f, 1.50f)
+        chartBubbleSpacing = bubbleSpacing.coerceIn(0.50f, 2.00f)
         activeTheme = theme
         rebuildOrbSprite()
         effectsEnabled = effects
@@ -416,7 +416,8 @@ class RhythmGameView(
         canvas.drawCircle(x, y + radius * 0.20f, radius * 1.05f, paint)
         val sprite = orbSprite ?: return
         paint.alpha = alpha
-        canvas.drawBitmap(sprite, null, RectF(x - radius, y - radius, x + radius, y + radius), paint)
+        val scaledRadius = radius * 1.16f
+        canvas.drawBitmap(sprite, null, RectF(x - scaledRadius, y - scaledRadius, x + scaledRadius, y + scaledRadius), paint)
         paint.alpha = 255
     }
 
@@ -440,7 +441,7 @@ class RhythmGameView(
                 val tailX = laneCenter(note.lane, tailY, w, h)
                 paint.color = laneColors[note.lane]
                 paint.alpha = if (active.contains(index)) 230 else 150
-                paint.strokeWidth = max(12f, w * 0.047f)
+                paint.strokeWidth = max(16f, w * 0.060f)
                 paint.strokeCap = Paint.Cap.ROUND
                 canvas.drawLine(tailX, tailY, headX, headY, paint)
                 paint.alpha = 255
@@ -465,9 +466,10 @@ class RhythmGameView(
             if (delta !in -0.2..visibleSeconds) continue
             val y = noteY(note.time)
             val x = laneCenter(note.lane, y, w, h)
-            val baseRadius = min(w * 0.070f, h * 0.040f)
+            val baseRadius = min(w * 0.084f, h * 0.048f)
             val perspective = ((y - h * 0.205f) / (h * 0.955f - h * 0.205f)).coerceIn(0f, 1f)
-            val radius = baseRadius * (0.24f + 0.76f * perspective)
+            // Keep distant notes readable while making notes grow clearly toward the hit line.
+            val radius = baseRadius * (0.38f + 0.62f * perspective)
             drawOrb(canvas, x, y, radius, note.lane)
         }
     }
@@ -597,7 +599,7 @@ class RhythmGameView(
         canvas.drawRoundRect(rect, 12f, 12f, paint)
         paint.style = Paint.Style.FILL
         paint.color = text
-        drawText(canvas, judge.score.toString(), w * 0.5f, h * 0.064f, min(32f, w * 0.074f), text, true)
+        drawText(canvas, judge.score.toString(), w * 0.5f, h * 0.064f, min(46f, w * 0.105f), text, true)
     }
 
     private fun drawMenuButton(canvas: Canvas, w: Float, h: Float) {
@@ -653,13 +655,13 @@ class RhythmGameView(
         paint.color = 0xFF26E800.toInt()
         canvas.drawCircle(meterX, h * (0.217f + timingOffset.toFloat() * 0.12f), w * 0.029f, paint)
         paint.color = Color.WHITE
-        paint.textSize = min(15f, w * 0.034f)
+        paint.textSize = min(23f, w * 0.052f)
         paint.textAlign = Paint.Align.CENTER
         canvas.save()
         canvas.rotate(90f, w * 0.958f, h * 0.22f)
         canvas.drawText("EARLY / LATE", w * 0.958f, h * 0.22f, paint)
         canvas.restore()
-        drawText(canvas, "TAP", w * 0.905f, h * 0.312f, min(13f, w * 0.030f), text, true)
+        drawText(canvas, "TAP", w * 0.905f, h * 0.312f, min(19f, w * 0.044f), text, true)
         drawText(canvas, "ACC", w * 0.905f, h * 0.328f, min(13f, w * 0.030f), text, true)
     }
 
@@ -684,7 +686,7 @@ class RhythmGameView(
             "${judge.multiplier} x",
             w * 0.085f,
             centerY - h * 0.004f,
-            min(29f, w * 0.068f),
+            min(40f, w * 0.092f),
             text,
             true
         )
@@ -693,7 +695,7 @@ class RhythmGameView(
             judge.combo.toString(),
             w * 0.085f,
             centerY + h * 0.034f,
-            min(26f, w * 0.061f),
+            min(36f, w * 0.082f),
             text,
             true
         )
@@ -737,16 +739,16 @@ class RhythmGameView(
             paint.color = 0xAA090712.toInt()
             val label = RectF(w * 0.33f, h * 0.765f, w * 0.67f, h * 0.815f)
             canvas.drawRoundRect(label, h * 0.025f, h * 0.025f, paint)
-            drawText(canvas, "PAUSED", w * 0.5f, h * 0.798f, min(20f, w * 0.048f), text, true)
+            drawText(canvas, "PAUSED", w * 0.5f, h * 0.798f, min(29f, w * 0.066f), text, true)
         } else if (completed || current >= chart.duration) {
-            drawText(canvas, "SONG COMPLETE", w * 0.5f, h * 0.40f, min(24f, w * 0.06f), text, true)
+            drawText(canvas, "SONG COMPLETE", w * 0.5f, h * 0.40f, min(34f, w * 0.078f), text, true)
         } else if (judge.message.isNotEmpty()) {
             val color = when (judge.message) {
                 "PERFECT", "HOLD!" -> gold
                 "MISS", "RELEASED" -> Color.rgb(255, 116, 154)
                 else -> Color.rgb(143, 245, 226)
             }
-            drawText(canvas, judge.message, w * 0.5f, h * 0.355f, min(30f, w * 0.072f), color, true)
+            drawText(canvas, judge.message, w * 0.5f, h * 0.355f, min(42f, w * 0.096f), color, true)
         }
     }
 

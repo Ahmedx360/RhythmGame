@@ -389,9 +389,9 @@ def _pattern_preferences(
 
         # A clear rising/falling phrase travels across the playfield.
         if np.all(movement > 0.045) and pitches[-1] - pitches[0] >= 0.16:
-            targets, bonus = [0, 1, 2, 1], 0.46
+            targets, bonus = [0, 1, 2, 1], 0.62
         elif np.all(movement < -0.045) and pitches[0] - pitches[-1] >= 0.16:
-            targets, bonus = [2, 1, 0, 1], 0.46
+            targets, bonus = [2, 1, 0, 1], 0.62
 
         # Alternating pitch movement becomes an edge-to-edge trill.
         if targets is None:
@@ -403,14 +403,14 @@ def _pattern_preferences(
             )
             if alternating:
                 targets = [0, 2, 0, 2] if movement[0] > 0 else [2, 0, 2, 0]
-                bonus = 0.42
+                bonus = 0.78
 
         # Alternating spectral roles create a readable call-and-response.
         if targets is None:
             roles = [int(np.argmax(note.bands)) for note in group]
             if roles[0] == roles[2] and roles[1] == roles[3] and roles[0] != roles[1]:
                 targets = [0 if role == roles[0] else 2 for role in roles]
-                bonus = 0.34
+                bonus = 0.64
 
         # Very fast, evenly spaced attacks form short rolls even without pitch cues.
         if targets is None and level is LEVELS["Hard"]:
@@ -421,11 +421,16 @@ def _pattern_preferences(
                 start_lane = 0 if roles.count(0) + roles.count(1) >= roles.count(2) else 2
                 other_lane = 2 if start_lane == 0 else 0
                 targets = [start_lane, other_lane, start_lane, other_lane]
-                bonus = 0.28
+                bonus = 0.66
 
         if targets is not None:
             for offset, lane in enumerate(targets):
-                result[start + offset, lane] += bonus
+                row = result[start + offset]
+                # Blend toward the detected pattern instead of merely adding a
+                # small bonus. A clear phrase shape must survive strong but
+                # generic timbre preferences (for example, a midrange melody).
+                row *= 1.0 - bonus
+                row[lane] += bonus
 
     result /= np.maximum(result.sum(axis=1, keepdims=True), 1e-9)
     return result

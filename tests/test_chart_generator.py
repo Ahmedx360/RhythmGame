@@ -41,9 +41,12 @@ def test_swung_hard_grid_contains_sixteenths_and_triplets():
     assert 1.0 / 3.0 in fractions and 2.0 / 3.0 in fractions
 
 
-def test_rising_melody_gets_a_staircase_lane_shape():
+def test_rising_melody_gets_a_staircase_lane_shape_even_with_midrange_bias():
     notes = [_pattern_note(i, 0.40 + i * 0.12) for i in range(4)]
-    shaped = _pattern_preferences(notes, np.full((4, 3), 1.0 / 3.0), LEVELS["Hard"])
+    # Acoustic lane preference strongly favors center, but phrase direction
+    # should still produce a readable rising/falling contour.
+    preference = np.tile([0.01, 0.98, 0.01], (4, 1))
+    shaped = _pattern_preferences(notes, preference, LEVELS["Hard"])
     assert np.argmax(shaped, axis=1).tolist() == [0, 1, 2, 1]
 
 

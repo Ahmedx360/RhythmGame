@@ -18,6 +18,9 @@ class GameplaySession(
 
     val judge = GameJudge(notes, difficulty)
     private val pointerLanes = mutableMapOf<Int, Int>()
+
+    var lastPointerDownDecision: String = "not_called"
+        private set
     private val lastPointerDownEventTimeByLane = LongArray(3) { Long.MIN_VALUE }
 
     fun pointerDown(
@@ -27,11 +30,21 @@ class GameplaySession(
         isPlaying: Boolean,
         eventTimeMillis: Long = (now * 1000.0).toLong()
     ): Boolean {
-        if (lane !in 0..2 || pointerLanes.containsKey(pointerId)) return false
+        if (lane !in 0..2) {
+            lastPointerDownDecision = "rejected_invalid_lane"
+            return false
+        }
+        if (pointerLanes.containsKey(pointerId)) {
+            lastPointerDownDecision = "rejected_duplicate_pointer"
+            return false
+        }
 
         // A lane represents one physical touch gesture at a time. In particular,
         // a second pointer ID must not turn a single held contact into another hit.
-        if (pointerLanes.values.any { it == lane }) return false
+        if (pointerLanes.values.any { it == lane }) {
+            lastPointerDownDecision = "rejected_lane_already_down"
+            return false
+        }
 
         // Use MotionEvent's monotonic timestamp, not song position: playback
         // speed, buffering, or a timing offset must not affect touch debouncing.
@@ -39,9 +52,11 @@ class GameplaySession(
         if (isPlaying && previousDown != Long.MIN_VALUE &&
             eventTimeMillis - previousDown < SAME_LANE_RETRIGGER_GUARD_MILLIS
         ) {
+            lastPointerDownDecision = "rejected_65ms_bounce_guard"
             return false
         }
 
+        lastPointerDownDecision = if (isPlaying) "accepted_playing" else "accepted_paused"
         pointerLanes[pointerId] = lane
         if (isPlaying) {
             lastPointerDownEventTimeByLane[lane] = eventTimeMillis

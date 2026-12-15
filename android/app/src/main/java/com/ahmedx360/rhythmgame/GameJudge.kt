@@ -24,6 +24,8 @@ class GameJudge(
     private val greatWindow = difficulty.greatWindow
     private val releaseWindow = difficulty.releaseWindow
     private val judged = BooleanArray(notes.size)
+    private val missOrder = notes.indices.sortedBy { notes[it].time }.toIntArray()
+    private var nextMissPosition = 0
     private val held = Array(3) { mutableSetOf<Int>() }
     private val activeHolds = mutableMapOf<Int, Int>()
     private val graceUntil = mutableMapOf<Int, Double>()
@@ -63,6 +65,7 @@ class GameJudge(
 
     fun reset() {
         judged.fill(false)
+        nextMissPosition = 0
         held.forEach { it.clear() }
         activeHolds.clear()
         graceUntil.clear()
@@ -202,11 +205,15 @@ class GameJudge(
             }
         }
 
-        // Do not assume chart notes are sorted by timestamp. A break here
-        // could skip an overdue note (or, with interleaved lanes, produce
-        // inconsistent miss accounting). Each note is judged independently.
-        for (index in notes.indices) {
-            if (!judged[index] && now > notes[index].time + missWindow) {
+        // Miss deadlines are ordered by note time. Advance only across the
+        // overdue prefix, so each note is visited at most once per run rather
+        // than scanning the complete chart on every rendered frame.
+        while (nextMissPosition < missOrder.size) {
+            val index = missOrder[nextMissPosition]
+            if (now <= notes[index].time + missWindow) break
+
+            nextMissPosition++
+            if (!judged[index]) {
                 judged[index] = true
                 fail()
             }

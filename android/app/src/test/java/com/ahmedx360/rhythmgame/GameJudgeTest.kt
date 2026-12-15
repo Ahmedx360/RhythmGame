@@ -213,4 +213,31 @@ class GameJudgeTest {
         assertEquals(1, judge.misses)
     }
 
+    @Test
+    fun missCursorProcessesDeadlineOrderOnceAndResetsWithTheRun() {
+        val judge = GameJudge(listOf(
+            ChartNote(time = 3.0, lane = 0, duration = 0.0),
+            ChartNote(time = 1.0, lane = 1, duration = 0.0),
+            ChartNote(time = 2.0, lane = 2, duration = 0.0)
+        ))
+
+        judge.update(1.21)
+        assertEquals(true, judge.isJudged(1))
+        assertEquals(false, judge.isJudged(2))
+        assertEquals(1, judge.misses)
+
+        judge.update(2.21)
+        assertEquals(true, judge.isJudged(2))
+        assertEquals(false, judge.isJudged(0))
+        assertEquals(2, judge.misses)
+
+        judge.update(2.50)
+        assertEquals(2, judge.misses)
+
+        judge.reset()
+        judge.update(1.21)
+        assertEquals(true, judge.isJudged(1))
+        assertEquals(1, judge.misses)
+    }
+
 }

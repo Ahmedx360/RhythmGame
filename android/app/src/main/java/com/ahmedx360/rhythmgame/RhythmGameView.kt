@@ -176,20 +176,20 @@ class RhythmGameView(
         invalidate()
     }
 
+    internal fun currentRunSummary(): GameRunSummary = GameRunSummary(
+        score = judge.score,
+        accuracy = judge.accuracy,
+        maxCombo = judge.maxCombo,
+        hits = judge.hits,
+        misses = judge.misses
+    )
+
     fun finishRun() {
         if (completed) return
         completed = true
         judge.finish()
         invalidate()
-        onRunFinished?.invoke(
-            GameRunSummary(
-                score = judge.score,
-                accuracy = judge.accuracy,
-                maxCombo = judge.maxCombo,
-                hits = judge.hits,
-                misses = judge.misses
-            )
-        )
+        onRunFinished?.invoke(currentRunSummary())
     }
 
     private fun laneAt(x: Float): Int {

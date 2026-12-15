@@ -125,6 +125,7 @@ class RhythmGameView(
     private var onRunFinished: ((GameRunSummary) -> Unit)? = null
     private val baseVisibleSeconds = 2.45
     private var chartBubbleSpacing = 2.0f
+    private var bubbleSize = 1.0f
     private var orbSprite: Bitmap? = null
 
     private val frameTicker = object : Runnable {
@@ -175,15 +176,22 @@ class RhythmGameView(
         invalidate()
     }
 
+    fun setBubbleSize(value: Float) {
+        bubbleSize = value.coerceIn(0.50f, 1.00f)
+        invalidate()
+    }
+
     fun applyVisualOptions(
         theme: GameTheme,
         effects: Boolean,
         hdGraphics: Boolean,
         vibration: Boolean,
         shakeSlash: Boolean,
-        bubbleSpacing: Float = 1.0f
+        bubbleSpacing: Float = 1.0f,
+        bubbleSize: Float = 1.0f
     ) {
         chartBubbleSpacing = bubbleSpacing.coerceIn(0.50f, 2.00f)
+        this.bubbleSize = bubbleSize.coerceIn(0.50f, 1.00f)
         activeTheme = theme
         effectsEnabled = effects
         hdGraphicsEnabled = hdGraphics
@@ -648,11 +656,7 @@ class RhythmGameView(
         paint.alpha = (105 * alpha / 255f).toInt()
         canvas.drawCircle(x, y + radius * 0.20f, radius * 1.05f, paint)
         val sprite = (if (isFireMode) fireOrbSprite else orbSprite) ?: return
-        if (isFireMode) {
-            paint.color = 0x55FF5A1A
-            paint.alpha = (150 * alpha / 255f).toInt()
-            canvas.drawCircle(x, y, radius * 1.48f, paint)
-        }
+        // Keep the fiery orange orb itself; remove its separate orange halo.
         paint.alpha = alpha
         val scaledRadius = radius * 1.16f
         canvas.drawBitmap(sprite, null, RectF(x - scaledRadius, y - scaledRadius, x + scaledRadius, y + scaledRadius), paint)
@@ -711,7 +715,7 @@ class RhythmGameView(
             if (!session.isNoteSpriteVisible(index, current, visibleSeconds)) continue
             val y = noteY(note.time)
             val x = laneCenter(note.lane, y, w, h)
-            val baseRadius = min(w * 0.084f, h * 0.048f)
+            val baseRadius = min(w * 0.084f, h * 0.048f) * bubbleSize
             val perspective = ((y - h * 0.205f) / (h * 0.955f - h * 0.205f)).coerceIn(0f, 1f)
             // Keep distant notes readable while making notes grow clearly toward the hit line.
             val radius = baseRadius * (0.38f + 0.62f * perspective)
@@ -727,7 +731,7 @@ class RhythmGameView(
         canvas.drawLine(w * 0.04f, hitLine, w * 0.96f, hitLine, paint)
 
         val y = targetY()
-        val radius = min(w * 0.090f, h * 0.054f)
+        val radius = min(w * 0.090f, h * 0.054f) * bubbleSize
         for (lane in 0..2) {
             val x = laneCenter(lane, y, w, h)
             val pressed = session.isLanePressed(lane)

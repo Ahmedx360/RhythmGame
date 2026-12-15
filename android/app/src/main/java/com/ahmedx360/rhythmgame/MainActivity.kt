@@ -1116,6 +1116,36 @@ class MainActivity : Activity() {
         panel.addView(spacingRow)
         panel.addView(arcade.text("TIGHT  ←                              →  WIDE", 11f, ArcadeUi.MUTED))
 
+        val currentBubbleSize = progress.bubbleSize()
+        val bubbleSizeRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val bubbleSizeValue = arcade.text(
+            "%.0f%%".format(currentBubbleSize * 100f), 13f, ArcadeUi.WHITE, true
+        )
+        val bubbleSizeSeek = SeekBar(this).apply {
+            max = 50
+            progress = ((currentBubbleSize - 0.50f) * 100f).toInt().coerceIn(0, 50)
+            progressTintList = android.content.res.ColorStateList.valueOf(ArcadeUi.PURPLE)
+            thumbTintList = android.content.res.ColorStateList.valueOf(ArcadeUi.WHITE)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
+                    val size = 0.50f + value / 100f
+                    this@MainActivity.progress.setBubbleSize(size)
+                    gameView?.setBubbleSize(size)
+                    bubbleSizeValue.text = "%.0f%%".format(size * 100f)
+                }
+                override fun onStartTrackingTouch(bar: SeekBar?) = Unit
+                override fun onStopTrackingTouch(bar: SeekBar?) = Unit
+            })
+        }
+        panel.addView(arcade.text("BUBBLE SIZE", 14f, ArcadeUi.WHITE, true))
+        bubbleSizeRow.addView(bubbleSizeSeek, LinearLayout.LayoutParams(0, dp(42), 1f))
+        bubbleSizeRow.addView(bubbleSizeValue, LinearLayout.LayoutParams(dp(52), dp(42)))
+        panel.addView(bubbleSizeRow)
+        panel.addView(arcade.text("SMALLER  ←                              →  MAX", 11f, ArcadeUi.MUTED))
+
         fun addToggle(label: String, initial: Boolean, changed: (Boolean) -> Unit) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -1324,7 +1354,8 @@ class MainActivity : Activity() {
             progress.hdGraphicsEnabled(),
             progress.vibrateEnabled(),
             progress.shakeSlashEnabled(),
-            progress.chartBubbleSpacing()
+            progress.chartBubbleSpacing(),
+            progress.bubbleSize()
         )
         applyVolume()
     }
@@ -1709,7 +1740,8 @@ class MainActivity : Activity() {
             progress.hdGraphicsEnabled(),
             progress.vibrateEnabled(),
             progress.shakeSlashEnabled(),
-            progress.chartBubbleSpacing()
+            progress.chartBubbleSpacing(),
+            progress.bubbleSize()
         )
         view.setOnMenuClickListener { showGameMenu() }
         view.setOnRunFinishedListener { summary -> onRunFinished(summary) }

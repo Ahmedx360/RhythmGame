@@ -40,53 +40,53 @@ class GameJudgeTest {
     }
 
     @Test
-    fun multiplierStepsUpAtTenTwentyFiveAndFiftyCombo() {
-        val notes = (0 until 51).map { index ->
+    fun multiplierStepsUpAtFifteenThirtyAndNinetyCombo() {
+        val notes = (0 until 91).map { index ->
             ChartNote(time = index + 1.0, lane = 0, duration = 0.0)
         }
         val judge = GameJudge(notes)
 
         assertEquals(1, judge.multiplier)
-        for (index in 0 until 10) {
+        for (index in 0 until 15) {
             judge.press(lane = 0, source = 100 + index, now = index + 1.0)
             judge.release(source = 100 + index, now = index + 1.0)
         }
         assertEquals(2, judge.multiplier)
-        val scoreAtTen = judge.score
+        val scoreAtFifteen = judge.score
 
-        for (index in 10 until 25) {
+        for (index in 15 until 30) {
             judge.press(lane = 0, source = 100 + index, now = index + 1.0)
             judge.release(source = 100 + index, now = index + 1.0)
         }
         assertEquals(4, judge.multiplier)
-        val scoreAtTwentyFive = judge.score
+        val scoreAtThirty = judge.score
 
-        for (index in 25 until 50) {
+        for (index in 30 until 90) {
             judge.press(lane = 0, source = 100 + index, now = index + 1.0)
             judge.release(source = 100 + index, now = index + 1.0)
         }
         assertEquals(8, judge.multiplier)
-        judge.press(lane = 0, source = 999, now = 51.0)
+        judge.press(lane = 0, source = 999, now = 91.0)
 
-        assertEquals(10000, scoreAtTen)
-        assertEquals(10000 + 15 * 2000, scoreAtTwentyFive)
-        assertEquals(10000 + 15 * 2000 + 25 * 4000 + 8000, judge.score)
+        assertEquals(15000, scoreAtFifteen)
+        assertEquals(15000 + 15 * 2000, scoreAtThirty)
+        assertEquals(15000 + 15 * 2000 + 60 * 4000 + 8000, judge.score)
     }
 
     @Test
     fun losingAnX8ComboImmediatelyReturnsToX1() {
         val judge = GameJudge(
-            (0 until 50).map { index ->
+            (0 until 90).map { index ->
                 ChartNote(time = index + 1.0, lane = 0, duration = 0.0)
-            } + ChartNote(time = 51.0, lane = 1, duration = 0.0)
+            } + ChartNote(time = 91.0, lane = 1, duration = 0.0)
         )
-        repeat(50) { index ->
+        repeat(90) { index ->
             judge.press(lane = 0, source = 300 + index, now = index + 1.0)
             judge.release(source = 300 + index, now = index + 1.0)
         }
 
         assertEquals(8, judge.multiplier)
-        judge.update(51.25)
+        judge.update(91.25)
         assertEquals(0, judge.combo)
         assertEquals(1, judge.multiplier)
     }
@@ -94,11 +94,11 @@ class GameJudgeTest {
     @Test
     fun aMissResetsMultiplier() {
         val judge = GameJudge(
-            (0 until 10).map { index ->
+            (0 until 15).map { index ->
                 ChartNote(time = index + 1.0, lane = 0, duration = 0.0)
-            } + ChartNote(time = 12.0, lane = 1, duration = 0.0)
+            } + ChartNote(time = 17.0, lane = 1, duration = 0.0)
         )
-        repeat(10) { index ->
+        repeat(15) { index ->
             judge.press(0, 200 + index, index + 1.0)
             judge.release(200 + index, index + 1.0)
         }

@@ -35,6 +35,7 @@ class LocalGameData(context: Context) {
         private const val SHAKE_SLASH = "shake_slash"
         private const val THEME = "theme"
         private const val CHART_BUBBLE_SPACING = "chart_bubble_spacing"
+        private const val BUBBLE_SIZE = "bubble_size"
         private const val FAVORITES = "favorites"
         private const val DAILY_DATE = "daily_date"
         private const val DAILY_RUNS = "daily_runs"
@@ -82,6 +83,12 @@ class LocalGameData(context: Context) {
 
     fun setChartBubbleSpacing(value: Float) {
         prefs.edit().putFloat(CHART_BUBBLE_SPACING, value.coerceIn(1.00f, 3.00f)).apply()
+    }
+
+    fun bubbleSize(): Float = prefs.getFloat(BUBBLE_SIZE, 1.00f).coerceIn(0.50f, 1.00f)
+
+    fun setBubbleSize(value: Float) {
+        prefs.edit().putFloat(BUBBLE_SIZE, value.coerceIn(0.50f, 1.00f)).apply()
     }
 
     fun theme(): GameTheme = GameTheme.fromName(prefs.getString(THEME, GameTheme.GALAXY.name))
@@ -144,7 +151,7 @@ class LocalGameData(context: Context) {
             )
             .putBoolean(
                 DAILY_X8,
-                prefs.getBoolean(DAILY_X8, false) || summary.maxCombo >= 50
+                prefs.getBoolean(DAILY_X8, false) || summary.maxCombo >= 90
             )
             .putBoolean(
                 DAILY_PERFECT,
@@ -163,7 +170,7 @@ class LocalGameData(context: Context) {
             editor.putStringSet(MISSION_FIVE_STAR_DIFFICULTIES, done)
         }
         if (summary.accuracy >= 99.99 && summary.misses == 0) editor.putBoolean(missionKey, true)
-        if (summary.maxCombo >= 50) editor.putBoolean(MISSION_X8, true)
+        if (summary.maxCombo >= 90) editor.putBoolean(MISSION_X8, true)
         if (totalRuns() + 1 >= 10) editor.putBoolean(MISSION_TEN_SONGS, true)
         editor.apply()
         return RunRewards(rewardGems, rewardXp)
@@ -184,7 +191,7 @@ class LocalGameData(context: Context) {
                     prefs.getInt(DAILY_RUNS, 0), 3, 10, 50, claimed.contains("daily_finish_3")
                 ),
                 AchievementTask(
-                    "daily_x8", "Achieve an x8 combo in a song", "Reach a 50-note combo",
+                    "daily_x8", "Achieve an x8 combo in a song", "Reach a 90-note combo",
                     if (prefs.getBoolean(DAILY_X8, false)) 1 else 0, 1, 5, 30,
                     claimed.contains("daily_x8")
                 ),
@@ -212,7 +219,7 @@ class LocalGameData(context: Context) {
                     diffCount, 3, 40, 250, claimed.contains("mission_all_difficulties")
                 ),
                 AchievementTask(
-                    "mission_x8", "Reach an x8 combo", "Build a 50-note combo",
+                    "mission_x8", "Reach an x8 combo", "Build a 90-note combo",
                     if (prefs.getBoolean(MISSION_X8, false)) 1 else 0, 1, 15, 80,
                     claimed.contains("mission_x8")
                 ),

@@ -18,7 +18,7 @@ It deliberately does **not** include chart generation.
   visual effects and calibration settings.
 - Device-local player progression with XP, levels, gems, daily/mission rewards,
   favorites and local leaderboards.
-- Combo score multipliers: x2 at 10 combo, x4 at 25, and x8 at 50. A miss
+- Combo score multipliers: x2 at 15 combo, x4 at 30, and x8 at 90. A miss
   resets the combo and multiplier.
 - Multiplayer, online rankings, messaging, paid song packs and online purchases
   are intentionally not included. Their menu destinations use local/offline views.
@@ -165,8 +165,8 @@ keyboard, or mouse is required.
 - The main menu opens Play, Leaderboard, Settings and Music Library. The
   results screen offers Replay, Song Select, Leaderboard and Main Menu.
 - A successful tap triggers a short expanding ring and particle pop effect.
-- The multiplier advances from x1 to x2 (10 combo), x4 (25 combo), and x8
-  (50 combo). Missing a note resets the combo and multiplier.
+- The multiplier advances from x1 to x2 (15 combo), x4 (30 combo), and x8
+  (90 combo). Missing a note resets the combo and multiplier.
 
 
 Leaderboard records and the player name are saved locally with Android

@@ -60,9 +60,9 @@ class GameJudge(
     /** Multiplier rises with sustained combos and drops back to x1 on a miss. */
     val multiplier: Int
         get() = when {
-            combo >= 50 -> 8
-            combo >= 25 -> 4
-            combo >= 10 -> 2
+            combo >= 90 -> 8
+            combo >= 30 -> 4
+            combo >= 15 -> 2
             else -> 1
         }
 

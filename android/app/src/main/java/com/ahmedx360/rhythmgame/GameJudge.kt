@@ -202,9 +202,11 @@ class GameJudge(
             }
         }
 
+        // Do not assume chart notes are sorted by timestamp. A break here
+        // could skip an overdue note (or, with interleaved lanes, produce
+        // inconsistent miss accounting). Each note is judged independently.
         for (index in notes.indices) {
-            if (notes[index].time + missWindow >= now) break
-            if (!judged[index]) {
+            if (!judged[index] && now > notes[index].time + missWindow) {
                 judged[index] = true
                 fail()
             }

@@ -483,9 +483,23 @@ def make_chart(
     if float(np.max(np.abs(y))) < 1e-4 or float(features.onset.max()) <= 1e-6:
         raise ValueError("No clear rhythmic onsets were found in this audio.")
 
+    # Stationary pitched audio can create tiny FFT leakage peaks despite
+    # containing no rhythm. Ignore the start/end padding and check whether the
+    # sustained body has meaningful loudness or pitch movement.
+    edge = max(1, int(0.15 * features.fps))
+    rms_body = features.rms[edge:-edge] if len(features.rms) > 2 * edge else features.rms
+    pitch_body = features.pitch[edge:-edge] if len(features.pitch) > 2 * edge else features.pitch
+    rms_ratio = (
+        float(np.percentile(rms_body, 90))
+        / max(float(np.percentile(rms_body, 15)), 1e-9)
+    )
+    pitch_spread = float(
+        np.percentile(pitch_body, 90) - np.percentile(pitch_body, 10)
+    )
+    if rms_ratio < 1.02 and pitch_spread < 0.035:
+        raise ValueError("No clear rhythmic onsets were found in this audio.")
+
     # A single start transient is not enough to establish a playable rhythm.
-    # Requiring several separated attacks rejects steady tones and isolated
-    # clicks without imposing a minimum note density on genuinely sparse songs.
     primary_peaks = _onset_peaks(features)
     if (
         len(primary_peaks) < 3

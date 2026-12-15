@@ -1,0 +1,10 @@
+# Built-in YouTube playlist packaged inside the Android APK.
+# Add one entry per line. Supported formats:
+# https://www.youtube.com/watch?v=VIDEO_ID
+# https://youtu.be/VIDEO_ID | 13.4
+# My Exact Chart Title | https://youtu.be/VIDEO_ID | 13.4
+#
+# Put the matching chart JSON beside this file, for example:
+# My Exact Chart Title.chart.json
+#
+# This file is included in the APK as a starter playlist.

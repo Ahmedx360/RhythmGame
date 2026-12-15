@@ -76,6 +76,7 @@ class MainActivity : Activity() {
         private const val PICK_LIBRARY_FOLDER = 4101
         private const val PREFS = "rhythmgame_android"
         private const val LIBRARY_URI = "library_tree_uri"
+        private const val DEFAULT_LIBRARY_ASSET_DIR = "default_library"
         private const val DRIVE_SYNC_WORK_NAME = "rhythmgame_drive_library_sync"
         private const val DRIVE_SYNC_COOLDOWN_MS = 60_000L
         private const val TIMING_OFFSET = "timing_offset_seconds"
@@ -488,37 +489,42 @@ class MainActivity : Activity() {
             )
         }
 
-        // Prefer the private on-device copy so the YouTube collection remains
-        // usable when Drive is offline or the device has no connection.
-        val cachedPlaylist = DriveLibraryCache.cachedFile(this, "youtube_videos.txt")
-        val remotePlaylist = files.firstOrNull {
-            it.name.equals("youtube_videos.txt", ignoreCase = true)
+        // Merge the APK's bundled playlist with the Drive/local copy.
+        // Later sources override an entry with the same YouTube ID, so Drive
+        // can update titles/start times while bundled entries remain available.
+        val playlistSources = mutableListOf<Pair<String, String>>()
+        readBundledLibraryText("youtube_videos.txt")?.let {
+            playlistSources += "APK bundle" to it
         }
-        val playlistContents = try {
-            when {
-                cachedPlaylist != null -> cachedPlaylist.readText(Charsets.UTF_8)
-                remotePlaylist != null -> readDocumentText(remotePlaylist)
-                else -> null
-            }
-        } catch (error: Exception) {
-            showToast("Playlist read error: " + (error.message ?: "unknown error"))
-            null
+        DriveLibraryCache.cachedFile(this, "youtube_videos.txt")?.let { cached ->
+            runCatching { cached.readText(Charsets.UTF_8) }
+                .onSuccess { playlistSources += "Phone cache" to it }
+                .onFailure { showToast("Cached playlist read error: " + (it.message ?: "unknown error")) }
         }
-        val videos = if (playlistContents.isNullOrBlank()) emptyList() else {
+        files.firstOrNull { it.name.equals("youtube_videos.txt", ignoreCase = true) }?.let { remote ->
+            runCatching { readDocumentText(remote) }
+                .onSuccess { playlistSources += "Google Drive" to it }
+                .onFailure { showToast("Drive playlist read error: " + (it.message ?: "unknown error")) }
+        }
+
+        val mergedEntries = linkedMapOf<String, YoutubeEntry>()
+        playlistSources.forEach { (source, contents) ->
             try {
-                parseYoutubePlaylist(playlistContents).map { entry ->
-                    val title = entry.titleOverride ?: "YouTube " + entry.videoId.take(6)
-                    LibraryTrack(
-                        key = "youtube:" + entry.videoId,
-                        title = title,
-                        subtitle = "YOUTUBE VIDEO  ·  CHART LINKED",
-                        youtube = entry
-                    )
+                parseYoutubePlaylist(contents).forEach { entry ->
+                    mergedEntries[entry.videoId] = entry
                 }
             } catch (error: Exception) {
-                showToast("Playlist error: " + error.message)
-                emptyList()
+                showToast("$source playlist error: " + (error.message ?: "unknown error"))
             }
+        }
+        val videos = mergedEntries.values.map { entry ->
+            val title = entry.titleOverride ?: "YouTube " + entry.videoId.take(6)
+            LibraryTrack(
+                key = "youtube:" + entry.videoId,
+                title = title,
+                subtitle = "YOUTUBE VIDEO  ·  CHART LINKED",
+                youtube = entry
+            )
         }
         return (local + videos).sortedBy { it.title.lowercase() }
     }
@@ -577,8 +583,12 @@ class MainActivity : Activity() {
             9f, ArcadeUi.MUTED
         ))
         driveCard.addView(arcade.text(
-            "ON PHONE  ·  ${DriveLibraryCache.cachedChartCount(this)} CHARTS + PLAYLIST CACHED",
+            "APK BUNDLE  ·  ${bundledLibraryChartCount()} CHARTS",
             9f, ArcadeUi.GOLD, true
+        ))
+        driveCard.addView(arcade.text(
+            "PHONE CACHE  ·  ${DriveLibraryCache.cachedChartCount(this)} DRIVE CHARTS + PLAYLIST",
+            9f, ArcadeUi.MUTED, true
         ))
         driveCard.addView(arcade.button(
             if (connectedFolder == null) "CONNECT GOOGLE DRIVE" else "CHANGE DRIVE FOLDER",
@@ -730,6 +740,22 @@ class MainActivity : Activity() {
                 }
             }
         }.start()
+    }
+
+    private fun bundledLibraryNames(): List<String> =
+        runCatching { assets.list(DEFAULT_LIBRARY_ASSET_DIR)?.toList().orEmpty() }
+            .getOrDefault(emptyList())
+
+    private fun bundledLibraryChartCount(): Int =
+        bundledLibraryNames().count { it.endsWith(".json", ignoreCase = true) }
+
+    private fun readBundledLibraryText(name: String): String? {
+        if (name.isBlank() || name.contains('/') || name.contains('\\')) return null
+        return runCatching {
+            assets.open("$DEFAULT_LIBRARY_ASSET_DIR/$name").bufferedReader(Charsets.UTF_8).use {
+                it.readText()
+            }
+        }.getOrNull()
     }
 
     private fun promptSongSearch(tab: Int, message: String?) {
@@ -1601,11 +1627,15 @@ class MainActivity : Activity() {
         val stem = safeChartStem(title)
         val candidates = listOf("$stem.chart.json", "$stem.json")
 
-        // First read the imported private copy: this is the offline path.
+        // Prefer files imported from Drive, then fall back to the copy packaged
+        // inside the APK. This gives a working starter chart library offline.
         candidates.forEach { name ->
             DriveLibraryCache.cachedFile(this, name)?.let {
                 return it.readText(Charsets.UTF_8)
             }
+        }
+        candidates.forEach { name ->
+            readBundledLibraryText(name)?.let { return it }
         }
 
         // Fallback supports first launch before the initial background sync ends.

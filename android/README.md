@@ -76,6 +76,23 @@ are left alone. The local playlist and charts remain usable when Drive is
 temporarily offline. Use the refresh icon in Collection to force an immediate
 check. Cached files are app-private and are removed if the app is uninstalled.
 
+### Built-in library packaged inside the APK
+
+You can also include a default YouTube list and charts in the Android build.
+Upload your files directly into this tracked branch folder:
+
+`android/app/src/main/assets/default_library/`
+
+Put `youtube_videos.txt` and its matching top-level `.chart.json` or `.json`
+chart files there. Android packages everything in this assets folder into the
+APK automatically. The game reads the bundled playlist and charts even before
+Google Drive is connected, and merges bundled playlist entries with Drive
+entries by YouTube video ID. If the same ID is in both sources, the Drive
+entry overrides the bundled title/start time. Chart lookup prefers a Drive
+download when present and otherwise uses the bundled chart. This is a read-only
+starter library contained in the installed APK; upload new files to this branch
+folder and rebuild the APK to distribute an updated built-in library.
+
 For YouTube, the app resolves the public video title with YouTube oEmbed and
 looks for `Video Title.chart.json` or `Video Title.json` in the selected
 folder. A title override in the playlist is useful when the returned video

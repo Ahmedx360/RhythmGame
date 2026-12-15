@@ -61,3 +61,12 @@ jobs:
               --title "RhythmGame Android Debug (latest)" \
               --notes "$NOTES" --repo "$GITHUB_REPOSITORY"
           fi
+
+      - name: Add APK download link to build summary
+        if: success() && github.event_name != 'pull_request' && github.ref == 'refs/heads/feature/android-port'
+        shell: bash
+        run: |
+          echo "## Android APK" >> "$GITHUB_STEP_SUMMARY"
+          echo "[Download RhythmGame-debug.apk](https://github.com/${GITHUB_REPOSITORY}/releases/download/android-debug-latest/app-debug.apk)" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "The APK includes the files committed under `android/app/src/main/assets/default_library/`." >> "$GITHUB_STEP_SUMMARY"

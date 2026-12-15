@@ -11,14 +11,33 @@ class GameplaySession(
     private val notes: List<ChartNote>,
     difficulty: GameDifficulty = GameDifficulty.NORMAL
 ) {
+    companion object {
+        // Filters brief capacitive-contact bounce without limiting normal taps.
+        private const val SAME_LANE_RETRIGGER_GUARD_SECONDS = 0.065
+    }
+
     val judge = GameJudge(notes, difficulty)
     private val pointerLanes = mutableMapOf<Int, Int>()
+    private val lastPointerDownAtByLane = DoubleArray(3) { Double.NEGATIVE_INFINITY }
 
     fun pointerDown(pointerId: Int, lane: Int, now: Double, isPlaying: Boolean): Boolean {
         if (lane !in 0..2 || pointerLanes.containsKey(pointerId)) return false
 
+        // A lane represents one physical touch gesture at a time. In particular,
+        // a second pointer ID must not turn a single held contact into another hit.
+        if (pointerLanes.values.any { it == lane }) return false
+
+        // Some touch controllers can briefly report a release/re-contact as a
+        // fresh pointer. Ignore that bounce, but allow a distinct later tap.
+        if (isPlaying &&
+            now - lastPointerDownAtByLane[lane] < SAME_LANE_RETRIGGER_GUARD_SECONDS
+        ) {
+            return false
+        }
+
         pointerLanes[pointerId] = lane
         if (isPlaying) {
+            lastPointerDownAtByLane[lane] = now
             judge.press(lane, pointerId, now)
         } else {
             judge.keepDown(lane, pointerId)
@@ -49,6 +68,9 @@ class GameplaySession(
     fun reset() {
         judge.reset()
         pointerLanes.clear()
+        for (lane in 0..2) {
+            lastPointerDownAtByLane[lane] = Double.NEGATIVE_INFINITY
+        }
     }
 
     fun update(now: Double) {

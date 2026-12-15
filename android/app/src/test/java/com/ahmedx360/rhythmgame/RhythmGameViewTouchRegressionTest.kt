@@ -112,11 +112,29 @@ class RhythmGameViewTouchRegressionTest {
         return x.roundToInt() to y.roundToInt()
     }
 
-    private fun isPurpleOrbPixel(bitmap: Bitmap, point: Pair<Int, Int>): Boolean {
-        val color = bitmap.getPixel(point.first, point.second)
-        return Color.red(color) > Color.green(color) + 30 &&
-            Color.blue(color) > Color.green(color) + 45 &&
-            Color.blue(color) > 150
+    private fun countPurpleOrbPixels(bitmap: Bitmap, point: Pair<Int, Int>): Int {
+        // The orb uses a radial gradient and a highlight offset from its
+        // geometric centre, so checking one exact pixel is brittle.
+        // Count saturated purple pixels across the expected sprite footprint.
+        var matchingPixels = 0
+        val radius = 44
+        val minX = (point.first - radius).coerceAtLeast(0)
+        val maxX = (point.first + radius).coerceAtMost(bitmap.width - 1)
+        val minY = (point.second - radius).coerceAtLeast(0)
+        val maxY = (point.second + radius).coerceAtMost(bitmap.height - 1)
+
+        for (y in minY..maxY) {
+            for (x in minX..maxX) {
+                val color = bitmap.getPixel(x, y)
+                if (Color.red(color) > Color.green(color) + 12 &&
+                    Color.blue(color) > Color.green(color) + 12 &&
+                    Color.blue(color) > 100
+                ) {
+                    matchingPixels++
+                }
+            }
+        }
+        return matchingPixels
     }
 
     @Test
@@ -126,17 +144,22 @@ class RhythmGameViewTouchRegressionTest {
 
         val beforeTap = drawFrame(harness.view)
         val initialCenter = secondNoteCenter(secondNote, harness.playback[0])
+        val initialPurplePixels = countPurpleOrbPixels(beforeTap, initialCenter)
         assertTrue(
-            "The second same-lane bubble must be visible before input",
-            isPurpleOrbPixel(beforeTap, initialCenter)
+            "The second same-lane bubble must be visible before input; " +
+                "center=$initialCenter purplePixels=$initialPurplePixels",
+            initialPurplePixels >= 50
         )
         beforeTap.recycle()
 
         tapMiddleLane(harness.view, eventTime = 10L)
         val afterOneTap = drawFrame(harness.view)
+        val remainingPurplePixels = countPurpleOrbPixels(afterOneTap, initialCenter)
         assertTrue(
-            "A single pointer tap must remove only the closest bubble; the next sprite remains drawn",
-            isPurpleOrbPixel(afterOneTap, initialCenter)
+            "A single pointer tap must remove only the closest bubble; " +
+                "the next sprite must remain drawn; center=$initialCenter " +
+                "purplePixels=$remainingPurplePixels",
+            remainingPurplePixels >= 50
         )
         afterOneTap.recycle()
 
@@ -170,9 +193,11 @@ class RhythmGameViewTouchRegressionTest {
         tapMiddleLane(harness.view, eventTime = 20L)
         val frameAfterFirstTap = drawFrame(harness.view)
         val secondPoint = secondNoteCenter(harness.notes[1], harness.playback[0])
+        val remainingPurplePixels = countPurpleOrbPixels(frameAfterFirstTap, secondPoint)
         assertTrue(
-            "The second bubble must remain visible after the first tap",
-            isPurpleOrbPixel(frameAfterFirstTap, secondPoint)
+            "The second bubble must remain visible after the first tap; " +
+                "center=$secondPoint purplePixels=$remainingPurplePixels",
+            remainingPurplePixels >= 50
         )
         frameAfterFirstTap.recycle()
         assertEquals(1, harness.view.currentRunSummary().hits)

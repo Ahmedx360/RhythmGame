@@ -483,6 +483,16 @@ def make_chart(
     if float(np.max(np.abs(y))) < 1e-4 or float(features.onset.max()) <= 1e-6:
         raise ValueError("No clear rhythmic onsets were found in this audio.")
 
+    # A single start transient is not enough to establish a playable rhythm.
+    # Requiring several separated attacks rejects steady tones and isolated
+    # clicks without imposing a minimum note density on genuinely sparse songs.
+    primary_peaks = _onset_peaks(features)
+    if (
+        len(primary_peaks) < 3
+        or primary_peaks[-1][0] - primary_peaks[0][0] < 0.25
+    ):
+        raise ValueError("No clear rhythmic onsets were found in this audio.")
+
     bpm, estimated_bpm = estimate_tempo(features, bpm_override)
     beats, variable = beat_map(features, bpm)
     downbeat = find_downbeat(features, beats)

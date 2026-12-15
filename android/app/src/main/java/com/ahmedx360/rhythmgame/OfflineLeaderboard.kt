@@ -81,7 +81,7 @@ object LeaderboardRanking {
     fun top(
         entries: List<LeaderboardEntry>,
         songTitle: String? = null,
-        limit: Int = MAX_GLOBAL
+        limit: Int = if (songTitle.isNullOrBlank()) MAX_GLOBAL else MAX_PER_SONG
     ): List<LeaderboardEntry> {
         val filtered = if (songTitle.isNullOrBlank()) {
             entries

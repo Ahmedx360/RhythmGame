@@ -88,5 +88,33 @@ class GameJudgeTest {
         judge.press(lane = 1, source = 999, now = 20.0)
         assertEquals(1, judge.multiplier)
         assertEquals(0, judge.combo)
+    } 
+    @Test
+    fun easyDifficultyAcceptsALaterHitThanHardDifficulty() {
+        val note = listOf(ChartNote(time = 1.0, lane = 0, duration = 0.0))
+        val easy = GameJudge(note, GameDifficulty.EASY)
+        val hard = GameJudge(note, GameDifficulty.HARD)
+
+        easy.press(lane = 0, source = 1, now = 1.22)
+        hard.press(lane = 0, source = 2, now = 1.22)
+
+        assertEquals(1, easy.hits)
+        assertEquals(0, easy.misses)
+        assertEquals(0, hard.hits)
+        assertEquals(1, hard.misses)
     }
+
+    @Test
+    fun normalDifficultyRetainsDefaultHitWindow() {
+        val note = listOf(ChartNote(time = 1.0, lane = 1, duration = 0.0))
+        val defaultJudge = GameJudge(note)
+        val normalJudge = GameJudge(note, GameDifficulty.NORMAL)
+
+        defaultJudge.press(lane = 1, source = 10, now = 1.18)
+        normalJudge.press(lane = 1, source = 11, now = 1.18)
+
+        assertEquals(defaultJudge.hits, normalJudge.hits)
+        assertEquals(defaultJudge.misses, normalJudge.misses)
+    }
+
 }

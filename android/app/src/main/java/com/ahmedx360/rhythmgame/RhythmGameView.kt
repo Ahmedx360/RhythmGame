@@ -36,25 +36,28 @@ class RhythmGameView(
     context: Context,
     private val chart: RhythmChart,
     private val playbackSeconds: () -> Double,
-    private val isPlaying: () -> Boolean
+    private val isPlaying: () -> Boolean,
+    private val difficulty: GameDifficulty = GameDifficulty.NORMAL
 ) : View(context) {
-    private val judge = GameJudge(chart.notes)
+    private val judge = GameJudge(chart.notes, difficulty)
     private val pointerLanes = mutableMapOf<Int, Int>()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val text = Color.rgb(250, 246, 255)
     private val muted = Color.rgb(194, 177, 223)
     private val gold = Color.rgb(255, 207, 126)
-    private val purple = intArrayOf(
-        Color.rgb(248, 224, 255),
-        Color.rgb(223, 97, 255),
-        Color.rgb(142, 43, 214),
-        Color.rgb(71, 24, 130)
+    private var activeTheme = GameTheme.GALAXY
+    private var purple = intArrayOf(
+        0xFFFFE9FF.toInt(), 0xFFE35BFF.toInt(),
+        0xFFB236E8.toInt(), 0xFF5721A5.toInt()
     )
-    private val laneColors = intArrayOf(
-        Color.rgb(120, 172, 255),
-        Color.rgb(194, 126, 255),
-        Color.rgb(242, 132, 255)
+    private var laneColors = intArrayOf(
+        0xFF8DADFF.toInt(), 0xFFCE8CFF.toInt(), 0xFFF28CFF.toInt()
     )
+    private var effectsEnabled = true
+    private var hdGraphicsEnabled = true
+    private var vibrationEnabled = false
+    private var shakeSlashEnabled = true
+    private var shakeUntil = 0L
     private val stars = run {
         val random = Random(741)
         List(105) {
@@ -108,6 +111,37 @@ class RhythmGameView(
     }
 
     fun getTimingOffset(): Double = timingOffset
+
+    fun applyVisualOptions(
+        theme: GameTheme,
+        effects: Boolean,
+        hdGraphics: Boolean,
+        vibration: Boolean,
+        shakeSlash: Boolean
+    ) {
+        activeTheme = theme
+        effectsEnabled = effects
+        hdGraphicsEnabled = hdGraphics
+        vibrationEnabled = vibration
+        shakeSlashEnabled = shakeSlash
+        purple = intArrayOf(
+            theme.orbHighlight,
+            theme.orbMid,
+            blendColor(theme.orbMid, theme.orbDeep, 0.45f),
+            theme.orbDeep
+        )
+        laneColors = intArrayOf(theme.laneLeft, theme.laneMiddle, theme.laneRight)
+        invalidate()
+    }
+
+    private fun blendColor(first: Int, second: Int, amount: Float): Int {
+        val inverse = 1f - amount
+        return Color.rgb(
+            (Color.red(first) * inverse + Color.red(second) * amount).toInt(),
+            (Color.green(first) * inverse + Color.green(second) * amount).toInt(),
+            (Color.blue(first) * inverse + Color.blue(second) * amount).toInt()
+        )
+    }
 
     private fun chartTime(): Double = max(0.0, playbackSeconds()) - timingOffset
 
@@ -172,7 +206,9 @@ class RhythmGameView(
         val now = chartTime()
         if (isPlaying()) {
             judge.press(lane, pointerId, now)
-            spawnPop(lane)
+            if (effectsEnabled) spawnPop(lane)
+            if (vibrationEnabled) performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+            if (shakeSlashEnabled) shakeUntil = SystemClock.uptimeMillis() + 85L
         } else {
             judge.keepDown(lane, pointerId)
         }
@@ -232,9 +268,9 @@ class RhythmGameView(
             h * 0.12f,
             w * 0.95f,
             intArrayOf(
-                Color.rgb(102, 26, 110),
-                Color.rgb(43, 12, 63),
-                Color.rgb(12, 5, 24)
+                activeTheme.backgroundTop,
+                blendColor(activeTheme.backgroundTop, activeTheme.backgroundBottom, 0.5f),
+                activeTheme.backgroundBottom
             ),
             null,
             Shader.TileMode.CLAMP
@@ -293,9 +329,9 @@ class RhythmGameView(
         paint.shader = LinearGradient(
             0f, top, 0f, bottom,
             intArrayOf(
-                Color.rgb(47, 31, 64),
-                Color.rgb(27, 24, 43),
-                Color.rgb(15, 17, 30)
+                activeTheme.roadTop,
+                blendColor(activeTheme.roadTop, activeTheme.roadBottom, 0.55f),
+                activeTheme.roadBottom
             ),
             null,
             Shader.TileMode.CLAMP
@@ -479,7 +515,7 @@ class RhythmGameView(
             paint.alpha = 255
 
             if (pressed && isPlaying()) {
-                paint.color = 0x99F5A9FF.toInt()
+                paint.color = activeTheme.accent
                 paint.style = Paint.Style.STROKE
                 paint.strokeWidth = radius * 0.09f
                 canvas.drawCircle(x, y, radius * 1.30f, paint)
@@ -507,7 +543,12 @@ class RhythmGameView(
             paint.strokeWidth = max(1.5f, base * (0.12f - 0.06f * progress))
             paint.color = Color.argb(alpha, 255, 226, 255)
             canvas.drawCircle(x, y, base * (1.0f + progress * 1.5f), paint)
-            paint.color = Color.argb(alpha, 189, 93, 255)
+            paint.color = Color.argb(
+                alpha,
+                Color.red(activeTheme.accent),
+                Color.green(activeTheme.accent),
+                Color.blue(activeTheme.accent)
+            )
             paint.strokeWidth = max(1f, base * 0.045f)
             canvas.drawCircle(x, y, base * (0.72f + progress * 1.75f), paint)
             paint.style = Paint.Style.FILL
@@ -518,7 +559,9 @@ class RhythmGameView(
                 val px = x + cos(angle) * distance
                 val py = y + sin(angle) * distance
                 paint.color = Color.argb(alpha, 255, 231, 255)
-                canvas.drawCircle(px, py, max(1.5f, base * (0.07f * (1f - progress))), paint)
+                if (hdGraphicsEnabled || particle < 5) {
+                    canvas.drawCircle(px, py, max(1.5f, base * (0.07f * (1f - progress))), paint)
+                }
             }
         }
     }
@@ -662,9 +705,13 @@ class RhythmGameView(
         val current = chartTime()
         if (isPlaying()) judge.update(current)
 
+        val shake = shakeSlashEnabled && nowMillis < shakeUntil
+        if (shake) canvas.save()
+        if (shake) canvas.translate(sin(nowMillis.toDouble() / 10.0).toFloat() * 2.2f, 0f)
         drawNotes(canvas, w, h, current)
         drawHitTargets(canvas, w, h, nowMillis)
-        drawPopEffects(canvas, w, h, nowMillis)
+        if (effectsEnabled) drawPopEffects(canvas, w, h, nowMillis)
+        if (shake) canvas.restore()
         drawScorePanel(canvas, w, h)
         drawMenuButton(canvas, w, h)
         drawSideMeters(canvas, w, h)

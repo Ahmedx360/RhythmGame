@@ -11,8 +11,17 @@ It deliberately does **not** include chart generation.
 - Full-screen portrait note highway with three glowing touch targets, two-finger
   chords, hold ribbons, a floating YouTube video panel, animated tap-pop effects,
   score, accuracy and combo HUD.
+- Arcade-style home menu, profile, collection/songbook, difficulty and speed
+  selection, results screen, options, shop-style local theme gallery, challenges
+  and achievements.
+- Easy, Normal and Hard judging windows; playback speed, volume, theme, haptic,
+  visual effects and calibration settings.
+- Device-local player progression with XP, levels, gems, daily/mission rewards,
+  favorites and local leaderboards.
 - Combo score multipliers: x2 at 10 combo, x4 at 25, and x8 at 50. A miss
   resets the combo and multiplier.
+- Multiplayer, online rankings, messaging, paid song packs and online purchases
+  are intentionally not included. Their menu destinations use local/offline views.
 - Main menu, song select, results, player settings and a device-local leaderboard.
 - Local top-ten per song and an all-song high-score table. Each player keeps
   their best score for each song. Scores never leave the device.
@@ -77,6 +86,27 @@ subject to YouTube's region, age, account, embedding and network restrictions.
 The project uses JDK 17, Android Gradle Plugin 8.13.2, Kotlin 2.2.20, and
 AndroidX Media3 1.11.1. Media3 is used for local MP3 playback; its documented
 player lifecycle is create, prepare, play, and release.
+
+## Arcade menus
+
+The title screen follows the arcade-style menu layout from the supplied reference
+video. The central Play button opens Collection; Shop, Challenge and Leaderboard
+are also available from the home screen. Profile, Achievements and Shop remain
+available through the page header.
+
+- Collection has Free, Purchased and Favorite tabs. The Free tab lists charted
+  MP3 and YouTube tracks. Purchased is an explanatory offline-only empty state.
+  Favorite stores selections on this device.
+- Songbook offers Easy, Normal and Hard, a 0.6x–1.5x speed slider, a local
+  leaderboard shortcut, and four selectable visual themes.
+- Results show score, accuracy-based stars, best combo, hit rate, grade, local
+  rank and locally awarded gems/XP, with Replay, Random Song, Home and Songbook.
+- Options controls volume, vibration, hit effects, HD particle detail, shake,
+  timing calibration, tutorial and English language.
+- Achievements and Challenge use Daily and Mission/Milestone views. Completed
+  tasks can be claimed for XP and gems. Progress is stored locally.
+- The leaderboard shows local scores and the current player's personal records.
+  There is no online/global ranking service.
 
 ## Touch controls
 

@@ -8,18 +8,21 @@ import kotlin.math.min
  * Timing and scoring ported from judge.py/game_core.py.
  * Input sources are pointer IDs, allowing two-finger chords and lane holds.
  */
-class GameJudge(private val notes: List<ChartNote>) {
+class GameJudge(
+    private val notes: List<ChartNote>,
+    private val difficulty: GameDifficulty = GameDifficulty.NORMAL
+) {
     companion object {
-        private const val HIT_WINDOW = 0.19
-        private const val MISS_WINDOW = 0.20
-        private const val PERFECT_WINDOW = 0.075
-        private const val GREAT_WINDOW = 0.135
-        private const val RELEASE_WINDOW = 0.18
         private const val RESUME_GRACE = 0.7
         private const val HOLD_BONUS = 500
         private const val HOLD_POINTS_PER_SECOND = 300.0
     }
 
+    private val hitWindow = difficulty.hitWindow
+    private val missWindow = difficulty.missWindow
+    private val perfectWindow = difficulty.perfectWindow
+    private val greatWindow = difficulty.greatWindow
+    private val releaseWindow = difficulty.releaseWindow
     private val judged = BooleanArray(notes.size)
     private val held = Array(3) { mutableSetOf<Int>() }
     private val activeHolds = mutableMapOf<Int, Int>()
@@ -104,8 +107,8 @@ class GameJudge(private val notes: List<ChartNote>) {
             val note = notes[candidate]
             !judged[candidate] &&
                 note.lane == lane &&
-                note.time >= now - HIT_WINDOW &&
-                note.time <= now + HIT_WINDOW
+                note.time >= now - hitWindow &&
+                note.time <= now + hitWindow
         } ?: -1
         if (index < 0) {
             if (now >= 0.0) fail()
@@ -117,12 +120,12 @@ class GameJudge(private val notes: List<ChartNote>) {
         val label: String
         val points: Int
         when {
-            error <= PERFECT_WINDOW -> {
+            error <= perfectWindow -> {
                 label = "PERFECT"
                 points = 1000
                 perfect++
             }
-            error <= GREAT_WINDOW -> {
+            error <= greatWindow -> {
                 label = "GREAT"
                 points = 700
                 good++
@@ -175,7 +178,7 @@ class GameJudge(private val notes: List<ChartNote>) {
         val end = note.time + note.duration
         val kept = max(0.0, min(now, end) - note.time)
         score += (kept * HOLD_POINTS_PER_SECOND * multiplier).toInt()
-        if (now >= end - RELEASE_WINDOW) {
+        if (now >= end - releaseWindow) {
             success(HOLD_BONUS, "HOLD!")
         } else {
             fail("RELEASED")
@@ -194,7 +197,7 @@ class GameJudge(private val notes: List<ChartNote>) {
         }
 
         for (index in notes.indices) {
-            if (notes[index].time + MISS_WINDOW >= now) break
+            if (notes[index].time + missWindow >= now) break
             if (!judged[index]) {
                 judged[index] = true
                 fail()

@@ -25,6 +25,10 @@ import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.HorizontalScrollView
+import android.widget.ProgressBar
+import android.widget.SeekBar
+import android.widget.Switch
 import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
@@ -33,6 +37,7 @@ import androidx.documentfile.provider.DocumentFile
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.exoplayer.ExoPlayer
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -49,6 +54,15 @@ private data class YoutubeEntry(
     val displayName: String
         get() = titleOverride ?: "YouTube video ($videoId)"
 }
+
+private data class LibraryTrack(
+    val key: String,
+    val title: String,
+    val subtitle: String,
+    val audio: DocumentFile? = null,
+    val chart: DocumentFile? = null,
+    val youtube: YoutubeEntry? = null
+)
 
 class MainActivity : Activity() {
     companion object {
@@ -77,7 +91,17 @@ class MainActivity : Activity() {
     private var sessionTitle = ""
     private var sessionFinished = false
     private var timingOffset = 0.0
+    private lateinit var arcade: ArcadeUi
+    private lateinit var progress: LocalGameData
+    private lateinit var pageBody: LinearLayout
     private lateinit var offlineLeaderboard: OfflineLeaderboard
+    private var selectedTrack: LibraryTrack? = null
+    private var selectedDifficulty = GameDifficulty.NORMAL
+    private var playbackSpeed = 1.0f
+    private var selectedTheme = GameTheme.GALAXY
+    private var searchQuery = ""
+    private var lastRewards = RunRewards(0, 0)
+    private var runResultShown = false
     private var currentLocalAudio: DocumentFile? = null
     private var currentLocalChart: DocumentFile? = null
     private var currentYoutubeEntry: YoutubeEntry? = null
@@ -91,6 +115,11 @@ class MainActivity : Activity() {
         libraryTreeUri = saved?.let(Uri::parse)
         timingOffset = preferences.getFloat(TIMING_OFFSET, 0f).toDouble()
         offlineLeaderboard = OfflineLeaderboard(this)
+        progress = LocalGameData(this)
+        offlineLeaderboard.setPlayerName(progress.playerName())
+        arcade = ArcadeUi(this, progress)
+        playbackSpeed = preferences.getFloat("playback_speed", 1.0f).coerceIn(0.6f, 1.5f)
+        selectedTheme = progress.theme()
         buildHome()
     }
 
@@ -384,7 +413,8 @@ class MainActivity : Activity() {
     }
 
     private fun onRunFinished(summary: GameRunSummary) {
-        if (isFinishing || isDestroyed) return
+        if (isFinishing || isDestroyed || runResultShown) return
+        runResultShown = true
         sessionFinished = true
         exoPlayer?.pause()
         youtubeView?.evaluateJavascript(
@@ -392,292 +422,922 @@ class MainActivity : Activity() {
             null
         )
         val (entry, rank) = offlineLeaderboard.recordRun(sessionTitle, summary)
+        lastRewards = progress.recordRun(summary, selectedDifficulty)
         releasePlaybackResources()
-        showResults(entry, rank)
+        showResults(entry, rank, lastRewards)
     }
 
-    private fun showResults(entry: LeaderboardEntry, rank: Int?) {
-        root = makeColumn().apply {
-            setPadding(dp(20), dp(24), dp(20), dp(24))
-            gravity = Gravity.CENTER_HORIZONTAL
+    private fun showResults(
+        entry: LeaderboardEntry,
+        rank: Int?,
+        rewards: RunRewards = lastRewards
+    ) {
+        openArcadePage("RESULT") { buildHome() }
+        val panel = arcade.card(pageBody, 14, true)
+        panel.addView(arcade.text(entry.songTitle, 16f, ArcadeUi.WHITE, true, gravity = Gravity.CENTER))
+        panel.addView(arcade.text(
+            selectedTrack?.subtitle ?: "RHYTHM GAME",
+            10f, ArcadeUi.MUTED, false, gravity = Gravity.CENTER
+        ))
+        panel.addView(arcade.text(
+            "%,d".format(entry.score), 36f, ArcadeUi.WHITE, true, gravity = Gravity.CENTER
+        ))
+        val stars = when {
+            entry.accuracy >= 99.5 -> 5
+            entry.accuracy >= 95.0 -> 4
+            entry.accuracy >= 90.0 -> 3
+            entry.accuracy >= 80.0 -> 2
+            else -> 1
         }
-        val scroll = ScrollView(this)
-        scroll.addView(root)
-        setContentView(scroll)
-
-        root.addView(makeText("RESULTS", 31f, COLOR_TEXT, true).apply {
-            gravity = Gravity.CENTER
-        })
-        root.addView(makeText(entry.songTitle, 17f, COLOR_MUTED, true).apply {
-            gravity = Gravity.CENTER
-        })
-        root.addView(makeText(entry.grade, 68f, 0xFFFFD27F.toInt(), true).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, dp(16), 0, dp(3))
-        })
-        root.addView(makeText("FINAL SCORE", 13f, COLOR_MUTED, true).apply {
-            gravity = Gravity.CENTER
-        })
-        root.addView(makeText("%,d".format(entry.score), 34f, COLOR_TEXT, true).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, dp(12))
-        })
-        root.addView(makeText(
-            if (rank == null) "OUTSIDE THE TOP 10 FOR THIS SONG"
-            else "LOCAL SONG RANK  #$rank",
-            15f,
-            0xFFFFD27F.toInt(),
-            true
-        ).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, dp(18))
-        })
-
-        val stats = listOf(
-            "ACCURACY" to "%.2f%%".format(entry.accuracy),
-            "MAX COMBO" to entry.maxCombo.toString(),
-            "PLAYER" to entry.playerName,
-            "SONG" to entry.songTitle
-        )
-        stats.forEach { (label, value) ->
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(10), dp(6), dp(10), dp(6))
-            }
-            row.addView(makeText(label, 13f, COLOR_MUTED, true), LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+        panel.addView(arcade.text(
+            "★ ".repeat(stars).trimEnd() +
+                if (stars < 5) "  " + "☆ ".repeat(5 - stars).trimEnd() else "",
+            25f, ArcadeUi.GOLD, true, gravity = Gravity.CENTER
+        ))
+        if (rank != null) {
+            panel.addView(arcade.text(
+                "LOCAL SONG RANK  #$rank",
+                10f, ArcadeUi.GOLD, true, gravity = Gravity.CENTER
             ))
-            row.addView(makeText(value, 14f, COLOR_TEXT, true))
-            root.addView(row)
         }
 
-        fun resultButton(label: String, action: () -> Unit) {
-            root.addView(makeButton(label, action), LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(56)
-            ).apply { setMargins(0, dp(7), 0, dp(7)) })
+        val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        controls.addView(arcade.button("⤨  Random a song", { randomSong() }), LinearLayout.LayoutParams(
+            0, dp(42), 1f
+        ).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+        controls.addView(arcade.button("⟳  Replay", { replayLastSong() }), LinearLayout.LayoutParams(
+            0, dp(42), 1f
+        ).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+        pageBody.addView(controls)
+
+        val stats = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(6), 0, dp(6))
         }
-        resultButton("PLAY AGAIN") { replayLastSong() }
-        resultButton("SONG SELECT") { buildLibrary() }
-        resultButton("LEADERBOARD") {
-            buildLeaderboard(
-                onBack = { showResults(entry, rank) },
-                preferredSong = entry.songTitle
-            )
+        fun addStat(label: String, value: String) {
+            val box = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+            }
+            box.addView(arcade.text(value, 22f, ArcadeUi.WHITE, true, gravity = Gravity.CENTER))
+            box.addView(arcade.text(label, 9f, ArcadeUi.MUTED, true, gravity = Gravity.CENTER))
+            stats.addView(box, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
-        resultButton("MAIN MENU") { buildHome() }
+        addStat("BEST COMBO", entry.maxCombo.toString())
+        addStat("HIT RATE", "%.0f%%".format(entry.accuracy))
+        panel.addView(stats)
+        panel.addView(arcade.text(
+            "${rewards.gems} ♦     ${rewards.xp} XP",
+            18f, ArcadeUi.WHITE, true, gravity = Gravity.CENTER
+        ))
+        panel.addView(arcade.text(
+            "PLAYER  ${entry.playerName}     GRADE  ${entry.grade}",
+            10f, ArcadeUi.MUTED, true, gravity = Gravity.CENTER
+        ))
+
+        val songBar = arcade.card(pageBody, 7, true)
+        songBar.orientation = LinearLayout.HORIZONTAL
+        songBar.gravity = Gravity.CENTER_VERTICAL
+        songBar.addView(arcade.text("♫", 24f, ArcadeUi.WHITE, true),
+            LinearLayout.LayoutParams(dp(45), dp(40)))
+        songBar.addView(arcade.text(entry.songTitle, 11f, ArcadeUi.WHITE, true),
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        songBar.addView(arcade.text("›", 28f, ArcadeUi.WHITE, true))
+        addPairButtons("HOME", { buildHome() }, "SONGBOOK", { buildSongbook(0) })
     }
 
     private fun replayLastSong() {
-        val audio = currentLocalAudio
-        val chart = currentLocalChart
-        val youtube = currentYoutubeEntry
-        when {
-            audio != null && chart != null -> openLocalSong(audio, chart)
-            youtube != null -> openYoutubeEntry(youtube)
-            else -> buildLibrary()
-        }
+        val track = selectedTrack
+        if (track != null) startTrack(track) else buildSongbook(0)
     }
 
     private fun buildLeaderboard(
         onBack: () -> Unit = { buildHome() },
         preferredSong: String? = null
     ) {
-        val entries = offlineLeaderboard.entries()
-        val songTitles = entries.map { it.songTitle }
-            .distinctBy { it.lowercase() }
-            .sortedBy { it.lowercase() }
-        val choices = listOf("All Songs") + songTitles
-        root = makeColumn()
-        val scroll = ScrollView(this)
-        scroll.addView(root)
-        setContentView(scroll)
+        var tab = 0
+        val allEntries = offlineLeaderboard.entries()
+        fun render() {
+            openArcadePage("LEADERBOARD", onBack)
+            arcade.addTabs(pageBody, listOf("LOCAL", "MY RECORDS"), tab) {
+                tab = it
+                render()
+            }
+            val totalPoints = allEntries.sumOf { it.score.toLong() }
+            val profileCard = arcade.card(pageBody, 9, true)
+            profileCard.orientation = LinearLayout.HORIZONTAL
+            profileCard.gravity = Gravity.CENTER_VERTICAL
+            profileCard.addView(arcade.text(
+                "●", 28f, ArcadeUi.WHITE, true, gravity = Gravity.CENTER
+            ), LinearLayout.LayoutParams(dp(45), dp(45)))
+            val profileInfo = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            profileInfo.addView(arcade.text(progress.playerName(), 13f, ArcadeUi.WHITE, true))
+            profileInfo.addView(arcade.text(
+                "Level ${progress.level()}  ·  %,d points".format(totalPoints),
+                10f, ArcadeUi.MUTED
+            ))
+            profileCard.addView(profileInfo, LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+            ))
+            arcade.addSectionTitle(pageBody, if (tab == 0) "LOCAL TOP SCORES" else "PERSONAL BESTS")
 
-        root.addView(makeButton("← BACK") { onBack() }, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(44)
-        ))
-        root.addView(makeText("LEADERBOARD", 29f, COLOR_TEXT, true))
-        root.addView(makeText(
-            "DEVICE ONLY · BEST SCORE PER PLAYER AND SONG · TOP 10",
-            11f,
-            COLOR_MUTED,
-            true
-        ))
-
-        val selector = Spinner(this)
-        selector.adapter = ArrayAdapter(
-            this,
-            android.R.layout.simple_spinner_item,
-            choices
-        ).also {
-            it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        }
-        root.addView(selector, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(52)
-        ))
-
-        val rows = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(8), 0, dp(8))
-        }
-        root.addView(rows, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ))
-
-        fun render(songFilter: String?) {
-            rows.removeAllViews()
-            val ranked = LeaderboardRanking.top(
-                entries,
-                songFilter,
-                if (songFilter == null) LeaderboardRanking.MAX_GLOBAL
-                else LeaderboardRanking.MAX_PER_SONG
-            )
+            val entries = if (tab == 1) {
+                allEntries.filter { it.playerName.equals(progress.playerName(), true) }
+            } else allEntries
+            val filtered = if (preferredSong.isNullOrBlank()) entries
+                else entries.filter { it.songTitle.equals(preferredSong, true) }
+            val ranked = LeaderboardRanking.top(filtered, null, 50)
             if (ranked.isEmpty()) {
-                rows.addView(makeText(
-                    "NO SCORES YET\nFinish a song to place your first local score here.",
-                    14f,
-                    COLOR_MUTED
+                val empty = arcade.card(pageBody, 18, true)
+                empty.addView(arcade.text("NO SCORES YET", 15f, ArcadeUi.WHITE, true))
+                empty.addView(arcade.text(
+                    "Finish a song to publish your first local score.",
+                    11f, ArcadeUi.MUTED
                 ))
-                return
-            }
-            ranked.forEachIndexed { index, score ->
-                val card = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(dp(12), dp(8), dp(12), dp(8))
-                    background = GradientDrawable().apply {
-                        setColor(0xFF241735.toInt())
-                        cornerRadius = dp(10).toFloat()
-                        setStroke(dp(1), 0xFF62447D.toInt())
+            } else {
+                ranked.forEachIndexed { index, score ->
+                    val card = arcade.card(pageBody, 8, true)
+                    val row = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
                     }
+                    row.addView(arcade.text(
+                        "#${index + 1}", 13f,
+                        if (index < 3) ArcadeUi.GOLD else ArcadeUi.MUTED,
+                        true
+                    ), LinearLayout.LayoutParams(dp(34), ViewGroup.LayoutParams.WRAP_CONTENT))
+                    val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                    details.addView(arcade.text(score.playerName, 12f, ArcadeUi.WHITE, true))
+                    details.addView(arcade.text(
+                        "${score.songTitle}  ·  ${score.grade}  ·  %.1f%%".format(score.accuracy),
+                        9f, ArcadeUi.MUTED
+                    ))
+                    row.addView(details, LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+                    ))
+                    row.addView(arcade.text("%,d".format(score.score), 14f, ArcadeUi.WHITE, true))
+                    card.addView(row)
                 }
-                val headline = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                }
-                headline.addView(makeText(
-                    "#${index + 1}  ${score.playerName}",
-                    16f,
-                    if (index == 0) 0xFFFFD27F.toInt() else COLOR_TEXT,
-                    true
-                ), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                headline.addView(makeText("%,d".format(score.score), 17f, COLOR_TEXT, true))
-                card.addView(headline)
-                val detail = if (songFilter == null) {
-                    "${score.songTitle}  ·  ${score.grade}  ·  %.2f%%  ·  ${score.maxCombo} combo"
-                        .format(score.accuracy)
-                } else {
-                    "${score.grade}  ·  %.2f%%  ·  ${score.maxCombo} combo"
-                        .format(score.accuracy)
-                }
-                card.addView(makeText(detail, 12f, COLOR_MUTED))
-                rows.addView(card, LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { setMargins(0, dp(4), 0, dp(4)) })
             }
         }
-
-        selector.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-            override fun onItemSelected(
-                parent: AdapterView<*>?,
-                view: View?,
-                position: Int,
-                id: Long
-            ) {
-                render(if (position == 0) null else choices[position])
-            }
-        }
-        val selectedIndex = preferredSong?.let { requested ->
-            choices.indexOfFirst { it.equals(requested, true) }.takeIf { it > 0 }
-        } ?: 0
-        selector.setSelection(selectedIndex, false)
-        render(if (selectedIndex == 0) null else choices[selectedIndex])
+        render()
     }
 
     private fun buildSettings(onBack: () -> Unit = { buildHome() }) {
-        root = makeColumn()
-        val scroll = ScrollView(this)
-        scroll.addView(root)
-        setContentView(scroll)
+        buildOptions()
+    }
 
-        root.addView(makeButton("← BACK") { onBack() }, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(44)
-        ))
-        root.addView(makeText("SETTINGS", 29f, COLOR_TEXT, true))
-        root.addView(makeText("PLAYER NAME", 13f, COLOR_MUTED, true))
-        val nameInput = EditText(this).apply {
-            setSingleLine(true)
-            setText(offlineLeaderboard.playerName())
-            hint = "Player name"
-            setTextColor(COLOR_TEXT)
-            setHintTextColor(COLOR_MUTED)
-            textSize = 17f
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = GradientDrawable().apply {
-                setColor(0xFF241735.toInt())
-                cornerRadius = dp(10).toFloat()
-                setStroke(dp(1), 0xFF8D60B7.toInt())
+    private fun openArcadePage(title: String, back: () -> Unit) {
+        val page = arcade.newPage(
+            title = title,
+            back = back,
+            onProfile = { buildProfile() },
+            onAchievements = { buildAchievements(true) },
+            onShop = { buildShop(0) },
+            onMessages = { showMessages() }
+        )
+        pageBody = page.body
+        setContentView(page.root)
+    }
+
+    private fun addWideButton(label: String, action: () -> Unit, gold: Boolean = false) {
+        pageBody.addView(arcade.button(label, action, gold), LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(45)
+        ).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) })
+    }
+
+    private fun addPairButtons(
+        first: String,
+        firstAction: () -> Unit,
+        second: String,
+        secondAction: () -> Unit,
+        goldSecond: Boolean = false
+    ) {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        row.addView(arcade.button(first, firstAction), LinearLayout.LayoutParams(
+            0, dp(42), 1f
+        ).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+        row.addView(arcade.button(second, secondAction, goldSecond), LinearLayout.LayoutParams(
+            0, dp(42), 1f
+        ).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+        pageBody.addView(row)
+    }
+
+    private fun loadLibraryTracks(): List<LibraryTrack> {
+        val folder = libraryFolder() ?: return emptyList()
+        val files = folder.listFiles().filter { it.isFile }
+        val local = files.filter {
+            it.name.orEmpty().endsWith(".mp3", true)
+        }.mapNotNull { audio ->
+            val chart = findLocalChart(audio, files) ?: return@mapNotNull null
+            val title = audio.name.orEmpty().removeSuffixIgnoreCase(".mp3")
+            LibraryTrack(
+                key = "local:" + title.lowercase(),
+                title = title,
+                subtitle = "LOCAL MP3  ·  CHART READY",
+                audio = audio,
+                chart = chart
+            )
+        }
+
+        val playlist = files.firstOrNull {
+            it.name.equals("youtube_videos.txt", ignoreCase = true)
+        }
+        val videos = if (playlist == null) emptyList() else {
+            try {
+                parseYoutubePlaylist(readDocumentText(playlist)).map { entry ->
+                    val title = entry.titleOverride ?: "YouTube " + entry.videoId.take(6)
+                    LibraryTrack(
+                        key = "youtube:" + entry.videoId,
+                        title = title,
+                        subtitle = "YOUTUBE VIDEO  ·  CHART LINKED",
+                        youtube = entry
+                    )
+                }
+            } catch (error: Exception) {
+                showToast("Playlist error: " + error.message)
+                emptyList()
             }
         }
-        root.addView(nameInput, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(54)
-        ))
+        return (local + videos).sortedBy { it.title.lowercase() }
+    }
 
-        val offsetLabel = makeText("", 17f, COLOR_TEXT, true)
-        fun refreshOffsetLabel() {
-            offsetLabel.text = "TIMING OFFSET  %+.0f ms".format(timingOffset * 1000.0)
+    private fun buildSongbook(tab: Int = 0, message: String? = null) {
+        releasePlaybackResources()
+        val tracks = loadLibraryTracks()
+        openArcadePage("COLLECTION") { buildHome() }
+        arcade.addTabs(pageBody, listOf("FREE", "PURCHASED", "FAVORITE"), tab) {
+            buildSongbook(it, message)
         }
-        root.addView(makeText("TIMING CORRECTION", 13f, COLOR_MUTED, true))
-        root.addView(offsetLabel)
-        refreshOffsetLabel()
 
-        val offsetActions = LinearLayout(this).apply {
+        val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
         }
-        addAction(offsetActions, "−10 ms") {
-            timingOffset = (timingOffset - 0.01).coerceIn(-0.30, 0.30)
-            refreshOffsetLabel()
+        val label = when (tab) {
+            0 -> "SONGS READY TO PLAY"
+            1 -> "PURCHASED SONGS"
+            else -> "YOUR FAVORITES"
         }
-        addAction(offsetActions, "+10 ms") {
-            timingOffset = (timingOffset + 0.01).coerceIn(-0.30, 0.30)
-            refreshOffsetLabel()
-        }
-        addAction(offsetActions, "RESET") {
-            timingOffset = 0.0
-            refreshOffsetLabel()
-        }
-        root.addView(offsetActions)
+        actions.addView(arcade.text(label, 11f, ArcadeUi.WHITE, true), LinearLayout.LayoutParams(
+            0, dp(34), 1f
+        ))
+        actions.addView(arcade.button("⌕", { promptSongSearch(tab, message) }, compact = true),
+            LinearLayout.LayoutParams(dp(40), dp(34)))
+        actions.addView(arcade.button("↻", {
+            searchQuery = ""
+            buildSongbook(tab)
+        }, compact = true), LinearLayout.LayoutParams(dp(40), dp(34)).apply {
+            setMargins(dp(4), 0, 0, 0)
+        })
+        pageBody.addView(actions)
 
-        root.addView(makeButton("SAVE SETTINGS") {
-            offlineLeaderboard.setPlayerName(nameInput.text.toString())
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                .putFloat(TIMING_OFFSET, timingOffset.toFloat())
-                .apply()
-            showToast("Settings saved.")
-            onBack()
-        }, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(54)
-        ).apply { setMargins(0, dp(16), 0, dp(8)) })
+        if (!message.isNullOrBlank()) {
+            pageBody.addView(arcade.text(message, 11f, 0xFFFFB3C4.toInt()))
+        }
 
-        root.addView(makeButton("CLEAR LOCAL SCORES") {
-            AlertDialog.Builder(this)
-                .setTitle("Clear leaderboard?")
-                .setMessage("This permanently clears the scores stored on this device.")
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Clear") { _, _ ->
-                    offlineLeaderboard.clearScores()
-                    showToast("Local scores cleared.")
+        val filtered = when (tab) {
+            1 -> emptyList()
+            2 -> tracks.filter { progress.isFavorite(it.key) }
+            else -> tracks
+        }.filter { searchQuery.isBlank() || it.title.contains(searchQuery, true) }
+
+        if (tab == 1 || filtered.isEmpty()) {
+            val card = arcade.card(pageBody, 16, true)
+            card.addView(arcade.text(
+                if (tab == 1) "NO PURCHASED SONGS" else if (tab == 2) "NO FAVORITES YET" else "COLLECTION EMPTY",
+                15f, ArcadeUi.WHITE, true
+            ))
+            card.addView(arcade.text(
+                if (tab == 1) "Premium downloads and purchases are not part of this offline edition."
+                else "Select a music folder containing MP3/chart pairs and youtube_videos.txt.",
+                11f, ArcadeUi.MUTED
+            ))
+            if (tab != 1) {
+                card.addView(arcade.button("CHOOSE MUSIC FOLDER", { chooseLibraryFolder() }))
+            }
+        } else {
+            filtered.forEach { track ->
+                val card = arcade.card(pageBody, 7, true)
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
                 }
-                .show()
-        }, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(54)
+                val thumb = TextView(this).apply {
+                    text = if (track.youtube != null) "▶" else "♫"
+                    textSize = 23f
+                    gravity = Gravity.CENTER
+                    setTextColor(ArcadeUi.WHITE)
+                    background = GradientDrawable(
+                        GradientDrawable.Orientation.TL_BR,
+                        if (track.youtube != null) {
+                            intArrayOf(0xFF2F5586.toInt(), 0xFF121B30.toInt())
+                        } else {
+                            intArrayOf(0xFF78459B.toInt(), 0xFF181024.toInt())
+                        }
+                    ).apply {
+                        cornerRadius = dp(5).toFloat()
+                        setStroke(dp(1), 0xFF74617D.toInt())
+                    }
+                }
+                row.addView(thumb, LinearLayout.LayoutParams(dp(65), dp(57)).apply {
+                    setMargins(dp(2), dp(2), dp(8), dp(2))
+                })
+                val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                info.addView(arcade.text(track.title.uppercase(), 12f, ArcadeUi.WHITE, true))
+                info.addView(arcade.text(track.subtitle, 9f, ArcadeUi.MUTED))
+                info.addView(arcade.text("★★★★★   E  N  H", 9f, ArcadeUi.GOLD, true))
+                row.addView(info, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                val heart = arcade.text(
+                    if (progress.isFavorite(track.key)) "♥" else "♡",
+                    23f,
+                    if (progress.isFavorite(track.key)) 0xFFED4F70.toInt() else ArcadeUi.MUTED,
+                    true,
+                    gravity = Gravity.CENTER
+                )
+                heart.setOnClickListener {
+                    progress.toggleFavorite(track.key)
+                    buildSongbook(tab, message)
+                }
+                row.addView(heart, LinearLayout.LayoutParams(dp(32), dp(52)))
+                card.addView(row)
+                card.setOnClickListener { buildDifficulty(track) }
+                thumb.setOnClickListener { buildDifficulty(track) }
+                info.setOnClickListener { buildDifficulty(track) }
+            }
+        }
+        pageBody.addView(arcade.text(
+            tracks.size.toString() + " TRACKS  ·  OFFLINE COLLECTION",
+            9f, ArcadeUi.MUTED, true, gravity = Gravity.CENTER
         ))
+    }
 
-        root.addView(makeText(
-            "Scores and player name stay on this device. Nothing is uploaded.",
-            12f,
-            COLOR_MUTED
+    private fun promptSongSearch(tab: Int, message: String?) {
+        val input = EditText(this).apply {
+            hint = "Search songs"
+            setSingleLine(true)
+            setText(searchQuery)
+            setTextColor(ArcadeUi.WHITE)
+            setHintTextColor(ArcadeUi.MUTED)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Search collection")
+            .setView(input)
+            .setNegativeButton("Clear") { _, _ ->
+                searchQuery = ""
+                buildSongbook(tab, message)
+            }
+            .setNeutralButton("Cancel", null)
+            .setPositiveButton("Search") { _, _ ->
+                searchQuery = input.text.toString().trim()
+                buildSongbook(tab, message)
+            }
+            .show()
+    }
+
+    private fun buildDifficulty(track: LibraryTrack) {
+        selectedTrack = track
+        openArcadePage("SONGBOOK") { buildSongbook(0) }
+
+        val song = arcade.card(pageBody, 8, true)
+        val songRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        songRow.addView(arcade.text(
+            if (track.youtube != null) "▶" else "♫",
+            25f, ArcadeUi.WHITE, true, gravity = Gravity.CENTER
+        ), LinearLayout.LayoutParams(dp(60), dp(50)))
+        val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        details.addView(arcade.text(track.title, 14f, ArcadeUi.WHITE, true))
+        details.addView(arcade.text(track.subtitle, 9f, ArcadeUi.MUTED))
+        details.addView(arcade.text("★★★★★", 11f, ArcadeUi.GOLD, true))
+        songRow.addView(details)
+        song.addView(songRow)
+
+        val panel = arcade.card(pageBody, 13, true)
+        panel.addView(arcade.text(
+            "SELECT A DIFFICULTY", 18f, ArcadeUi.WHITE, true, gravity = Gravity.CENTER
         ))
+        val choices = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(42), dp(5), dp(42), dp(4))
+        }
+        GameDifficulty.entries.forEach { difficulty ->
+            choices.addView(arcade.button(
+                difficulty.displayName,
+                {
+                    selectedDifficulty = difficulty
+                    buildDifficulty(track)
+                },
+                gold = selectedDifficulty == difficulty
+            ), LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(38)
+            ).apply { setMargins(0, dp(3), 0, dp(3)) })
+        }
+        panel.addView(choices)
+
+        val speedHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        speedHeader.addView(arcade.text("SPEED", 11f, ArcadeUi.WHITE, true),
+            LinearLayout.LayoutParams(0, dp(28), 1f))
+        val speedValue = arcade.text("%.1fx".format(playbackSpeed), 11f, ArcadeUi.WHITE, true)
+        speedHeader.addView(speedValue)
+        panel.addView(speedHeader)
+        val seek = SeekBar(this).apply {
+            max = 90
+            progress = ((playbackSpeed - 0.6f) * 100f).toInt().coerceIn(0, 90)
+            progressTintList = android.content.res.ColorStateList.valueOf(ArcadeUi.PURPLE)
+            thumbTintList = android.content.res.ColorStateList.valueOf(ArcadeUi.WHITE)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
+                    playbackSpeed = 0.6f + value / 100f
+                    speedValue.text = "%.1fx".format(playbackSpeed)
+                    getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                        .putFloat("playback_speed", playbackSpeed).apply()
+                }
+                override fun onStartTrackingTouch(bar: SeekBar?) = Unit
+                override fun onStopTrackingTouch(bar: SeekBar?) = Unit
+            })
+        }
+        panel.addView(seek)
+
+        panel.addView(arcade.text("CHANGE THEME", 10f, ArcadeUi.WHITE, true, gravity = Gravity.CENTER))
+        val themeScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+        val themeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        GameTheme.entries.forEach { theme ->
+            themeRow.addView(arcade.button(
+                if (selectedTheme == theme) "✓ " + theme.displayName else theme.displayName,
+                {
+                    selectedTheme = theme
+                    progress.setTheme(theme)
+                    buildDifficulty(track)
+                },
+                gold = selectedTheme == theme,
+                compact = true
+            ), LinearLayout.LayoutParams(dp(103), dp(40)).apply {
+                setMargins(dp(3), dp(3), dp(3), dp(3))
+            })
+        }
+        themeScroll.addView(themeRow)
+        panel.addView(themeScroll)
+
+        addPairButtons(
+            "LEADERBOARD",
+            { buildLeaderboard(onBack = { buildDifficulty(track) }, preferredSong = track.title) },
+            "PLAY",
+            { startTrack(track) },
+            goldSecond = true
+        )
+    }
+
+    private fun startTrack(track: LibraryTrack) {
+        selectedTrack = track
+        when {
+            track.audio != null && track.chart != null -> openLocalSong(track.audio, track.chart)
+            track.youtube != null -> openYoutubeEntry(track.youtube)
+            else -> showToast("This song has no playable chart.")
+        }
+    }
+
+    private fun buildProfile(tab: Int = 0) {
+        openArcadePage("PROFILE") { buildHome() }
+        arcade.addTabs(pageBody, listOf("DETAILS", "STATISTICS"), tab) { buildProfile(it) }
+        val entries = offlineLeaderboard.entries()
+        val points = entries.sumOf { it.score.toLong() }
+        val profile = arcade.card(pageBody, 13, true)
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        row.addView(arcade.text("●", 37f, ArcadeUi.WHITE, true, gravity = Gravity.CENTER),
+            LinearLayout.LayoutParams(dp(58), dp(58)))
+        val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        info.addView(arcade.text(progress.playerName(), 17f, ArcadeUi.WHITE, true))
+        info.addView(arcade.text("%,d Points".format(points), 10f, ArcadeUi.MUTED))
+        info.addView(arcade.text(
+            "Level " + progress.level() + "  ·  " + progress.levelProgress() + "/1000 XP",
+            10f, ArcadeUi.WHITE
+        ))
+        row.addView(info, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(arcade.button("EDIT", { editPlayerName() }, compact = true))
+        profile.addView(row)
+        val xp = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 1000
+            progress = this@MainActivity.progress.levelProgress()
+            progressTintList = android.content.res.ColorStateList.valueOf(ArcadeUi.PURPLE)
+        }
+        profile.addView(xp, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(5)))
+        arcade.addSectionTitle(pageBody, if (tab == 0) "PLAYER INFORMATION" else "STATISTICS")
+        val claimedCount = progress.tasks(true).count { it.claimed } +
+            progress.tasks(false).count { it.claimed }
+        val stats = listOf(
+            "GLOBAL RANKING" to "LOCAL ONLY",
+            "ACHIEVEMENTS" to "$claimedCount CLAIMED",
+            "SONGS PLAYED" to progress.totalRuns().toString(),
+            "SONGS IN LIBRARY" to loadLibraryTracks().size.toString(),
+            "PERFECT RUNS" to progress.totalPerfectRuns().toString(),
+            "BEST COMBO" to progress.bestCombo().toString()
+        )
+        stats.forEach { (label, value) ->
+            val card = arcade.card(pageBody, 8, true)
+            val line = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            line.addView(arcade.text(label, 11f, ArcadeUi.WHITE, true),
+                LinearLayout.LayoutParams(0, dp(30), 1f))
+            line.addView(arcade.text(value, 11f, ArcadeUi.WHITE, true))
+            card.addView(line)
+        }
+        if (tab == 1) {
+            entries.sortedByDescending { it.score }.take(12).forEach { entry ->
+                val card = arcade.card(pageBody, 7, true)
+                card.addView(arcade.text(entry.songTitle, 12f, ArcadeUi.WHITE, true))
+                card.addView(arcade.text(
+                    "%,d  ·  %.1f%%  ·  %s".format(entry.score, entry.accuracy, entry.grade),
+                    10f, ArcadeUi.MUTED
+                ))
+            }
+        }
+        addWideButton("ACHIEVEMENTS", { buildAchievements(true) })
+    }
+
+    private fun editPlayerName() {
+        val input = EditText(this).apply {
+            setSingleLine(true)
+            setText(progress.playerName())
+            hint = "Player name"
+            setTextColor(ArcadeUi.WHITE)
+            setHintTextColor(ArcadeUi.MUTED)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("EDIT PROFILE")
+            .setView(input)
+            .setNegativeButton("CANCEL", null)
+            .setPositiveButton("SAVE") { _, _ ->
+                val name = input.text.toString().trim()
+                progress.setPlayerName(name)
+                offlineLeaderboard.setPlayerName(name)
+                buildProfile(0)
+            }
+            .show()
+    }
+
+    private fun buildAchievements(daily: Boolean = true) {
+        openArcadePage("ACHIEVEMENT") { buildHome() }
+        arcade.addTabs(pageBody, listOf("DAILY", "MISSION"), if (daily) 0 else 1) {
+            buildAchievements(it == 0)
+        }
+        progress.tasks(daily).forEach { task ->
+            val card = arcade.card(pageBody, 9, true)
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            row.addView(arcade.text("✦", 21f, ArcadeUi.PURPLE, true, gravity = Gravity.CENTER),
+                LinearLayout.LayoutParams(dp(42), dp(44)))
+            val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            details.addView(arcade.text(task.title, 11f, ArcadeUi.WHITE, true))
+            details.addView(arcade.text(
+                task.progress.coerceAtMost(task.target).toString() + " of " + task.target + " Completed",
+                9f, ArcadeUi.MUTED
+            ))
+            row.addView(details, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            val reward = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+            }
+            reward.addView(arcade.text("♦ " + task.gems, 10f, ArcadeUi.GOLD, true, gravity = Gravity.CENTER))
+            reward.addView(arcade.text("XP " + task.xp, 9f, ArcadeUi.PURPLE, true, gravity = Gravity.CENTER))
+            row.addView(reward, LinearLayout.LayoutParams(dp(55), ViewGroup.LayoutParams.WRAP_CONTENT))
+            card.addView(row)
+            val claimText = when {
+                task.claimed -> "COMPLETED"
+                task.completed -> "CLAIM REWARD"
+                else -> "IN PROGRESS"
+            }
+            card.addView(arcade.button(
+                claimText,
+                {
+                    if (progress.claimAchievement(task.id)) {
+                        showToast("Reward claimed.")
+                        buildAchievements(daily)
+                    }
+                },
+                gold = task.completed && !task.claimed,
+                compact = true
+            ))
+        }
+    }
+
+    private fun buildChallenge(daily: Boolean = true) {
+        openArcadePage("CHALLENGE") { buildHome() }
+        arcade.addTabs(pageBody, listOf("DAILY", "MILESTONES"), if (daily) 0 else 1) {
+            buildChallenge(it == 0)
+        }
+        progress.tasks(daily).forEach { task ->
+            val card = arcade.card(pageBody, 11, true)
+            card.addView(arcade.text(task.title, 13f, ArcadeUi.WHITE, true))
+            card.addView(arcade.text(task.description, 10f, ArcadeUi.MUTED))
+            val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+                max = task.target
+                progress = task.progress.coerceAtMost(task.target)
+                progressTintList = android.content.res.ColorStateList.valueOf(ArcadeUi.PURPLE)
+            }
+            card.addView(bar, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(5)
+            ).apply { setMargins(0, dp(7), 0, dp(4)) })
+            val bottom = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            bottom.addView(arcade.text(
+                task.progress.coerceAtMost(task.target).toString() + "/" + task.target,
+                10f, ArcadeUi.MUTED, true
+            ), LinearLayout.LayoutParams(0, dp(30), 1f))
+            bottom.addView(arcade.button(
+                when {
+                    task.claimed -> "COMPLETED"
+                    task.completed -> "CLAIM ♦" + task.gems
+                    else -> "IN PROGRESS"
+                },
+                {
+                    if (progress.claimAchievement(task.id)) buildChallenge(daily)
+                },
+                gold = task.completed && !task.claimed,
+                compact = true
+            ))
+            card.addView(bottom)
+        }
+    }
+
+    private fun buildOptions() {
+        openArcadePage("OPTION") { buildHome() }
+        val panel = arcade.card(pageBody, 15, true)
+        panel.addView(arcade.text("VOLUME", 13f, ArcadeUi.WHITE, true))
+        val volumeRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val volumeLabel = arcade.text(progress.volume().toString() + "%", 10f, ArcadeUi.WHITE, true)
+        val volume = SeekBar(this).apply {
+            max = 100
+            progress = this@MainActivity.progress.volume()
+            progressTintList = android.content.res.ColorStateList.valueOf(ArcadeUi.PURPLE)
+            thumbTintList = android.content.res.ColorStateList.valueOf(ArcadeUi.WHITE)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
+                    this@MainActivity.progress.setVolume(value)
+                    volumeLabel.text = value.toString() + "%"
+                    applyVolume()
+                }
+                override fun onStartTrackingTouch(bar: SeekBar?) = Unit
+                override fun onStopTrackingTouch(bar: SeekBar?) = Unit
+            })
+        }
+        volumeRow.addView(volume, LinearLayout.LayoutParams(0, dp(38), 1f))
+        volumeRow.addView(volumeLabel, LinearLayout.LayoutParams(dp(45), dp(38)))
+        panel.addView(volumeRow)
+
+        fun addToggle(label: String, initial: Boolean, changed: (Boolean) -> Unit) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(6), 0, dp(6))
+            }
+            row.addView(arcade.text(label, 12f, ArcadeUi.WHITE, true),
+                LinearLayout.LayoutParams(0, dp(35), 1f))
+            row.addView(Switch(this).apply {
+                isChecked = initial
+                setOnCheckedChangeListener { _, value -> changed(value) }
+            })
+            panel.addView(row)
+        }
+        addToggle("VIBRATE", progress.vibrateEnabled()) {
+            progress.setVibrateEnabled(it)
+            applyCurrentGameOptions()
+        }
+        addToggle("EFFECT", progress.effectsEnabled()) {
+            progress.setEffectsEnabled(it)
+            applyCurrentGameOptions()
+        }
+        addToggle("HD GRAPHIC", progress.hdGraphicsEnabled()) {
+            progress.setHdGraphicsEnabled(it)
+            applyCurrentGameOptions()
+        }
+        addToggle("SHAKE/SLASH", progress.shakeSlashEnabled()) {
+            progress.setShakeSlashEnabled(it)
+            applyCurrentGameOptions()
+        }
+        val lang = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(8), 0, dp(8))
+        }
+        lang.addView(arcade.text("LANGUAGE", 12f, ArcadeUi.WHITE, true),
+            LinearLayout.LayoutParams(0, dp(36), 1f))
+        lang.addView(arcade.text("ENGLISH  ▾", 11f, ArcadeUi.MUTED, true).apply {
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("LANGUAGE")
+                    .setMessage("English is the only language currently included.")
+                    .setPositiveButton("OK", null).show()
+            }
+        })
+        panel.addView(lang)
+        addPairButtons("CALIBRATION", { showCalibrationDialog() }, "TUTORIAL", { showTutorial() })
+        addPairButtons("EDIT PROFILE", { buildProfile() }, "ACHIEVEMENT", { buildAchievements(true) })
+        pageBody.addView(arcade.text(
+            "ANDROID EDITION  ·  OFFLINE SINGLE PLAYER",
+            9f, ArcadeUi.MUTED, false, gravity = Gravity.END
+        ))
+    }
+
+    private fun showCalibrationDialog() {
+        val offsetText = TextView(this).apply {
+            text = "Timing offset: " + "%+.0f".format(timingOffset * 1000) + " ms"
+            textSize = 15f
+            setTextColor(ArcadeUi.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+        }
+        val seek = SeekBar(this).apply {
+            max = 60
+            progress = ((timingOffset + 0.30) * 100).toInt().coerceIn(0, 60)
+            progressTintList = android.content.res.ColorStateList.valueOf(ArcadeUi.PURPLE)
+            thumbTintList = android.content.res.ColorStateList.valueOf(ArcadeUi.WHITE)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
+                    timingOffset = value / 100.0 - 0.30
+                    offsetText.text = "Timing offset: " + "%+.0f".format(timingOffset * 1000) + " ms"
+                }
+                override fun onStartTrackingTouch(bar: SeekBar?) = Unit
+                override fun onStopTrackingTouch(bar: SeekBar?) = Unit
+            })
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(4), dp(18), dp(4))
+            addView(offsetText)
+            addView(seek)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("CALIBRATION")
+            .setMessage("Adjust hit timing to match your display and audio output.")
+            .setView(content)
+            .setNegativeButton("CANCEL", null)
+            .setNeutralButton("RESET") { _, _ ->
+                timingOffset = 0.0
+                saveTimingOffset()
+                gameView?.setTimingOffset(timingOffset)
+            }
+            .setPositiveButton("SAVE") { _, _ ->
+                saveTimingOffset()
+                gameView?.setTimingOffset(timingOffset)
+            }
+            .show()
+    }
+
+    private fun showTutorial() {
+        AlertDialog.Builder(this)
+            .setTitle("HOW TO PLAY")
+            .setMessage(
+                "Choose a song, difficulty and speed. Tap a lane when its bubble reaches the glowing line. " +
+                    "Use two or three fingers for chords. Keep a finger down through a hold ribbon. " +
+                    "Build a combo for x2 at 10, x4 at 25 and x8 at 50. A miss resets the multiplier."
+            )
+            .setPositiveButton("GOT IT", null)
+            .show()
+    }
+
+    private fun buildShop(tab: Int = 0) {
+        openArcadePage("SHOP") { buildHome() }
+        arcade.addTabs(pageBody, listOf("FEATURE", "CHART", "ITEM"), tab) { buildShop(it) }
+        when (tab) {
+            0 -> {
+                val feature = arcade.card(pageBody, 15, true)
+                feature.addView(arcade.text("YOUR MUSIC COLLECTION", 15f, ArcadeUi.WHITE, true, gravity = Gravity.CENTER))
+                feature.addView(arcade.text(
+                    loadLibraryTracks().size.toString() + " CHARTED TRACKS READY",
+                    10f, ArcadeUi.MUTED, true, gravity = Gravity.CENTER
+                ))
+                feature.addView(arcade.button("OPEN COLLECTION", { buildSongbook(0) }, gold = true))
+                arcade.addSectionTitle(pageBody, "FEATURED THEMES")
+                addThemeCards(pageBody)
+            }
+            1 -> {
+                arcade.addSectionTitle(pageBody, "CHARTS IN YOUR LIBRARY")
+                val tracks = loadLibraryTracks()
+                if (tracks.isEmpty()) {
+                    val card = arcade.card(pageBody, 15, true)
+                    card.addView(arcade.text("NO CHARTS FOUND", 14f, ArcadeUi.WHITE, true))
+                    card.addView(arcade.text(
+                        "Choose a music folder containing MP3/chart pairs or YouTube entries.",
+                        11f, ArcadeUi.MUTED
+                    ))
+                } else {
+                    tracks.forEach { track ->
+                        val card = arcade.card(pageBody, 8, true)
+                        card.addView(arcade.text(track.title, 12f, ArcadeUi.WHITE, true))
+                        card.addView(arcade.text(track.subtitle, 9f, ArcadeUi.MUTED))
+                        card.addView(arcade.button("OPEN SONG", { buildDifficulty(track) }, compact = true))
+                    }
+                }
+            }
+            else -> {
+                arcade.addSectionTitle(pageBody, "THEME COLLECTION")
+                addThemeCards(pageBody)
+            }
+        }
+        pageBody.addView(arcade.text(
+            "LOCAL CONTENT ONLY · NO PURCHASES OR ONLINE DOWNLOADS",
+            9f, ArcadeUi.MUTED, true, gravity = Gravity.CENTER
+        ))
+    }
+
+    private fun addThemeCards(parent: LinearLayout) {
+        GameTheme.entries.forEach { theme ->
+            val card = arcade.card(parent, 8, true)
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val swatch = View(this).apply {
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.TL_BR,
+                    intArrayOf(theme.accent, theme.backgroundBottom)
+                ).apply {
+                    cornerRadius = dp(6).toFloat()
+                    setStroke(dp(1), 0xFFB6A2C8.toInt())
+                }
+            }
+            row.addView(swatch, LinearLayout.LayoutParams(dp(56), dp(40)))
+            row.addView(arcade.text(theme.displayName, 13f, ArcadeUi.WHITE, true),
+                LinearLayout.LayoutParams(0, dp(40), 1f).apply {
+                    setMargins(dp(10), 0, 0, 0)
+                })
+            card.addView(row)
+            card.addView(arcade.button(
+                if (progress.theme() == theme) "EQUIPPED" else "EQUIP FREE",
+                {
+                    progress.setTheme(theme)
+                    selectedTheme = theme
+                    applyCurrentGameOptions()
+                    buildShop(2)
+                },
+                gold = progress.theme() != theme,
+                compact = true
+            ))
+        }
+    }
+
+    private fun applyVolume() {
+        val value = progress.volume() / 100f
+        exoPlayer?.volume = value
+        youtubeView?.evaluateJavascript(
+            "window.rhythmPlayer && window.rhythmPlayer.setVolume(" + progress.volume() + ");",
+            null
+        )
+    }
+
+    private fun applyCurrentGameOptions() {
+        gameView?.applyVisualOptions(
+            progress.theme(),
+            progress.effectsEnabled(),
+            progress.hdGraphicsEnabled(),
+            progress.vibrateEnabled(),
+            progress.shakeSlashEnabled()
+        )
+        applyVolume()
+    }
+
+    private fun saveTimingOffset() {
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+            .putFloat(TIMING_OFFSET, timingOffset.toFloat())
+            .apply()
+    }
+
+    private fun randomSong() {
+        val tracks = loadLibraryTracks()
+        if (tracks.isEmpty()) {
+            showToast("Add songs to your collection first.")
+            buildSongbook(0)
+            return
+        }
+        val next = tracks.filter { it.key != selectedTrack?.key }.randomOrNull() ?: tracks.random()
+        startTrack(next)
+    }
+
+    private fun showMessages() {
+        AlertDialog.Builder(this)
+            .setTitle("MESSAGES")
+            .setMessage("No new messages. Online mail and multiplayer invitations are not included.")
+            .setPositiveButton("CLOSE", null)
+            .show()
     }
 
     private fun chooseLibraryFolder() {
@@ -709,7 +1369,7 @@ class MainActivity : Activity() {
         libraryTreeUri = uri
         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
             .putString(LIBRARY_URI, uri.toString()).apply()
-        buildLibrary()
+        buildSongbook(0)
     }
 
     private fun libraryFolder(): DocumentFile? {
@@ -740,31 +1400,33 @@ class MainActivity : Activity() {
         currentLocalAudio = audio
         currentLocalChart = chartFile
         currentYoutubeEntry = null
+        runResultShown = false
+        sessionFinished = false
         try {
             val chart = ChartLoader.parse(readDocumentText(chartFile))
             val player = ExoPlayer.Builder(this).build()
             player.setMediaItem(MediaItem.fromUri(audio.uri))
+            player.setPlaybackParameters(PlaybackParameters(playbackSpeed))
+            player.volume = progress.volume() / 100f
             player.prepare()
             player.addListener(object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) {
-                    showToast("Audio error: ${error.errorCodeName}")
+                    showToast("Audio error: " + error.errorCodeName)
                 }
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     if (playbackState == Player.STATE_ENDED) {
-                        sessionFinished = true
                         gameView?.finishRun()
-                        refreshPlaybackButton()
                     }
                 }
             })
             exoPlayer = player
-            timingOffset = 0.0
+            timingOffset = getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getFloat(TIMING_OFFSET, 0f).toDouble()
             youtubeMode = false
-            sessionFinished = false
             sessionTitle = audio.name.orEmpty().removeSuffixIgnoreCase(".mp3")
             buildGameScreen(chart, null)
         } catch (error: Exception) {
-            showToast("Could not load song: ${error.message}")
+            showToast("Could not load song: " + error.message)
         }
     }
 
@@ -907,6 +1569,8 @@ class MainActivity : Activity() {
         currentLocalAudio = null
         currentLocalChart = null
         currentYoutubeEntry = entry
+        runResultShown = false
+        sessionFinished = false
         Toast.makeText(this, "Resolving YouTube title and chart…", Toast.LENGTH_SHORT).show()
         Thread {
             try {
@@ -925,7 +1589,8 @@ class MainActivity : Activity() {
                     youtubePlayerState = -1
                     youtubeErrorCode = -1
                     sessionFinished = false
-                    timingOffset = 0.0
+                    timingOffset = getSharedPreferences(PREFS, MODE_PRIVATE)
+                        .getFloat(TIMING_OFFSET, 0f).toDouble()
                     sessionTitle = title
                     buildGameScreen(chart, entry)
                 }
@@ -946,9 +1611,17 @@ class MainActivity : Activity() {
             this,
             chart,
             playbackSeconds = { currentPlaybackSeconds() },
-            isPlaying = { currentPlaybackIsPlaying() }
+            isPlaying = { currentPlaybackIsPlaying() },
+            difficulty = selectedDifficulty
         )
         view.setTimingOffset(timingOffset)
+        view.applyVisualOptions(
+            progress.theme(),
+            progress.effectsEnabled(),
+            progress.hdGraphicsEnabled(),
+            progress.vibrateEnabled(),
+            progress.shakeSlashEnabled()
+        )
         view.setOnMenuClickListener { showGameMenu() }
         view.setOnRunFinishedListener { summary -> onRunFinished(summary) }
         gameView = view
@@ -976,7 +1649,7 @@ class MainActivity : Activity() {
                     error: android.webkit.WebResourceError
                 ) {
                     if (request.isForMainFrame) {
-                        showToast("YouTube page failed to load: ${error.description}")
+                        showToast("YouTube page failed to load: " + error.description)
                     }
                 }
             }
@@ -1021,19 +1694,26 @@ class MainActivity : Activity() {
 
         setContentView(stage)
         applyImmersiveMode()
+        if (entry == null) {
+            gameView?.onPlaybackResumed()
+            exoPlayer?.play()
+        }
         refreshPlaybackButton()
     }
 
     private fun showGameMenu() {
+        val wasPlaying = currentPlaybackIsPlaying()
+        if (wasPlaying) togglePlayback()
         val options = arrayOf(
-            if (currentPlaybackIsPlaying()) "Pause" else "Play",
+            if (wasPlaying) "Resume" else "Play",
             "Restart song",
             "Timing correction: −10 ms",
             "Timing correction: +10 ms",
-            "Back to library"
+            "Back to Songbook",
+            "Main menu"
         )
         AlertDialog.Builder(this)
-            .setTitle("Game menu")
+            .setTitle("GAME MENU")
             .setItems(options) { _, which ->
                 when (which) {
                     0 -> togglePlayback()
@@ -1041,9 +1721,13 @@ class MainActivity : Activity() {
                     2 -> adjustTiming(-0.01)
                     3 -> adjustTiming(0.01)
                     4 -> leaveGame()
+                    5 -> {
+                        releasePlaybackResources()
+                        buildHome()
+                    }
                 }
             }
-            .setNegativeButton("Close", null)
+            .setNegativeButton("CLOSE", null)
             .show()
     }
 
@@ -1116,9 +1800,7 @@ class MainActivity : Activity() {
     private fun adjustTiming(step: Double) {
         timingOffset = (timingOffset + step).coerceIn(-0.30, 0.30)
         gameView?.setTimingOffset(timingOffset)
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-            .putFloat(TIMING_OFFSET, timingOffset.toFloat())
-            .apply()
+        saveTimingOffset()
     }
 
     private fun refreshPlaybackButton() {
@@ -1128,6 +1810,8 @@ class MainActivity : Activity() {
     private fun youtubeHtml(videoId: String, startSeconds: Double): String {
         val idJson = JSONObject.quote(videoId)
         val startJson = startSeconds.toString()
+        val speedJson = playbackSpeed.toString()
+        val volumeJson = progress.volume().toString()
         return """
             <!doctype html>
             <html>
@@ -1143,6 +1827,8 @@ class MainActivity : Activity() {
               <script>
                 const VIDEO_ID = __VIDEO_ID__;
                 const START_SECONDS = __START_SECONDS__;
+                const PLAYBACK_SPEED = __PLAYBACK_SPEED__;
+                const INITIAL_VOLUME = __INITIAL_VOLUME__;
                 window.rhythmPlayer = null;
                 function sendState() {
                   try {
@@ -1163,6 +1849,8 @@ class MainActivity : Activity() {
                     },
                     events: {
                       onReady: function(event) {
+                        event.target.setVolume(INITIAL_VOLUME);
+                        event.target.setPlaybackRate(PLAYBACK_SPEED);
                         event.target.seekTo(START_SECONDS, true);
                         event.target.playVideo();
                         sendState();
@@ -1188,6 +1876,8 @@ class MainActivity : Activity() {
         """.trimIndent()
             .replace("__VIDEO_ID__", idJson)
             .replace("__START_SECONDS__", startJson)
+            .replace("__PLAYBACK_SPEED__", speedJson)
+            .replace("__INITIAL_VOLUME__", volumeJson)
     }
 
     private inner class YoutubeBridge {
@@ -1223,7 +1913,7 @@ class MainActivity : Activity() {
 
     private fun leaveGame() {
         releasePlaybackResources()
-        buildLibrary()
+        buildSongbook(0)
     }
 
     private fun showToast(message: String) {

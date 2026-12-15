@@ -1714,6 +1714,7 @@ class MainActivity : Activity() {
         view.setOnMenuClickListener { showGameMenu() }
         view.setOnRunFinishedListener { summary -> onRunFinished(summary) }
         gameView = view
+        var updateYoutubePopupPlacement: (() -> Unit)? = null
         stage.addView(
             view,
             FrameLayout.LayoutParams(
@@ -1725,6 +1726,25 @@ class MainActivity : Activity() {
         if (entry != null) {
             val web = WebView(this)
             youtubeView = web
+            val refreshPopupPlacement = {
+                stage.post {
+                    if (web.height > 0 && view.height > 0) {
+                        val videoLocation = IntArray(2)
+                        val gameLocation = IntArray(2)
+                        web.getLocationOnScreen(videoLocation)
+                        view.getLocationOnScreen(gameLocation)
+                        val webBottomInGame = videoLocation[1] + web.height - gameLocation[1]
+                        view.setMultiplierPopupSafeTop((webBottomInGame + dp(12)).toFloat())
+                    }
+                }
+            }
+            updateYoutubePopupPlacement = refreshPopupPlacement
+            stage.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                refreshPopupPlacement()
+            }
+            web.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                refreshPopupPlacement()
+            }
             web.setBackgroundColor(Color.BLACK)
             web.settings.javaScriptEnabled = true
             web.settings.domStorageEnabled = true
@@ -1806,6 +1826,7 @@ class MainActivity : Activity() {
         }
 
         setContentView(stage)
+        updateYoutubePopupPlacement?.invoke()
         applyImmersiveMode()
         if (entry == null) {
             gameView?.onPlaybackResumed()

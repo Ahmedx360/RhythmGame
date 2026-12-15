@@ -91,6 +91,8 @@ class RhythmGameView(
     }
     private val popEffects = mutableListOf<PopEffect>()
     private var multiplierPopup: MultiplierPopup? = null
+    // View-local Y coordinate below the YouTube viewport, including the requested gap.
+    private var multiplierPopupSafeTop = Float.NaN
     private val fireAccent = 0xFFFF792D.toInt()
     private val fireLaneColors = intArrayOf(
         0xFFFF6536.toInt(), 0xFFFFA12E.toInt(), 0xFFFFD36A.toInt()
@@ -162,6 +164,11 @@ class RhythmGameView(
     }
 
     fun getTimingOffset(): Double = timingOffset
+
+    fun setMultiplierPopupSafeTop(top: Float) {
+        multiplierPopupSafeTop = top.takeIf { it.isFinite() } ?: Float.NaN
+        invalidate()
+    }
 
     fun setChartBubbleSpacing(value: Float) {
         chartBubbleSpacing = value.coerceIn(1.00f, 3.00f)
@@ -951,11 +958,26 @@ class RhythmGameView(
             else -> 0xFFFF762C.toInt()
         }
         val centerX = w * 0.5f
-        val centerY = h * 0.255f
         val radius = min(w * 0.19f, h * 0.105f)
+        // Reduce the whole existing popup uniformly so its artwork and animation stay intact.
+        val defaultPopupSize = 0.84f
+        val maximumGlowExtent = radius * 1.65f * 1.34f
+        val hasYoutubeViewport = multiplierPopupSafeTop.isFinite()
+        val popupSize = if (hasYoutubeViewport) {
+            val availableHeight = (h - multiplierPopupSafeTop).coerceAtLeast(0f)
+            min(defaultPopupSize, availableHeight / (maximumGlowExtent * 2f))
+        } else {
+            defaultPopupSize
+        }
+        // Anchor the top of the largest animated glow just below the measured WebView edge.
+        val centerY = if (hasYoutubeViewport) {
+            multiplierPopupSafeTop + maximumGlowExtent * popupSize
+        } else {
+            h * 0.255f
+        }
 
         canvas.save()
-        canvas.scale(scale, scale, centerX, centerY)
+        canvas.scale(scale * popupSize, scale * popupSize, centerX, centerY)
         paint.shader = RadialGradient(
             centerX, centerY, radius * 1.65f,
             intArrayOf(

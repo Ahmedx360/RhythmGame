@@ -20,6 +20,47 @@ def _rhythmic_audio(sample_rate: int = 22050, duration: float = 8.0) -> np.ndarr
     return audio
 
 
+def _pattern_note(index: int, pitch: float, band: int = 1) -> Candidate:
+    bands = np.full(3, 0.05, dtype=np.float32)
+    bands[band] = 1.0
+    return Candidate(
+        time=index * 0.12,
+        grid_time=index * 0.12,
+        beat=index * 0.24,
+        bar=0,
+        slot=index * 6,
+        strength=1.0,
+        bands=bands,
+        pitch=pitch,
+    )
+
+
+def test_swung_hard_grid_contains_sixteenths_and_triplets():
+    fractions = _grid_fractions(4, True)
+    assert 0.25 in fractions and 0.5 in fractions
+    assert 1.0 / 3.0 in fractions and 2.0 / 3.0 in fractions
+
+
+def test_rising_melody_gets_a_staircase_lane_shape():
+    notes = [_pattern_note(i, 0.40 + i * 0.12) for i in range(4)]
+    shaped = _pattern_preferences(notes, np.full((4, 3), 1.0 / 3.0), LEVELS["Hard"])
+    assert np.argmax(shaped, axis=1).tolist() == [0, 1, 2, 1]
+
+
+def test_alternating_melody_gets_an_edge_trill_shape():
+    notes = [_pattern_note(i, pitch) for i, pitch in enumerate([0.4, 0.7, 0.4, 0.7])]
+    shaped = _pattern_preferences(notes, np.full((4, 3), 1.0 / 3.0), LEVELS["Hard"])
+    assert np.argmax(shaped, axis=1).tolist() == [0, 2, 0, 2]
+
+
+def test_alternating_instrument_bands_get_a_response_pattern():
+    notes = [_pattern_note(i, 0.5, role) for i, role in enumerate([0, 2, 0, 2])]
+    shaped = _pattern_preferences(notes, np.full((4, 3), 1.0 / 3.0), LEVELS["Hard"])
+    assert np.argmax(shaped, axis=1).tolist() == [0, 2, 0, 2]
+
+
+
+
 def test_rejects_audio_shorter_than_two_seconds():
     with pytest.raises(ValueError, match="two seconds"):
         make_chart(np.zeros(1000, dtype=np.float32), 22050)

@@ -165,6 +165,14 @@ def _grid_rescue(
 
     return rescued
 
+def _grid_fractions(subdivisions: int, swung: bool) -> list[float]:
+    """Build a mixed rhythmic vocabulary for the current feel and difficulty."""
+    if swung and subdivisions > 1:
+        if subdivisions == 2:
+            return [0.0, 2.0 / 3.0]
+        return [0.0, 0.25, 1.0 / 3.0, 0.5, 2.0 / 3.0, 0.75]
+    return [k / subdivisions for k in range(subdivisions)]
+
 def _candidates(features: Features, beats: np.ndarray, downbeat: int,
                 subdivisions: int, swung: bool, floor: float) -> list[Candidate]:
     """Detect attacks, then refine weak events against the musical grid."""
@@ -354,6 +362,73 @@ def _lane_preferences(notes: list[Candidate]) -> np.ndarray:
             preference[i, melodic_lane] += 0.6
     return preference
 
+
+def _pattern_preferences(
+    notes: list[Candidate],
+    preference: np.ndarray,
+    level: Level,
+) -> np.ndarray:
+    """Add intentional four-note lane shapes to the acoustic preferences."""
+    result = np.asarray(preference, dtype=np.float64).copy()
+    if len(notes) < 4:
+        return result
+
+    max_gap = 0.34 if level is LEVELS["Hard"] else 0.58
+    for start in range(0, len(notes) - 3, 3):
+        group = notes[start:start + 4]
+        if len({note.bar for note in group}) != 1:
+            continue
+        gaps = np.diff([note.time for note in group])
+        if np.any(gaps <= 0) or float(gaps.max()) > max_gap:
+            continue
+
+        pitches = np.asarray([note.pitch for note in group], dtype=np.float64)
+        movement = np.diff(pitches)
+        targets: list[int] | None = None
+        bonus = 0.0
+
+        # A clear rising/falling phrase travels across the playfield.
+        if np.all(movement > 0.045) and pitches[-1] - pitches[0] >= 0.16:
+            targets, bonus = [0, 1, 2, 1], 0.46
+        elif np.all(movement < -0.045) and pitches[0] - pitches[-1] >= 0.16:
+            targets, bonus = [2, 1, 0, 1], 0.46
+
+        # Alternating pitch movement becomes an edge-to-edge trill.
+        if targets is None:
+            alternating = (
+                movement[0] * movement[1] < 0
+                and movement[1] * movement[2] < 0
+                and float(np.min(np.abs(movement))) >= 0.07
+                and float(np.ptp(pitches)) >= 0.14
+            )
+            if alternating:
+                targets = [0, 2, 0, 2] if movement[0] > 0 else [2, 0, 2, 0]
+                bonus = 0.42
+
+        # Alternating spectral roles create a readable call-and-response.
+        if targets is None:
+            roles = [int(np.argmax(note.bands)) for note in group]
+            if roles[0] == roles[2] and roles[1] == roles[3] and roles[0] != roles[1]:
+                targets = [0 if role == roles[0] else 2 for role in roles]
+                bonus = 0.34
+
+        # Very fast, evenly spaced attacks form short rolls even without pitch cues.
+        if targets is None and level is LEVELS["Hard"]:
+            mean_gap = float(np.mean(gaps))
+            variation = float(np.std(gaps) / max(mean_gap, 1e-9))
+            if mean_gap <= 0.19 and variation <= 0.22:
+                roles = [int(np.argmax(note.bands)) for note in group]
+                start_lane = 0 if roles.count(0) + roles.count(1) >= roles.count(2) else 2
+                other_lane = 2 if start_lane == 0 else 0
+                targets = [start_lane, other_lane, start_lane, other_lane]
+                bonus = 0.28
+
+        if targets is not None:
+            for offset, lane in enumerate(targets):
+                result[start + offset, lane] += bonus
+
+    result /= np.maximum(result.sum(axis=1, keepdims=True), 1e-9)
+    return result
 
 def _best_path(times: np.ndarray, preference: np.ndarray, level: Level,
                bias: np.ndarray) -> list[int]:

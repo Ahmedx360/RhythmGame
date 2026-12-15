@@ -78,10 +78,10 @@ class LocalGameData(context: Context) {
     fun setShakeSlashEnabled(value: Boolean) = prefs.edit().putBoolean(SHAKE_SLASH, value).apply()
 
     fun chartBubbleSpacing(): Float =
-        prefs.getFloat(CHART_BUBBLE_SPACING, 1.0f).coerceIn(0.70f, 1.50f)
+        prefs.getFloat(CHART_BUBBLE_SPACING, 1.0f).coerceIn(0.50f, 2.00f)
 
     fun setChartBubbleSpacing(value: Float) {
-        prefs.edit().putFloat(CHART_BUBBLE_SPACING, value.coerceIn(0.70f, 1.50f)).apply()
+        prefs.edit().putFloat(CHART_BUBBLE_SPACING, value.coerceIn(0.50f, 2.00f)).apply()
     }
 
     fun theme(): GameTheme = GameTheme.fromName(prefs.getString(THEME, GameTheme.GALAXY.name))

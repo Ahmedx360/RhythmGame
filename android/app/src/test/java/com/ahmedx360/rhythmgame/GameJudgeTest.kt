@@ -34,7 +34,7 @@ class GameJudgeTest {
         judge.resume()
         judge.release(source = 404, now = 3.0)
 
-        assertEquals(2, judge.hits)
+        assertEquals(1, judge.hits)
         assertEquals(0, judge.misses)
         assertEquals(2100, judge.score)
     }
@@ -115,6 +115,40 @@ class GameJudgeTest {
 
         assertEquals(defaultJudge.hits, normalJudge.hits)
         assertEquals(defaultJudge.misses, normalJudge.misses)
+    }
+
+    @Test
+    fun strayTapDoesNotDoubleCountTheUpcomingNoteAsMiss() {
+        val judge = GameJudge(listOf(ChartNote(time = 1.0, lane = 0, duration = 0.0)))
+        judge.press(lane = 0, source = 1, now = 0.70)
+        assertEquals(0, judge.misses)
+        judge.update(1.25)
+        assertEquals(1, judge.misses)
+        judge.update(1.50)
+        assertEquals(1, judge.misses)
+    }
+
+    @Test
+    fun closestNoteIsChosenWhenTwoSameLaneNotesShareTheHitWindow() {
+        val judge = GameJudge(listOf(
+            ChartNote(time = 1.0, lane = 0, duration = 0.0),
+            ChartNote(time = 1.18, lane = 0, duration = 0.0)
+        ))
+        judge.press(lane = 0, source = 1, now = 1.16)
+        assertEquals(1, judge.hits)
+        assertEquals(0, judge.misses)
+        assertEquals(700, judge.score)
+    }
+
+    @Test
+    fun successfulHoldCountsAsOneHitAndAwardsCompletionBonus() {
+        val judge = GameJudge(listOf(ChartNote(time = 1.0, lane = 0, duration = 1.0)))
+        judge.press(lane = 0, source = 1, now = 1.0)
+        judge.release(source = 1, now = 2.0)
+        assertEquals(1, judge.hits)
+        assertEquals(0, judge.misses)
+        assertEquals(1, judge.maxCombo)
+        assertEquals(1500, judge.score)
     }
 
 }

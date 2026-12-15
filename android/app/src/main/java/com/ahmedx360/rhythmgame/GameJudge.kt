@@ -103,17 +103,18 @@ class GameJudge(
             return
         }
 
-        val index = notes.indices.firstOrNull { candidate ->
-            val note = notes[candidate]
-            !judged[candidate] &&
-                note.lane == lane &&
-                note.time >= now - hitWindow &&
-                note.time <= now + hitWindow
-        } ?: -1
-        if (index < 0) {
-            if (now >= 0.0) fail()
-            return
-        }
+        // Select the closest eligible note, rather than the first note in chart order.
+        // A stray tap does not consume a note; the note is counted as a miss once,
+        // when its deadline passes in update().
+        val index = notes.indices
+            .asSequence()
+            .filter { candidate ->
+                val note = notes[candidate]
+                !judged[candidate] && note.lane == lane &&
+                    abs(note.time - now) <= hitWindow
+            }
+            .minByOrNull { abs(notes[it].time - now) } ?: -1
+        if (index < 0) return
 
         judged[index] = true
         val error = abs(notes[index].time - now)
@@ -179,7 +180,10 @@ class GameJudge(
         val kept = max(0.0, min(now, end) - note.time)
         score += (kept * HOLD_POINTS_PER_SECOND * multiplier).toInt()
         if (now >= end - releaseWindow) {
-            success(HOLD_BONUS, "HOLD!")
+            // A hold is one chart note: completion awards bonus points, not
+            // a second hit/combo increment.
+            score += HOLD_BONUS * multiplier
+            message = "HOLD!"
         } else {
             fail("RELEASED")
         }

@@ -936,13 +936,13 @@ class MainActivity : Activity() {
         }
         val spacingValue = arcade.text("%.0f%%".format(currentSpacing * 100f), 13f, ArcadeUi.WHITE, true)
         val spacingSeek = SeekBar(this).apply {
-            max = 80
-            progress = ((currentSpacing - 0.70f) * 100f).toInt().coerceIn(0, 80)
+            max = 150
+            progress = ((currentSpacing - 0.50f) * 100f).toInt().coerceIn(0, 150)
             progressTintList = android.content.res.ColorStateList.valueOf(ArcadeUi.PURPLE)
             thumbTintList = android.content.res.ColorStateList.valueOf(ArcadeUi.WHITE)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
-                    val spacing = 0.70f + value / 100f
+                    val spacing = 0.50f + value / 100f
                     this@MainActivity.progress.setChartBubbleSpacing(spacing)
                     gameView?.setChartBubbleSpacing(spacing)
                     spacingValue.text = "%.0f%%".format(spacing * 100f)
@@ -955,7 +955,7 @@ class MainActivity : Activity() {
         spacingRow.addView(spacingSeek, LinearLayout.LayoutParams(0, dp(42), 1f))
         spacingRow.addView(spacingValue, LinearLayout.LayoutParams(dp(52), dp(42)))
         panel.addView(spacingRow)
-        panel.addView(arcade.text("COMPACT  ←                         →  SPREAD OUT", 11f, ArcadeUi.MUTED))
+        panel.addView(arcade.text("TIGHT  ←                              →  WIDE", 11f, ArcadeUi.MUTED))
 
         fun addToggle(label: String, initial: Boolean, changed: (Boolean) -> Unit) {
             val row = LinearLayout(this).apply {

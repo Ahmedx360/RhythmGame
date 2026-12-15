@@ -79,8 +79,8 @@ The Python checks workflow compiles the Python files and runs the automated test
 4. First detect clear audio attacks; then make a second, beat-informed pass to recover quieter attacks near plausible subdivisions. Require local novelty and frequency-band confirmation to avoid filling empty beats with noise.
 5. Select notes using local intensity, beat accents and syncopation. Similar bars retain a recognizable motif, but stronger new attacks can change the pattern instead of forcing exact repetition.
 6. For swung Hard sections, analyze a mixed grid containing both sixteenths and triplets rather than switching the entire bar to triplets.
-7. Choose lanes using instrument-band roles and four-note phrase shapes: rising/falling melodies form staircases, alternating melodies form edge trills, and alternating sound bands create readable response patterns. These are soft hints, so audio evidence and lane balance still matter.
-8. Add two-note chords on the biggest accents (Normal and Hard).
+7. Choose lanes using instrument-band roles and phrase shapes: stable riffs can become same-lane streams, alternating roles become two-lane streams, and distinct melodic movement becomes staircases or trills. Lane balancing is a soft constraint so it does not destroy a musically supported run.
+8. Add two-note chords on strong downbeats and on syncopated offbeats when multiple frequency bands support a layered accent.
 9. Turn sustained pitched sounds into hold notes (`duration` seconds, 0 for a tap). Easy plays nothing else during a hold; Normal and Hard allow a few notes in the other lanes.
 
 | Difficulty | Target notes/second | Finest rhythm |

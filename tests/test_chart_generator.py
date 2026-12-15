@@ -2,7 +2,8 @@ import numpy as np
 import pytest
 
 from chart_generator import (
-    LANES, Candidate, LEVELS, _grid_fractions, _pattern_preferences, make_chart,
+    LANES, Candidate, LEVELS, _add_chords, _best_path, _grid_fractions,
+    _pattern_preferences, make_chart,
 )
 
 
@@ -148,13 +149,55 @@ def test_difficulties_are_clearly_different():
     assert counts["Normal"] < 0.8 * counts["Hard"]
 
 
-def test_uses_all_lanes_without_long_fast_runs():
+def test_uses_all_lanes_without_forcing_artificial_lane_changes():
     notes = make_chart(_drum_loop(120), 22050, difficulty="Hard", chords=False)["notes"]
     for lane in LANES:
         assert sum(note["lane"] == lane for note in notes) >= 0.15 * len(notes)
-    for first, second, third in zip(notes, notes[1:], notes[2:]):
-        if third["time"] - first["time"] < 1.0:
-            assert not first["lane"] == second["lane"] == third["lane"]
+    assert all(note["lane"] in range(3) for note in notes)
+
+
+def test_stable_instrument_phrase_becomes_a_same_lane_stream():
+    notes = [_pattern_note(i, 0.50 + (i % 2) * 0.015, band=1) for i in range(4)]
+    shaped = _pattern_preferences(notes, np.full((4, 3), 1.0 / 3.0), LEVELS["Hard"])
+    assert np.argmax(shaped, axis=1).tolist() == [1, 1, 1, 1]
+
+
+def test_dynamic_programming_preserves_evidence_backed_jacks():
+    preference = np.tile([0.05, 0.90, 0.05], (5, 1))
+    lanes = _best_path(
+        np.arange(5, dtype=float) * 0.15,
+        preference,
+        LEVELS["Hard"],
+        np.zeros(3),
+    )
+    assert lanes == [1, 1, 1, 1, 1]
+
+
+def test_layered_offbeat_attack_can_become_a_chord():
+    notes = [_pattern_note(i, 0.5, band=i % 3) for i in range(4)]
+    notes[0].slot = 6
+    notes[0].time = 0.12
+    notes[0].bands = np.array([1.0, 0.05, 0.9], dtype=np.float32)
+    for i in range(1, 4):
+        notes[i].time = 0.62 * i
+        notes[i].slot = 12 * i + 6
+    preference = np.tile([0.55, 0.10, 0.35], (4, 1))
+    result = _add_chords(notes, preference, LEVELS["Hard"])
+    chord_notes = [note for note in result if note.time == notes[0].time]
+    assert len(chord_notes) == 2
+    assert len({note.lane for note in chord_notes}) == 2
+
+
+def test_single_band_offbeat_is_not_promoted_to_a_chord():
+    notes = [_pattern_note(i, 0.5, band=1) for i in range(4)]
+    notes[0].slot = 6
+    for i, note in enumerate(notes):
+        note.time = 0.12 + 0.62 * i
+        note.slot = 6 + 12 * i
+        note.bands = np.array([0.02, 1.0, 0.02], dtype=np.float32)
+    preference = np.tile([0.05, 0.90, 0.05], (4, 1))
+    result = _add_chords(notes, preference, LEVELS["Hard"])
+    assert not any(note.chord for note in result)
 
 
 def test_chords_are_two_different_lanes_and_optional():

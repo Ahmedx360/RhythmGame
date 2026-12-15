@@ -28,7 +28,7 @@ class Level:
 LEVELS = {
     "Easy": Level(1.4, 0.34, 2, 0.60, 0.0),
     "Normal": Level(2.6, 0.22, 2, 0.34, 0.25),
-    "Hard": Level(4.6, 0.11, 4, 0.22, 0.75),
+    "Hard": Level(4.6, 0.11, 4, 0.22, 1.35),
 }
 
 
@@ -368,76 +368,102 @@ def _pattern_preferences(
     preference: np.ndarray,
     level: Level,
 ) -> np.ndarray:
-    """Add intentional four-note lane shapes to the acoustic preferences."""
+    """Recognize musical phrases and bias lanes toward reference-like archetypes.
+
+    Stable instrument figures become same-lane streams; alternating roles
+    become two-lane streams; clearly changing melodies can become staircases
+    or trills. These are evidence-based preferences, not forced note creation.
+    """
     result = np.asarray(preference, dtype=np.float64).copy()
     if len(notes) < 4:
         return result
 
     max_gap = 0.34 if level is LEVELS["Hard"] else 0.58
-    for start in range(0, len(notes) - 3, 3):
+    for start in range(len(notes) - 3):
         group = notes[start:start + 4]
-        if len({note.bar for note in group}) != 1:
-            continue
         gaps = np.diff([note.time for note in group])
-        if np.any(gaps <= 0) or float(gaps.max()) > max_gap:
+        if (
+            np.any(gaps <= 0)
+            or float(gaps.max()) > max_gap
+            or float(np.std(gaps) / max(np.mean(gaps), 1e-9)) > 0.38
+        ):
             continue
 
+        bands = np.maximum(
+            np.stack([np.asarray(note.bands, dtype=np.float64) for note in group]),
+            1e-7,
+        )
+        profiles = bands / np.maximum(np.linalg.norm(bands, axis=1, keepdims=True), 1e-9)
+        profile_consistency = float(np.mean([
+            profiles[i] @ profiles[i + 1] for i in range(3)
+        ]))
+        roles = [int(np.argmax(note.bands)) for note in group]
+        role_counts = np.bincount(roles, minlength=3)
+        dominant_role = int(np.argmax(role_counts))
         pitches = np.asarray([note.pitch for note in group], dtype=np.float64)
         movement = np.diff(pitches)
+        pitch_range = float(np.ptp(pitches))
+
+        monotonic_contour = (
+            (np.all(movement > 0.10) or np.all(movement < -0.10))
+            and pitch_range >= 0.32
+        )
+        alternating_pitch = (
+            movement[0] * movement[1] < 0
+            and movement[1] * movement[2] < 0
+            and float(np.min(np.abs(movement))) >= 0.07
+            and pitch_range >= 0.14
+        )
+
         targets: list[int] | None = None
         bonus = 0.0
 
-        # A clear rising/falling phrase travels across the playfield.
-        if np.all(movement > 0.045) and pitches[-1] - pitches[0] >= 0.16:
-            targets, bonus = [0, 1, 2, 1], 0.62
-        elif np.all(movement < -0.045) and pitches[0] - pitches[-1] >= 0.16:
-            targets, bonus = [2, 1, 0, 1], 0.62
+        # A stable repeated instrument role is a stream/jack. Do not force
+        # lane changes just because several notes arrive quickly in succession.
+        stable_stream = (
+            not monotonic_contour
+            and not alternating_pitch
+            and role_counts[dominant_role] >= 3
+            and profile_consistency >= 0.70
+            and pitch_range <= 0.72
+        )
+        if stable_stream:
+            targets, bonus = [dominant_role] * 4, 0.90
 
-        # Alternating pitch movement becomes an edge-to-edge trill.
-        if targets is None:
-            alternating = (
-                movement[0] * movement[1] < 0
-                and movement[1] * movement[2] < 0
-                and float(np.min(np.abs(movement))) >= 0.07
-                and float(np.ptp(pitches)) >= 0.14
-            )
-            if alternating:
-                targets = [0, 2, 0, 2] if movement[0] > 0 else [2, 0, 2, 0]
-                bonus = 0.78
+        # A distinct rising/falling phrase should travel across the pads.
+        if targets is None and monotonic_contour:
+            if np.all(movement > 0):
+                targets, bonus = [0, 1, 2, 1], 0.70
+            else:
+                targets, bonus = [2, 1, 0, 1], 0.70
 
-        # Alternating spectral roles create a readable call-and-response.
+        if targets is None and alternating_pitch:
+            targets = [0, 2, 0, 2] if movement[0] > 0 else [2, 0, 2, 0]
+            bonus = 0.78
+
+        # Alternating spectral roles create a readable two-lane response stream.
         if targets is None:
-            roles = [int(np.argmax(note.bands)) for note in group]
             if roles[0] == roles[2] and roles[1] == roles[3] and roles[0] != roles[1]:
                 targets = [0 if role == roles[0] else 2 for role in roles]
-                bonus = 0.64
+                bonus = 0.78
 
-        # Very fast, evenly spaced attacks form short rolls even without pitch cues.
-        if targets is None and level is LEVELS["Hard"]:
-            mean_gap = float(np.mean(gaps))
-            variation = float(np.std(gaps) / max(mean_gap, 1e-9))
-            if mean_gap <= 0.19 and variation <= 0.22:
-                roles = [int(np.argmax(note.bands)) for note in group]
-                start_lane = 0 if roles.count(0) + roles.count(1) >= roles.count(2) else 2
-                other_lane = 2 if start_lane == 0 else 0
-                targets = [start_lane, other_lane, start_lane, other_lane]
-                bonus = 0.66
+        # Fallback for rapid, evenly spaced figures with unreliable timbre/pitch.
+        if targets is None and level is LEVELS["Hard"] and float(np.mean(gaps)) <= 0.17:
+            other_lane = 2 if dominant_role == 0 else 0
+            targets = [dominant_role, other_lane, dominant_role, other_lane]
+            bonus = 0.52
 
         if targets is not None:
             for offset, lane in enumerate(targets):
                 row = result[start + offset]
-                # Blend toward the detected pattern instead of merely adding a
-                # small bonus. A clear phrase shape must survive strong but
-                # generic timbre preferences (for example, a midrange melody).
                 row *= 1.0 - bonus
                 row[lane] += bonus
 
-    result /= np.maximum(result.sum(axis=1, keepdims=True), 1e-9)
-    return result
+    return result / np.maximum(result.sum(axis=1, keepdims=True), 1e-9)
 
 def _best_path(times: np.ndarray, preference: np.ndarray, level: Level,
                bias: np.ndarray) -> list[int]:
-    """Dynamic programme over the last two lanes for comfortable patterns."""
+    """Choose lanes while preserving same-lane streams when audio supports them."""
     scores = {(None, None): (0.0, [])}
     for i, time in enumerate(times):
         gap = time - times[i - 1] if i else 99.0
@@ -445,39 +471,60 @@ def _best_path(times: np.ndarray, preference: np.ndarray, level: Level,
         for (older, last), (total, path) in scores.items():
             for lane in range(3):
                 cost = 1.0 - preference[i, lane] + bias[lane]
+                stream_lock = (
+                    i > 0
+                    and lane == last
+                    and gap <= level.jack_gap * 1.6
+                    and preference[i, lane] >= 0.72
+                    and preference[i - 1, lane] >= 0.72
+                )
                 if lane == last:
-                    if gap < level.jack_gap:
+                    if stream_lock:
+                        cost += 0.02
+                    elif gap < level.jack_gap:
                         cost += 2.0
                     elif gap < 1.0:
                         cost += 0.15
-                    if older == last and gap < 1.0:
-                        cost += 1.2  # three in a row gets dull
+                    if older == last and gap < 1.0 and not stream_lock:
+                        cost += 1.2
                 elif last is not None and abs(lane - last) == 2 and gap < 0.2:
-                    cost += 0.35     # fast edge-to-edge jumps are awkward
+                    cost += 0.35
                 key = (last, lane)
                 if key not in following or total + cost < following[key][0]:
                     following[key] = (total + cost, path + [lane])
         scores = following
     return min(scores.values(), key=lambda item: item[0])[1]
 
-
-def _repeat_patterns(notes: list[Candidate], lanes: list[int],
-                     groups: dict[int, int], level: Level) -> list[int]:
-    """Give repeated bars the same lanes, so patterns can be learned."""
+def _repeat_patterns(
+    notes: list[Candidate],
+    lanes: list[int],
+    groups: dict[int, int],
+    level: Level,
+    preference: np.ndarray | None = None,
+) -> list[int]:
+    """Reuse repeated-bar motifs without breaking intentional same-lane streams."""
     memory: dict[tuple[int, int], int] = {}
     result: list[int] = []
     for i, (note, lane) in enumerate(zip(notes, lanes)):
         key = (groups[note.bar], note.slot)
         wanted = memory.get(key, lane)
         near = i and note.time - notes[i - 1].time < level.jack_gap
-        three = (i > 1 and result[-1] == result[-2] == wanted
-                 and note.time - notes[i - 2].time < 1.0)
-        if (near and result[-1] == wanted) or three:
+        three = (
+            i > 1 and result[-1] == result[-2] == wanted
+            and note.time - notes[i - 2].time < 1.0
+        )
+        stream_lock = (
+            preference is not None
+            and i > 0
+            and wanted == result[-1]
+            and preference[i, wanted] >= 0.72
+            and preference[i - 1, wanted] >= 0.72
+        )
+        if ((near and result[-1] == wanted) or three) and not stream_lock:
             wanted = lane if lane != result[-1] else (result[-1] + 1) % 3
         result.append(wanted)
         memory.setdefault(key, wanted)
     return result
-
 
 def _assign_lanes(notes: list[Candidate], groups: dict[int, int], level: Level) -> None:
     preference = _lane_preferences(notes)
@@ -485,50 +532,87 @@ def _assign_lanes(notes: list[Candidate], groups: dict[int, int], level: Level) 
     times = np.array([c.time for c in notes])
     bias = np.zeros(3)
     best: tuple[float, list[int]] | None = None
-    for attempt in range(40):
+    indices = np.arange(len(notes))
+
+    for attempt in range(24):
         lanes = _repeat_patterns(
-            notes, _best_path(times, preference, level, bias), groups, level
+            notes,
+            _best_path(times, preference, level, bias),
+            groups,
+            level,
+            preference,
         )
         share = np.bincount(lanes, minlength=3) / len(lanes)
         spread = float(share.max() - share.min())
-        if best is None or spread < best[0]:
-            best = (spread, lanes)
-        if spread <= 0.16:
+        acoustic_cost = float(np.mean(1.0 - preference[indices, lanes]))
+        # Musical phrase fit dominates; a small balance penalty prevents
+        # unmotivated lane collapse without flattening real streams.
+        objective = acoustic_cost + 0.18 * spread
+        if best is None or objective < best[0]:
+            best = (objective, lanes)
+        if spread <= 0.22:
             break
-        bias += 1.2 / (attempt + 4) * (share - 1 / 3)
+        bias += 0.45 / (attempt + 4) * (share - 1 / 3)
+
     for note, lane in zip(notes, best[1]):
         note.lane = lane
 
-
 def _add_chords(notes: list[Candidate], preference: np.ndarray, level: Level) -> list[Candidate]:
-    """Double up the biggest on-beat accents."""
+    """Add doubles on strong accents and layered offbeats.
+
+    Downbeat accents can stand alone as chord evidence. Offbeat chords require
+    a corroborating second frequency band, so the generator follows stacked
+    instruments and syncopated accents rather than blindly doubling notes.
+    """
     if not notes or level.chords_per_bar <= 0:
         return notes
+
     bars = len({c.bar for c in notes})
-    budget = int(bars * level.chords_per_bar)
-    order = sorted(range(len(notes)),
-                   key=lambda i: notes[i].strength * notes[i].bands.sum(), reverse=True)
+    budget = int(np.ceil(bars * level.chords_per_bar))
+    raw = np.stack([np.maximum(c.bands, 0.0) for c in notes])
+    order = sorted(
+        range(len(notes)),
+        key=lambda i: notes[i].strength * (0.55 + 0.15 * float(raw[i].sum())),
+        reverse=True,
+    )
+
     extra: list[Candidate] = []
     for i in order:
         if len(extra) >= budget:
             break
         note = notes[i]
-        if note.slot % 12 or note.strength < 0.7:
+        if note.chord:
             continue
-        # A held finger leaves no room for a two-note chord.
-        if any(other.hold and other.time - 0.01 <= note.time
-               <= other.time + other.hold + level.jack_gap for other in notes):
+        band_levels = np.sort(raw[i])
+        strongest = float(band_levels[-1])
+        second = float(band_levels[-2])
+        layered = strongest > 0.0 and second >= max(0.24, 0.38 * strongest)
+        on_downbeat = note.slot % 12 == 0
+        rhythmic_subdivision = note.slot % 6 == 0 or note.slot % 12 in (4, 8)
+
+        if on_downbeat:
+            if note.strength < 0.62:
+                continue
+        elif not (layered and rhythmic_subdivision and note.strength >= 0.52):
             continue
+
         before = note.time - notes[i - 1].time if i else 99.0
         after = notes[i + 1].time - note.time if i + 1 < len(notes) else 99.0
-        if min(before, after) < level.jack_gap:
+        if min(before, after) < max(0.075, level.min_gap * 0.72):
             continue
+        if any(
+            other.hold and other.time - 0.01 <= note.time
+            <= other.time + other.hold + level.jack_gap
+            for other in notes
+        ):
+            continue
+
         free = [lane for lane in range(3) if lane != note.lane]
         partner = max(free, key=lambda lane: preference[i, lane])
         extra.append(Candidate(**{**note.__dict__, "lane": partner, "chord": True}))
         note.chord = True
-    return sorted(notes + extra, key=lambda c: (c.time, c.lane))
 
+    return sorted(notes + extra, key=lambda c: (c.time, c.lane))
 
 def make_chart(
     audio: np.ndarray,
@@ -651,8 +735,9 @@ def make_chart(
             "hold_count": sum(1 for n in notes if n["duration"] > 0),
             "analysis_passes": 2,
             "onset_method": "multi-resolution SuperFlux + beat-grid recovery",
-            "lane_patterning": "melodic stairs, alternating trills and timbre responses",
-            "generator": "RhythmGame beat-aware phrase-pattern v5",
+            "lane_patterning": "same-lane streams, alternating fills, melodic contours and timbre responses",
+            "chord_method": "multi-band evidence with syncopated chord support",
+            "generator": "RhythmGame music-phrase pattern v6",
         },
         "notes": notes,
     }

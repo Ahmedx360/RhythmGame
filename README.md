@@ -128,3 +128,11 @@ Times are seconds from the start of the decoded audio. Schedule note arrival aga
 ## YouTube video mode
 
 RhythmGame can stream videos from a configurable YouTube playlist while playing pre-generated charts. The Windows game embeds Chromium through Qt WebEngine; it does not open a separate Edge browser window. See [YOUTUBE-STREAMING.md](YOUTUBE-STREAMING.md) for playlist syntax, chart filenames, start-time alignment, requirements, and limitations. Edit `youtube_videos.txt` beside the game executable to add your videos.
+
+
+## Android player port
+
+A native Android player is under [android/](android/). It loads existing
+`.chart.json` files and supports local MP3 playback plus YouTube video
+streaming. Chart generation is intentionally excluded. See
+[the Android setup and library instructions](android/README.md).

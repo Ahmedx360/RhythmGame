@@ -1,0 +1,202 @@
+package com.ahmedx360.rhythmgame
+
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * Timing and scoring ported from judge.py/game_core.py.
+ * Input sources are pointer IDs, allowing two-finger chords and lane holds.
+ */
+class GameJudge(private val notes: List<ChartNote>) {
+    companion object {
+        private const val HIT_WINDOW = 0.19
+        private const val MISS_WINDOW = 0.20
+        private const val PERFECT_WINDOW = 0.075
+        private const val GREAT_WINDOW = 0.135
+        private const val RELEASE_WINDOW = 0.18
+        private const val RESUME_GRACE = 0.7
+        private const val HOLD_BONUS = 500
+        private const val HOLD_POINTS_PER_SECOND = 300.0
+    }
+
+    private val judged = BooleanArray(notes.size)
+    private val held = Array(3) { mutableSetOf<Int>() }
+    private val activeHolds = mutableMapOf<Int, Int>()
+    private val graceUntil = mutableMapOf<Int, Double>()
+
+    var score: Int = 0
+        private set
+    var combo: Int = 0
+        private set
+    var maxCombo: Int = 0
+        private set
+    var hits: Int = 0
+        private set
+    var misses: Int = 0
+        private set
+    var perfect: Int = 0
+        private set
+    var good: Int = 0
+        private set
+    var message: String = ""
+        private set
+
+    val accuracy: Double
+        get() = 100.0 * hits / max(1, hits + misses)
+
+    fun isJudged(index: Int): Boolean = judged[index]
+
+    fun activeNoteIndices(): Set<Int> = activeHolds.values.toSet()
+
+    fun reset() {
+        judged.fill(false)
+        held.forEach { it.clear() }
+        activeHolds.clear()
+        graceUntil.clear()
+        score = 0
+        combo = 0
+        maxCombo = 0
+        hits = 0
+        misses = 0
+        perfect = 0
+        good = 0
+        message = ""
+    }
+
+    private fun success(points: Int, label: String) {
+        hits++
+        combo++
+        maxCombo = max(maxCombo, combo)
+        score += points
+        message = label
+    }
+
+    private fun fail(label: String = "MISS") {
+        misses++
+        combo = 0
+        message = label
+    }
+
+    fun keepDown(lane: Int, source: Int) {
+        if (lane in 0..2) held[lane].add(source)
+    }
+
+    fun press(lane: Int, source: Int, now: Double) {
+        if (lane !in 0..2) return
+        held[lane].add(source)
+        if (activeHolds.containsKey(lane)) {
+            graceUntil.remove(lane)
+            return
+        }
+
+        val index = notes.indices.firstOrNull { candidate ->
+            val note = notes[candidate]
+            !judged[candidate] &&
+                note.lane == lane &&
+                note.time >= now - HIT_WINDOW &&
+                note.time <= now + HIT_WINDOW
+        } ?: -1
+        if (index < 0) {
+            if (now >= 0.0) fail()
+            return
+        }
+
+        judged[index] = true
+        val error = abs(notes[index].time - now)
+        val label: String
+        val points: Int
+        when {
+            error <= PERFECT_WINDOW -> {
+                label = "PERFECT"
+                points = 1000
+                perfect++
+            }
+            error <= GREAT_WINDOW -> {
+                label = "GREAT"
+                points = 700
+                good++
+            }
+            else -> {
+                label = "GOOD"
+                points = 400
+                good++
+            }
+        }
+        success(points, label)
+        if (notes[index].duration > 0.0) activeHolds[lane] = index
+    }
+
+    fun release(source: Int, now: Double) {
+        for (lane in 0..2) {
+            if (!held[lane].remove(source)) continue
+            if (held[lane].isEmpty() && activeHolds.containsKey(lane) &&
+                !graceUntil.containsKey(lane)
+            ) {
+                endHold(lane, now)
+            }
+        }
+    }
+
+    fun pause(now: Double) {
+        for (lane in 0..2) {
+            held[lane].clear()
+            if (activeHolds.containsKey(lane)) {
+                graceUntil[lane] = now + RESUME_GRACE
+            }
+        }
+    }
+
+    fun resume() {
+        // The grace deadline is already running in chart time. A new press
+        // clears it in press(), matching the desktop player's hold behavior.
+    }
+
+    private fun endHold(lane: Int, now: Double) {
+        val index = activeHolds.remove(lane) ?: return
+        graceUntil.remove(lane)
+        val note = notes[index]
+        val end = note.time + note.duration
+        val kept = max(0.0, min(now, end) - note.time)
+        score += (kept * HOLD_POINTS_PER_SECOND).toInt()
+        if (now >= end - RELEASE_WINDOW) {
+            success(HOLD_BONUS, "HOLD!")
+        } else {
+            fail("RELEASED")
+        }
+    }
+
+    fun update(now: Double) {
+        for ((lane, index) in activeHolds.toMap()) {
+            val note = notes[index]
+            if (now >= note.time + note.duration) {
+                endHold(lane, note.time + note.duration)
+            } else {
+                val deadline = graceUntil[lane]
+                if (deadline != null && now > deadline) endHold(lane, now)
+            }
+        }
+
+        for (index in notes.indices) {
+            if (notes[index].time + MISS_WINDOW >= now) break
+            if (!judged[index]) {
+                judged[index] = true
+                fail()
+            }
+        }
+    }
+
+    fun finish() {
+        for (lane in activeHolds.keys.toList()) {
+            val index = activeHolds[lane] ?: continue
+            val note = notes[index]
+            endHold(lane, if (held[lane].isNotEmpty()) note.time + note.duration else 0.0)
+        }
+        for (index in judged.indices) {
+            if (!judged[index]) {
+                judged[index] = true
+                fail()
+            }
+        }
+    }
+}

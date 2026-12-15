@@ -178,4 +178,39 @@ class GameJudgeTest {
         assertEquals(1425, judge.score)
     }
 
+    @Test
+    fun oneTapJudgesOnlyOneOfTwoCloseNotesInSameLane() {
+        val judge = GameJudge(listOf(
+            ChartNote(time = 1.00, lane = 1, duration = 0.0),
+            ChartNote(time = 1.16, lane = 1, duration = 0.0)
+        ))
+
+        judge.press(lane = 1, source = 41, now = 1.02)
+
+        assertEquals(1, judge.hits)
+        assertEquals(0, judge.misses)
+        assertEquals(true, judge.isJudged(0))
+        assertEquals(false, judge.isJudged(1))
+
+        // A second physical tap is required for the second bubble.
+        judge.release(source = 41, now = 1.03)
+        judge.press(lane = 1, source = 42, now = 1.16)
+        assertEquals(2, judge.hits)
+        assertEquals(0, judge.misses)
+        assertEquals(true, judge.isJudged(1))
+    }
+
+    @Test
+    fun unsortedChartNotesAreIndividuallyCheckedForMisses() {
+        val judge = GameJudge(listOf(
+            ChartNote(time = 2.0, lane = 0, duration = 0.0),
+            ChartNote(time = 1.0, lane = 2, duration = 0.0)
+        ))
+
+        judge.update(1.5)
+        assertEquals(true, judge.isJudged(1))
+        assertEquals(false, judge.isJudged(0))
+        assertEquals(1, judge.misses)
+    }
+
 }

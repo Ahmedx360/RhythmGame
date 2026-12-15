@@ -67,6 +67,15 @@ download a second copy into the app's private storage. Google Drive must be
 available as a document provider on the device, and the device needs network
 access when Drive has not cached a file locally.
 
+After connecting the folder, RhythmGame imports `youtube_videos.txt` and all
+top-level `.json` chart files into its private on-device storage. It checks for
+changes at app startup, when Collection is opened/refreshed, and periodically
+in the background (about every six hours when Android's network/battery
+scheduler permits). Only new or changed files are downloaded; unchanged charts
+are left alone. The local playlist and charts remain usable when Drive is
+temporarily offline. Use the refresh icon in Collection to force an immediate
+check. Cached files are app-private and are removed if the app is uninstalled.
+
 For YouTube, the app resolves the public video title with YouTube oEmbed and
 looks for `Video Title.chart.json` or `Video Title.json` in the selected
 folder. A title override in the playlist is useful when the returned video

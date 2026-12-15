@@ -40,10 +40,16 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.work.Constraints
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.util.concurrent.TimeUnit
 import kotlin.math.max
 
 private data class YoutubeEntry(
@@ -70,6 +76,8 @@ class MainActivity : Activity() {
         private const val PICK_LIBRARY_FOLDER = 4101
         private const val PREFS = "rhythmgame_android"
         private const val LIBRARY_URI = "library_tree_uri"
+        private const val DRIVE_SYNC_WORK_NAME = "rhythmgame_drive_library_sync"
+        private const val DRIVE_SYNC_COOLDOWN_MS = 60_000L
         private const val TIMING_OFFSET = "timing_offset_seconds"
         private const val COLOR_BACKGROUND = 0xFF100A28.toInt()
         private const val COLOR_TEXT = 0xFFF0ECFF.toInt()
@@ -78,6 +86,12 @@ class MainActivity : Activity() {
     }
 
     private var libraryTreeUri: Uri? = null
+    private var currentArcadePage = "HOME"
+    private var currentCollectionTab = 0
+    private var currentCollectionMessage: String? = null
+    private var driveSyncInProgress = false
+    private var pendingForcedDriveSync = false
+    private var lastDriveSyncAttemptMs = 0L
     private lateinit var root: LinearLayout
     private var exoPlayer: ExoPlayer? = null
     private var gameView: RhythmGameView? = null
@@ -122,6 +136,10 @@ class MainActivity : Activity() {
         playbackSpeed = preferences.getFloat("playback_speed", 1.0f).coerceIn(0.6f, 1.5f)
         selectedTheme = progress.theme()
         buildHome()
+        if (libraryTreeUri != null) {
+            schedulePeriodicDriveSync()
+            syncDriveLibrary(force = false, notify = false)
+        }
     }
 
     private fun applyImmersiveMode() {
@@ -208,6 +226,7 @@ class MainActivity : Activity() {
     }
 
     private fun buildHome() {
+        currentArcadePage = "HOME"
         releasePlaybackResources()
         val home = arcade.mainMenu(
             onPlay = { buildSongbook(0) },
@@ -416,6 +435,7 @@ class MainActivity : Activity() {
     }
 
     private fun openArcadePage(title: String, back: () -> Unit) {
+        currentArcadePage = title
         val page = arcade.newPage(
             title = title,
             back = back,
@@ -452,8 +472,8 @@ class MainActivity : Activity() {
     }
 
     private fun loadLibraryTracks(): List<LibraryTrack> {
-        val folder = libraryFolder() ?: return emptyList()
-        val files = folder.listFiles().filter { it.isFile }
+        val folder = libraryFolder()
+        val files = folder?.listFiles()?.filter { it.isFile }.orEmpty()
         val local = files.filter {
             it.name.orEmpty().endsWith(".mp3", true)
         }.mapNotNull { audio ->
@@ -468,12 +488,25 @@ class MainActivity : Activity() {
             )
         }
 
-        val playlist = files.firstOrNull {
+        // Prefer the private on-device copy so the YouTube collection remains
+        // usable when Drive is offline or the device has no connection.
+        val cachedPlaylist = DriveLibraryCache.cachedFile(this, "youtube_videos.txt")
+        val remotePlaylist = files.firstOrNull {
             it.name.equals("youtube_videos.txt", ignoreCase = true)
         }
-        val videos = if (playlist == null) emptyList() else {
+        val playlistContents = try {
+            when {
+                cachedPlaylist != null -> cachedPlaylist.readText(Charsets.UTF_8)
+                remotePlaylist != null -> readDocumentText(remotePlaylist)
+                else -> null
+            }
+        } catch (error: Exception) {
+            showToast("Playlist read error: " + (error.message ?: "unknown error"))
+            null
+        }
+        val videos = if (playlistContents.isNullOrBlank()) emptyList() else {
             try {
-                parseYoutubePlaylist(readDocumentText(playlist)).map { entry ->
+                parseYoutubePlaylist(playlistContents).map { entry ->
                     val title = entry.titleOverride ?: "YouTube " + entry.videoId.take(6)
                     LibraryTrack(
                         key = "youtube:" + entry.videoId,
@@ -490,7 +523,13 @@ class MainActivity : Activity() {
         return (local + videos).sortedBy { it.title.lowercase() }
     }
 
-    private fun buildSongbook(tab: Int = 0, message: String? = null) {
+    private fun buildSongbook(
+        tab: Int = 0,
+        message: String? = null,
+        requestAutoSync: Boolean = true
+    ) {
+        currentCollectionTab = tab
+        currentCollectionMessage = message
         releasePlaybackResources()
         val tracks = loadLibraryTracks()
         openArcadePage("COLLECTION") { buildHome() }
@@ -514,7 +553,7 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(dp(40), dp(34)))
         actions.addView(arcade.button("↻", {
             searchQuery = ""
-            buildSongbook(tab)
+            syncDriveLibrary(force = true, notify = true)
         }, compact = true), LinearLayout.LayoutParams(dp(40), dp(34)).apply {
             setMargins(dp(4), 0, 0, 0)
         })
@@ -534,8 +573,12 @@ class MainActivity : Activity() {
             9f, ArcadeUi.MUTED
         ))
         driveCard.addView(arcade.text(
-            "Choose Google Drive → My Drive → Rhythm files. The app reads youtube_videos.txt and matching chart JSON files from this folder.",
+            "Choose Google Drive → My Drive → Rhythm files. New playlist/chart files are copied into the phone automatically.",
             9f, ArcadeUi.MUTED
+        ))
+        driveCard.addView(arcade.text(
+            "ON PHONE  ·  ${DriveLibraryCache.cachedChartCount(this)} CHARTS + PLAYLIST CACHED",
+            9f, ArcadeUi.GOLD, true
         ))
         driveCard.addView(arcade.button(
             if (connectedFolder == null) "CONNECT GOOGLE DRIVE" else "CHANGE DRIVE FOLDER",
@@ -618,6 +661,75 @@ class MainActivity : Activity() {
             tracks.size.toString() + " TRACKS  ·  OFFLINE COLLECTION",
             9f, ArcadeUi.MUTED, true, gravity = Gravity.CENTER
         ))
+        if (requestAutoSync) syncDriveLibrary(force = false, notify = false)
+    }
+
+    private fun schedulePeriodicDriveSync() {
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+        val request = PeriodicWorkRequestBuilder<DriveLibrarySyncWorker>(
+            6, TimeUnit.HOURS
+        ).setConstraints(constraints).build()
+        WorkManager.getInstance(applicationContext).enqueueUniquePeriodicWork(
+            DRIVE_SYNC_WORK_NAME,
+            ExistingPeriodicWorkPolicy.KEEP,
+            request
+        )
+    }
+
+    private fun syncDriveLibrary(force: Boolean, notify: Boolean) {
+        val uri = libraryTreeUri ?: return
+        val now = SystemClock.elapsedRealtime()
+        if (!force && now - lastDriveSyncAttemptMs < DRIVE_SYNC_COOLDOWN_MS) return
+        if (driveSyncInProgress) {
+            if (force) pendingForcedDriveSync = true
+            return
+        }
+
+        driveSyncInProgress = true
+        lastDriveSyncAttemptMs = now
+        Thread {
+            val result = runCatching {
+                DriveLibraryCache.sync(applicationContext, uri, force)
+            }
+            runOnUiThread {
+                driveSyncInProgress = false
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                result.onSuccess { summary ->
+                    if (notify) {
+                        val playlistStatus = if (summary.playlistFound) {
+                            "Playlist synced"
+                        } else {
+                            "youtube_videos.txt not found"
+                        }
+                        showToast(
+                            "Drive sync complete. Downloaded ${summary.downloadedFiles} file(s); " +
+                                "${summary.chartCount} chart(s) on this phone. $playlistStatus."
+                        )
+                    }
+                    if (summary.downloadedFiles > 0 && currentArcadePage == "COLLECTION") {
+                        buildSongbook(
+                            currentCollectionTab,
+                            currentCollectionMessage,
+                            requestAutoSync = false
+                        )
+                    }
+                }.onFailure { error ->
+                    if (notify) {
+                        showToast(
+                            "Drive sync failed: ${error.message ?: "Drive unavailable"}. " +
+                                "Previously downloaded charts remain on this phone."
+                        )
+                    }
+                }
+
+                if (pendingForcedDriveSync) {
+                    pendingForcedDriveSync = false
+                    syncDriveLibrary(force = true, notify = true)
+                }
+            }
+        }.start()
     }
 
     private fun promptSongSearch(tab: Int, message: String?) {
@@ -1304,7 +1416,9 @@ class MainActivity : Activity() {
         } else {
             "Connected to $folderName, but youtube_videos.txt was not found. Check that you selected the Rhythm files folder."
         }
-        buildSongbook(0)
+        schedulePeriodicDriveSync()
+        buildSongbook(0, requestAutoSync = false)
+        syncDriveLibrary(force = true, notify = true)
         showToast(status)
     }
 
@@ -1483,24 +1597,33 @@ class MainActivity : Activity() {
         return cleaned.ifBlank { "YouTube video" }
     }
 
-    private fun findYoutubeChart(title: String): DocumentFile {
-        val folder = libraryFolder()
-            ?: throw IllegalStateException("Choose your music folder first.")
+    private fun readYoutubeChartText(title: String): String {
         val stem = safeChartStem(title)
+        val candidates = listOf("$stem.chart.json", "$stem.json")
+
+        // First read the imported private copy: this is the offline path.
+        candidates.forEach { name ->
+            DriveLibraryCache.cachedFile(this, name)?.let {
+                return it.readText(Charsets.UTF_8)
+            }
+        }
+
+        // Fallback supports first launch before the initial background sync ends.
+        val folder = libraryFolder()
+            ?: throw IllegalStateException(
+                "No local chart is cached for '$title'. Connect Google Drive and sync the library first."
+            )
         val files = folder.listFiles().filter { it.isFile }
-        val preferred = files.firstOrNull { it.name.equals("$stem.chart.json", true) }
-        val fallback = files.firstOrNull { it.name.equals("$stem.json", true) }
-        return preferred ?: fallback ?: throw IllegalStateException(
-            "No chart found for '$title'. Expected $stem.chart.json or $stem.json. " +
+        val remoteChart = candidates.firstNotNullOfOrNull { expected ->
+            files.firstOrNull { it.name.equals(expected, true) }
+        } ?: throw IllegalStateException(
+            "No chart found for '$title'. Expected ${candidates.joinToString(" or ")}. " +
                 "Add a title override to youtube_videos.txt if the chart uses another name."
         )
+        return readDocumentText(remoteChart)
     }
 
     private fun openYoutubeEntry(entry: YoutubeEntry) {
-        if (libraryTreeUri == null) {
-            showToast("Choose your music and charts folder first.")
-            return
-        }
         releasePlaybackResources()
         currentLocalAudio = null
         currentLocalChart = null
@@ -1515,8 +1638,7 @@ class MainActivity : Activity() {
                 } catch (_: Exception) {
                     entry.titleOverride ?: "YouTube video (${entry.videoId})"
                 }
-                val chartFile = findYoutubeChart(title)
-                val chart = ChartLoader.parse(readDocumentText(chartFile))
+                val chart = ChartLoader.parse(readYoutubeChartText(title))
                 runOnUiThread {
                     youtubeMode = true
                     youtubeStartSeconds = entry.startSeconds
@@ -1946,6 +2068,10 @@ class MainActivity : Activity() {
         super.onResume()
         youtubeView?.onResume()
         refreshPlaybackButton()
+        if (!youtubeMode && libraryTreeUri != null) {
+            schedulePeriodicDriveSync()
+            syncDriveLibrary(force = false, notify = false)
+        }
     }
 
     override fun onPause() {

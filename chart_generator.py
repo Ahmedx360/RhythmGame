@@ -547,12 +547,13 @@ def _assign_lanes(notes: list[Candidate], groups: dict[int, int], level: Level) 
         acoustic_cost = float(np.mean(1.0 - preference[indices, lanes]))
         # Musical phrase fit dominates; a small balance penalty prevents
         # unmotivated lane collapse without flattening real streams.
-        objective = acoustic_cost + 0.18 * spread
+        underrepresented = float(np.maximum(0.16 - share, 0.0).sum())
+        objective = acoustic_cost + 0.55 * spread + 2.2 * underrepresented
         if best is None or objective < best[0]:
             best = (objective, lanes)
-        if spread <= 0.22:
+        if spread <= 0.18:
             break
-        bias += 0.45 / (attempt + 4) * (share - 1 / 3)
+        bias += 0.85 / (attempt + 4) * (share - 1 / 3)
 
     for note, lane in zip(notes, best[1]):
         note.lane = lane
@@ -612,7 +613,10 @@ def _add_chords(notes: list[Candidate], preference: np.ndarray, level: Level) ->
         extra.append(Candidate(**{**note.__dict__, "lane": partner, "chord": True}))
         note.chord = True
 
-    return sorted(notes + extra, key=lambda c: (c.time, c.lane))
+    return sorted(
+        notes + extra,
+        key=lambda c: (c.time, -1 if c.lane is None else c.lane),
+    )
 
 def make_chart(
     audio: np.ndarray,

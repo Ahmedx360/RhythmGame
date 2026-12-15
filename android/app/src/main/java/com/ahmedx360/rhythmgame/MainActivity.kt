@@ -616,8 +616,10 @@ class MainActivity : Activity() {
                 gameView?.onPlaybackPaused()
                 youtubeView?.evaluateJavascript("window.rhythmPlayer && window.rhythmPlayer.pauseVideo();", null)
             } else {
-                if (sessionFinished) gameView?.resetRun()
-                sessionFinished = false
+                if (sessionFinished) {
+                    restartPlayback()
+                    return
+                }
                 gameView?.onPlaybackResumed()
                 youtubeView?.evaluateJavascript("window.rhythmPlayer && window.rhythmPlayer.playVideo();", null)
             }

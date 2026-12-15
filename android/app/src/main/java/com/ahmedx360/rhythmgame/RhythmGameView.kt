@@ -194,7 +194,8 @@ class RhythmGameView(
         for (index in chart.notes.indices) {
             val note = chart.notes[index]
             val headDelta = note.time - current
-            if (headDelta > visibleSeconds || headDelta < -0.35) continue
+            val tailDelta = note.time + note.duration - current
+            if (headDelta > visibleSeconds || tailDelta < -0.35) continue
             if (note.duration > 0.0 && (!judge.isJudged(index) || active.contains(index))) {
                 val headY = noteY(note.time)
                 val tailY = noteY(note.time + note.duration)

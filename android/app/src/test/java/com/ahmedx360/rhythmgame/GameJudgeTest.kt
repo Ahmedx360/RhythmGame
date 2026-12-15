@@ -74,6 +74,24 @@ class GameJudgeTest {
     }
 
     @Test
+    fun losingAnX8ComboImmediatelyReturnsToX1() {
+        val judge = GameJudge(
+            (0 until 50).map { index ->
+                ChartNote(time = index + 1.0, lane = 0, duration = 0.0)
+            } + ChartNote(time = 51.0, lane = 1, duration = 0.0)
+        )
+        repeat(50) { index ->
+            judge.press(lane = 0, source = 300 + index, now = index + 1.0)
+            judge.release(source = 300 + index, now = index + 1.0)
+        }
+
+        assertEquals(8, judge.multiplier)
+        judge.update(51.25)
+        assertEquals(0, judge.combo)
+        assertEquals(1, judge.multiplier)
+    }
+
+    @Test
     fun aMissResetsMultiplier() {
         val judge = GameJudge(
             (0 until 10).map { index ->

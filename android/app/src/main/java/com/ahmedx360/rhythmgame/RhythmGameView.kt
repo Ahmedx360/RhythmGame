@@ -178,7 +178,6 @@ class RhythmGameView(
     ) {
         chartBubbleSpacing = bubbleSpacing.coerceIn(0.50f, 2.00f)
         activeTheme = theme
-        rebuildOrbSprite()
         effectsEnabled = effects
         hdGraphicsEnabled = hdGraphics
         vibrationEnabled = vibration
@@ -190,6 +189,7 @@ class RhythmGameView(
             theme.orbDeep
         )
         laneColors = intArrayOf(theme.laneLeft, theme.laneMiddle, theme.laneRight)
+        rebuildOrbSprite()
         invalidate()
     }
 
@@ -496,7 +496,7 @@ class RhythmGameView(
 
         // Lightweight embers rise along the screen edges without covering notes.
         for (ember in fireEmbers) {
-            val travel = ((now / 1000f) * ember.speed + ember.phase) % 1f
+            val travel = ((now.toFloat() / 1000f) * ember.speed + ember.phase) % 1f
             val y = h * (0.94f - travel * 0.76f)
             val sideWave = sin(now / 260.0 + ember.phase * 6.0).toFloat()
             val x = ember.x * w + sideWave * w * 0.004f

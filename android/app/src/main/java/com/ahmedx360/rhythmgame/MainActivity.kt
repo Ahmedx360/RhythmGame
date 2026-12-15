@@ -1826,8 +1826,8 @@ class MainActivity : Activity() {
         }
 
         setContentView(stage)
-        updateYoutubePopupPlacement?.invoke()
         applyImmersiveMode()
+        updateYoutubePopupPlacement?.invoke()
         if (entry == null) {
             gameView?.onPlaybackResumed()
             exoPlayer?.play()

@@ -168,10 +168,7 @@ def _grid_rescue(
 def _candidates(features: Features, beats: np.ndarray, downbeat: int,
                 subdivisions: int, swung: bool, floor: float) -> list[Candidate]:
     """Detect attacks, then refine weak events against the musical grid."""
-    if swung and subdivisions > 1:
-        fractions = [0.0, 2 / 3] if subdivisions == 2 else [0.0, 1 / 3, 2 / 3]
-    else:
-        fractions = [k / subdivisions for k in range(subdivisions)]
+    fractions = _grid_fractions(subdivisions, swung)
     intervals = np.diff(beats)
     grid = np.array([
         beats[i] + f * intervals[i]
@@ -182,7 +179,7 @@ def _candidates(features: Features, beats: np.ndarray, downbeat: int,
     ])
     if grid.size == 0:
         return []
-    step = float(np.median(intervals)) / len(fractions)
+    step = float(np.median(intervals)) * min(np.diff(fractions + [1.0]))
 
     first_pass = _onset_peaks(features)
     second_pass = _grid_rescue(features, grid, first_pass, floor, step)
@@ -198,7 +195,13 @@ def _candidates(features: Features, beats: np.ndarray, downbeat: int,
             continue
         index = int(np.argmin(np.abs(grid - time)))
         error = abs(grid[index] - time)
-        on_grid = error <= min(0.06, step * 0.34)
+        adjacent_gaps = []
+        if index > 0:
+            adjacent_gaps.append(float(grid[index] - grid[index - 1]))
+        if index + 1 < len(grid):
+            adjacent_gaps.append(float(grid[index + 1] - grid[index]))
+        local_step = min(adjacent_gaps) if adjacent_gaps else step
+        on_grid = error <= min(0.06, local_step * 0.34)
         if not on_grid and strength < max(0.7, floor * 2):
             continue
         position = float(positions[index])
@@ -398,6 +401,7 @@ def _repeat_patterns(notes: list[Candidate], lanes: list[int],
 
 def _assign_lanes(notes: list[Candidate], groups: dict[int, int], level: Level) -> None:
     preference = _lane_preferences(notes)
+    preference = _pattern_preferences(notes, preference, level)
     times = np.array([c.time for c in notes])
     bias = np.zeros(3)
     best: tuple[float, list[int]] | None = None
@@ -567,7 +571,8 @@ def make_chart(
             "hold_count": sum(1 for n in notes if n["duration"] > 0),
             "analysis_passes": 2,
             "onset_method": "multi-resolution SuperFlux + beat-grid recovery",
-            "generator": "RhythmGame beat-aware multi-pass v4",
+            "lane_patterning": "melodic stairs, alternating trills and timbre responses",
+            "generator": "RhythmGame beat-aware phrase-pattern v5",
         },
         "notes": notes,
     }

@@ -1,7 +1,9 @@
 import numpy as np
 import pytest
 
-from chart_generator import LANES, make_chart
+from chart_generator import (
+    LANES, Candidate, LEVELS, _grid_fractions, _pattern_preferences, make_chart,
+)
 
 
 def _rhythmic_audio(sample_rate: int = 22050, duration: float = 8.0) -> np.ndarray:

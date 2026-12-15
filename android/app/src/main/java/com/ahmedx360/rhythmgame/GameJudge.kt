@@ -47,6 +47,14 @@ class GameJudge(
     var message: String = ""
         private set
 
+    // Last-operation diagnostics are consumed by RhythmGameView's trace.
+    var lastPressedNoteIndex: Int? = null
+        private set
+    var lastMissedNoteIndices: List<Int> = emptyList()
+        private set
+
+    fun noteAt(index: Int): ChartNote? = notes.getOrNull(index)
+
     /** Multiplier rises with sustained combos and drops back to x1 on a miss. */
     val multiplier: Int
         get() = when {
@@ -77,6 +85,8 @@ class GameJudge(
         perfect = 0
         good = 0
         message = ""
+        lastPressedNoteIndex = null
+        lastMissedNoteIndices = emptyList()
     }
 
     private fun success(points: Int, label: String) {
@@ -99,6 +109,7 @@ class GameJudge(
     }
 
     fun press(lane: Int, source: Int, now: Double) {
+        lastPressedNoteIndex = null
         if (lane !in 0..2) return
         held[lane].add(source)
         if (activeHolds.containsKey(lane)) {
@@ -119,6 +130,7 @@ class GameJudge(
             .minByOrNull { abs(notes[it].time - now) } ?: -1
         if (index < 0) return
 
+        lastPressedNoteIndex = index
         judged[index] = true
         val error = abs(notes[index].time - now)
         val label: String
@@ -195,6 +207,7 @@ class GameJudge(
     }
 
     fun update(now: Double) {
+        val missedNow = mutableListOf<Int>()
         for ((lane, index) in activeHolds.toMap()) {
             val note = notes[index]
             if (now >= note.time + note.duration) {
@@ -215,9 +228,11 @@ class GameJudge(
             nextMissPosition++
             if (!judged[index]) {
                 judged[index] = true
+                missedNow += index
                 fail()
             }
         }
+        lastMissedNoteIndices = missedNow
     }
 
     fun finish() {

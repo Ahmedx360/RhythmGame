@@ -86,13 +86,22 @@ def analyze(audio: np.ndarray, sr: int) -> Features:
 
     long_onset, long_bands = _superflux(magnitude, sr, N_FFT)
     short_onset, short_bands = _superflux(short_magnitude, sr, SHORT_N_FFT)
-    onset = 0.68 * _unit_scale(long_onset) + 0.32 * _unit_scale(short_onset)
+
+    # The short window is excellent for cymbal-like attacks but can exaggerate
+    # phase/window fluctuations in steady pitched tones. Gate its contribution
+    # with actual high-band novelty; bass and midrange attacks remain anchored
+    # by the longer, more frequency-selective analysis.
+    long_unit = _unit_scale(long_onset)
+    short_unit = _unit_scale(short_onset)
+    short_high_scale = max(float(np.percentile(short_bands[2], 95)), 1e-9)
+    short_high = short_bands[2] / short_high_scale
+    short_gate = np.clip(short_high, 0.0, 1.2)
+    onset = 0.82 * long_unit + 0.18 * short_unit * short_gate
 
     long_scale = np.maximum(np.percentile(long_bands, 95, axis=1), 1e-9)
-    short_scale = np.maximum(np.percentile(short_bands, 95, axis=1), 1e-9)
-    bands = (
-        0.70 * (long_bands / long_scale[:, None])
-        + 0.30 * (short_bands / short_scale[:, None])
+    bands = (long_bands / long_scale[:, None]).astype(np.float32)
+    bands[2] = (
+        0.70 * bands[2] + 0.30 * short_high
     ).astype(np.float32)
 
     frequencies = librosa.fft_frequencies(sr=sr, n_fft=N_FFT)

@@ -28,6 +28,8 @@ class GameJudge(
     private var nextMissPosition = 0
     private val held = Array(3) { mutableSetOf<Int>() }
     private val activeHolds = mutableMapOf<Int, Int>()
+    // Chart-time position where the player actually began sustaining each hold.
+    private val holdStartedAtByLane = mutableMapOf<Int, Double>()
     private val graceUntil = mutableMapOf<Int, Double>()
 
     var score: Int = 0
@@ -76,6 +78,7 @@ class GameJudge(
         nextMissPosition = 0
         held.forEach { it.clear() }
         activeHolds.clear()
+        holdStartedAtByLane.clear()
         graceUntil.clear()
         score = 0
         combo = 0
@@ -154,7 +157,12 @@ class GameJudge(
             }
         }
         success(points, label)
-        if (notes[index].duration > 0.0) activeHolds[lane] = index
+        if (notes[index].duration > 0.0) {
+            activeHolds[lane] = index
+            // A pre-hit tap may already be held when the sustain begins, but a
+            // late tap must not earn points for time before the finger touched.
+            holdStartedAtByLane[lane] = max(now, notes[index].time)
+        }
     }
 
     fun release(source: Int, now: Double) {
@@ -193,7 +201,8 @@ class GameJudge(
         graceUntil.remove(lane)
         val note = notes[index]
         val end = note.time + note.duration
-        val kept = max(0.0, min(now, end) - note.time)
+        val actualStart = max(note.time, holdStartedAtByLane.remove(lane) ?: note.time)
+        val kept = max(0.0, min(now, end) - actualStart)
         score += (kept * HOLD_POINTS_PER_SECOND * multiplier).toInt()
         // The 500-point hold bonus is earned proportionally to the fraction
         // of the hold that was maintained. Early release never creates a miss.

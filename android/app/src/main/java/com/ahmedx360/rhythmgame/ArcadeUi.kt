@@ -292,25 +292,17 @@ class ArcadeUi(
             ViewGroup.LayoutParams.MATCH_PARENT
         ))
 
-        val overlay = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(15f), dp(7f), dp(15f), dp(8f))
-        }
-        frame.addView(overlay, FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT
-        ))
-
+        // Wide, taller profile strip: the two detail lines now have enough
+        // vertical room and the text gets nearly the full screen width.
         val profileBar = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setBackground(GradientDrawable().apply {
                 setColor(0xCC09090D.toInt())
-                cornerRadius = dp(6f).toFloat()
+                cornerRadius = dp(8f).toFloat()
                 setStroke(dp(1f), 0x663D3946)
             })
-            setPadding(dp(6f), dp(4f), dp(6f), dp(4f))
+            setPadding(dp(8f), dp(5f), dp(8f), dp(5f))
             setOnClickListener { onProfile() }
         }
         val avatar = text("●", 31f, 0xFFCED7EA.toInt(), true, gravity = Gravity.CENTER).apply {
@@ -320,22 +312,59 @@ class ArcadeUi(
                 setStroke(dp(1f), 0xFFBBB5C7.toInt())
             })
         }
-        profileBar.addView(avatar, LinearLayout.LayoutParams(dp(39f), dp(39f)))
-        val profileDetails = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-        profileDetails.addView(text(profile.playerName(), 13f, WHITE, true))
-        profileDetails.addView(text("Level ${profile.level()}  ·  ${profile.xp()} XP", 10f, MUTED))
-        profileBar.addView(profileDetails, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        profileBar.addView(avatar, LinearLayout.LayoutParams(dp(46f), dp(46f)))
+
+        val profileDetails = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val name = text(profile.playerName(), 13f, WHITE, true).apply {
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+        val level = text("Level ${profile.level()}  ·  ${profile.xp()} XP", 10f, MUTED).apply {
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+        profileDetails.addView(name, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(25f)
+        ))
+        profileDetails.addView(level, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(25f)
+        ))
+        profileBar.addView(profileDetails, LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.MATCH_PARENT, 1f
+        ).apply { leftMargin = dp(8f) })
         profileBar.addView(text("⚙", 25f, WHITE, true, gravity = Gravity.CENTER).apply {
             setOnClickListener { onOptions() }
-        }, LinearLayout.LayoutParams(dp(42f), dp(42f)))
-        overlay.addView(profileBar, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(54f)
-        ))
+        }, LinearLayout.LayoutParams(dp(48f), dp(48f)))
+
+        frame.addView(profileBar, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(70f), Gravity.TOP
+        ).apply {
+            setMargins(dp(4f), dp(5f), dp(4f), 0)
+        })
+
+        // Keep the whole menu stack together and center it in the space below
+        // the profile bar instead of pinning the play/menu controls near the top.
+        val content = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(12f), dp(6f), dp(12f), dp(6f))
+        }
+        frame.addView(content, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        ).apply {
+            topMargin = dp(78f)
+            leftMargin = dp(4f)
+            rightMargin = dp(4f)
+        })
 
         val logoBlock = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(0, dp(18f), 0, dp(2f))
+            setPadding(0, dp(8f), 0, dp(2f))
         }
         logoBlock.addView(text("TAPTAP", 24f, WHITE, true, true, Gravity.CENTER))
         logoBlock.addView(text("REBORN 2", 38f, 0xFFD05CFF.toInt(), true, true, Gravity.CENTER).apply {
@@ -343,8 +372,8 @@ class ArcadeUi(
             letterSpacing = -0.02f
         })
         logoBlock.addView(text("Developed with YouTube", 8f, MUTED, false, false, Gravity.CENTER))
-        overlay.addView(logoBlock, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(111f)
+        content.addView(logoBlock, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(105f)
         ))
 
         val playButton = FrameLayout(activity).apply {
@@ -362,10 +391,10 @@ class ArcadeUi(
             ViewGroup.LayoutParams.MATCH_PARENT
         ))
         playButton.setOnClickListener { onPlay() }
-        overlay.addView(playButton, LinearLayout.LayoutParams(dp(138f), dp(138f)).apply {
+        content.addView(playButton, LinearLayout.LayoutParams(dp(132f), dp(132f)).apply {
             gravity = Gravity.CENTER_HORIZONTAL
-            topMargin = dp(16f)
-            bottomMargin = dp(19f)
+            topMargin = dp(10f)
+            bottomMargin = dp(12f)
         })
 
         fun menu(label: String, action: () -> Unit) {
@@ -374,27 +403,35 @@ class ArcadeUi(
                 setShadowLayer(dp(3f).toFloat(), 0f, dp(2f).toFloat(), 0xFF6E53A0.toInt())
                 setOnClickListener { action() }
             }
-            overlay.addView(item, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(45f)
+            content.addView(item, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(44f)
             ))
         }
         menu("SHOP") { onShop() }
         menu("CHALLENGE") { onChallenge() }
         menu("LEADERBOARD") { onLeaderboard() }
 
+        // Keep the two shortcuts as a compact group at the horizontal center.
         val bottom = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
         bottom.addView(text("✉", 21f, WHITE, true, gravity = Gravity.CENTER).apply {
             setOnClickListener { onMessages() }
-        }, LinearLayout.LayoutParams(0, dp(37f), 1f))
+        }, LinearLayout.LayoutParams(dp(58f), dp(42f)).apply {
+            setMargins(dp(8f), 0, dp(8f), 0)
+        })
         bottom.addView(text("🏅", 21f, WHITE, true, gravity = Gravity.CENTER).apply {
             setOnClickListener { onAchievements() }
-        }, LinearLayout.LayoutParams(0, dp(37f), 1f))
-        overlay.addView(bottom, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(42f)
-        ).apply { topMargin = dp(4f) })
+        }, LinearLayout.LayoutParams(dp(58f), dp(42f)).apply {
+            setMargins(dp(8f), 0, dp(8f), 0)
+        })
+        content.addView(bottom, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, dp(46f)
+        ).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            topMargin = dp(8f)
+        })
         return frame
     }
 

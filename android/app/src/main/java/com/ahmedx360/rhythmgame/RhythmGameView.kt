@@ -211,7 +211,9 @@ class RhythmGameView(
 
         val pointerId = event.getPointerId(pointerIndex)
         val lane = laneAt(x)
-        if (!session.pointerDown(\n                pointerId, lane, chartTime(), isPlaying(), eventTimeMillis = event.eventTime\n            )) return
+        if (!session.pointerDown(
+                pointerId, lane, chartTime(), isPlaying(), eventTimeMillis = event.eventTime
+            )) return
         if (isPlaying()) {
             if (effectsEnabled) spawnPop(lane)
             if (vibrationEnabled) performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)

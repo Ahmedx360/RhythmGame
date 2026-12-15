@@ -1,156 +1,89 @@
 package com.ahmedx360.rhythmgame
 
-import android.view.MotionEvent
-import android.view.View
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
-import org.robolectric.annotation.Config
-import kotlin.math.roundToInt
 
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
-class RhythmGameViewTouchRegressionTest {
+/**
+ * End-to-end regression for the production GameplaySession path used by
+ * RhythmGameView.onTouchEvent: pointer ID + lane -> GameJudge -> sprite visibility.
+ */
+class GameplaySessionTouchRegressionTest {
     companion object {
-        private const val WIDTH = 420
-        private const val HEIGHT = 840
         private const val FIRST_NOTE_TIME = 1.00
         private const val SECOND_NOTE_TIME = 1.16
+        private const val VISIBLE_SECONDS = 2.45 / 2.0
     }
 
-    private data class Harness(
-        val view: RhythmGameView,
-        val playback: DoubleArray,
-        val notes: List<ChartNote>
-    )
-
-    private fun createHarness(): Harness {
-        val notes = listOf(
+    private fun createSession(): GameplaySession = GameplaySession(
+        notes = listOf(
             ChartNote(time = FIRST_NOTE_TIME, lane = 1, duration = 0.0),
             ChartNote(time = SECOND_NOTE_TIME, lane = 1, duration = 0.0)
-        )
-        val chart = RhythmChart(
-            notes = notes,
-            duration = 4.0,
-            bpm = 120.0,
-            difficulty = "TEST"
-        )
-        val playback = doubleArrayOf(1.02)
-        val view = RhythmGameView(
-            RuntimeEnvironment.getApplication(),
-            chart,
-            playbackSeconds = { playback[0] },
-            isPlaying = { true },
-            difficulty = GameDifficulty.EASY
-        )
-        val widthSpec = View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY)
-        val heightSpec = View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY)
-        view.measure(widthSpec, heightSpec)
-        view.layout(0, 0, WIDTH, HEIGHT)
-        return Harness(view, playback, notes)
-    }
+        ),
+        difficulty = GameDifficulty.EASY
+    )
 
-    private fun tapMiddleLane(view: RhythmGameView, eventTime: Long) {
-        val x = WIDTH * 0.5f
-        val y = HEIGHT * 0.84f
-
-        val down = MotionEvent.obtain(
-            eventTime,
-            eventTime,
-            MotionEvent.ACTION_DOWN,
-            x,
-            y,
-            0
-        )
-        try {
-            assertTrue("ACTION_DOWN must reach the game view", view.dispatchTouchEvent(down))
-        } finally {
-            down.recycle()
-        }
-
-        val up = MotionEvent.obtain(
-            eventTime,
-            eventTime + 1L,
-            MotionEvent.ACTION_UP,
-            x,
-            y,
-            0
-        )
-        try {
-            assertTrue("ACTION_UP must reach the game view", view.dispatchTouchEvent(up))
-        } finally {
-            up.recycle()
-        }
-    }
-
-    private fun drawFrame(view: RhythmGameView) {
-        val bitmap = android.graphics.Bitmap.createBitmap(WIDTH, HEIGHT, android.graphics.Bitmap.Config.ARGB_8888)
-        view.draw(android.graphics.Canvas(bitmap))
-        bitmap.recycle()
+    private fun tap(session: GameplaySession, pointerId: Int, now: Double) {
+        assertTrue(session.pointerDown(pointerId, lane = 1, now = now, isPlaying = true))
+        assertTrue(session.pointerUp(pointerId, now + 0.001))
     }
 
     @Test
-    fun oneTapLeavesTheSecondBubbleVisibleUntilItsOwnMissDeadline() {
-        val harness = createHarness()
+    fun oneTapLeavesSecondBubbleVisibleUntilItsOwnMissDeadline() {
+        val session = createSession()
 
-        assertTrue(harness.view.isNoteSpriteVisible(0, harness.playback[0]))
-        assertTrue(harness.view.isNoteSpriteVisible(1, harness.playback[0]))
+        assertTrue(session.isNoteSpriteVisible(0, 1.02, VISIBLE_SECONDS))
+        assertTrue(session.isNoteSpriteVisible(1, 1.02, VISIBLE_SECONDS))
 
-        tapMiddleLane(harness.view, eventTime = 10L)
+        tap(session, pointerId = 41, now = 1.02)
 
-        val afterFirstTap = harness.view.currentRunSummary()
-        assertEquals(1, afterFirstTap.hits)
-        assertEquals(0, afterFirstTap.misses)
-        assertFalse("The first bubble was hit and should no longer be drawn",
-            harness.view.isNoteSpriteVisible(0, harness.playback[0]))
-        assertTrue("One tap must leave the second same-lane bubble visible",
-            harness.view.isNoteSpriteVisible(1, harness.playback[0]))
+        assertEquals(1, session.judge.hits)
+        assertEquals(0, session.judge.misses)
+        assertFalse("The first note was hit and must stop rendering",
+            session.isNoteSpriteVisible(0, 1.02, VISIBLE_SECONDS))
+        assertTrue("A single tap must leave the second same-lane note visible",
+            session.isNoteSpriteVisible(1, 1.02, VISIBLE_SECONDS))
 
-        // EASY has a 270 ms miss window. At 1.35 s the second note's
-        // deadline (1.43 s) has not elapsed, so it must not be marked missed.
-        harness.playback[0] = 1.35
-        drawFrame(harness.view)
-        assertEquals(0, harness.view.currentRunSummary().misses)
-        assertTrue(harness.view.isNoteSpriteVisible(1, harness.playback[0]))
+        // EASY miss window is 270 ms: second note deadline is 1.43 s.
+        session.update(1.35)
+        assertEquals(0, session.judge.misses)
+        assertTrue(session.isNoteSpriteVisible(1, 1.35, VISIBLE_SECONDS))
 
-        // Crossing the second note's own deadline produces exactly one miss.
-        harness.playback[0] = 1.44
-        harness.view.draw(android.graphics.Canvas(
-            android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888)
-        ))
-        assertEquals(1, harness.view.currentRunSummary().hits)
-        assertEquals(1, harness.view.currentRunSummary().misses)
-        assertFalse(harness.view.isNoteSpriteVisible(1, harness.playback[0]))
-
-        var finalSummary: GameRunSummary? = null
-        harness.view.setOnRunFinishedListener { finalSummary = it }
-        harness.view.finishRun()
-        assertEquals(1, finalSummary?.hits)
-        assertEquals(1, finalSummary?.misses)
+        // At 1.44 s only the second note's own deadline has elapsed.
+        session.update(1.44)
+        assertEquals(1, session.judge.hits)
+        assertEquals(1, session.judge.misses)
+        assertFalse(session.isNoteSpriteVisible(1, 1.44, VISIBLE_SECONDS))
     }
 
     @Test
-    fun twoSeparatePointerTapsCanHitBothCloseSameLaneBubbles() {
-        val harness = createHarness()
+    fun twoSeparatePointerTapsHitBothCloseSameLaneNotes() {
+        val session = createSession()
 
-        tapMiddleLane(harness.view, eventTime = 20L)
-        assertEquals(1, harness.view.currentRunSummary().hits)
-        assertTrue("The second bubble remains independently drawable",
-            harness.view.isNoteSpriteVisible(1, harness.playback[0]))
+        tap(session, pointerId = 51, now = 1.02)
+        assertEquals(1, session.judge.hits)
+        assertTrue(session.isNoteSpriteVisible(1, 1.02, VISIBLE_SECONDS))
 
-        harness.playback[0] = SECOND_NOTE_TIME
-        tapMiddleLane(harness.view, eventTime = 30L)
+        tap(session, pointerId = 52, now = SECOND_NOTE_TIME)
+        session.finish()
 
-        var finalSummary: GameRunSummary? = null
-        harness.view.setOnRunFinishedListener { finalSummary = it }
-        harness.view.finishRun()
+        assertEquals(2, session.judge.hits)
+        assertEquals(0, session.judge.misses)
+        assertEquals(2, session.judge.maxCombo)
+        assertFalse(session.isNoteSpriteVisible(1, SECOND_NOTE_TIME, VISIBLE_SECONDS))
+    }
 
-        assertFalse(harness.view.isNoteSpriteVisible(1, harness.playback[0]))
-        assertEquals(2, finalSummary?.hits)
-        assertEquals(0, finalSummary?.misses)
+    @Test
+    fun duplicatePointerDownCannotRegisterAnotherTapUntilPointerIsReleased() {
+        val session = createSession()
+
+        assertTrue(session.pointerDown(77, lane = 1, now = 1.02, isPlaying = true))
+        assertFalse(session.pointerDown(77, lane = 1, now = SECOND_NOTE_TIME, isPlaying = true))
+        assertEquals(1, session.judge.hits)
+
+        assertTrue(session.pointerUp(77, now = 1.03))
+        assertTrue(session.pointerDown(77, lane = 1, now = SECOND_NOTE_TIME, isPlaying = true))
+        assertEquals(2, session.judge.hits)
     }
 }

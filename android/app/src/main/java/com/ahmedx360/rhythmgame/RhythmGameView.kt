@@ -40,8 +40,8 @@ class RhythmGameView(
     private val isPlaying: () -> Boolean,
     private val difficulty: GameDifficulty = GameDifficulty.NORMAL
 ) : View(context) {
-    private val judge = GameJudge(chart.notes, difficulty)
-    private val pointerLanes = mutableMapOf<Int, Int>()
+    private val session = GameplaySession(chart.notes, difficulty)
+    private val judge = session.judge
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val text = Color.rgb(250, 246, 255)
     private val muted = Color.rgb(194, 177, 223)
@@ -158,38 +158,36 @@ class RhythmGameView(
     private fun chartTime(): Double = max(0.0, playbackSeconds()) - timingOffset
 
     fun onPlaybackPaused() {
-        judge.pause(chartTime())
-        pointerLanes.clear()
+        session.pause(chartTime())
         invalidate()
     }
 
     fun onPlaybackResumed() {
-        judge.resume()
+        session.resume()
         invalidate()
     }
 
     fun resetRun() {
         completed = false
-        judge.reset()
-        pointerLanes.clear()
+        session.reset()
         popEffects.clear()
         invalidate()
     }
-
-    internal fun currentRunSummary(): GameRunSummary = GameRunSummary(
-        score = judge.score,
-        accuracy = judge.accuracy,
-        maxCombo = judge.maxCombo,
-        hits = judge.hits,
-        misses = judge.misses
-    )
 
     fun finishRun() {
         if (completed) return
         completed = true
         judge.finish()
         invalidate()
-        onRunFinished?.invoke(currentRunSummary())
+        onRunFinished?.invoke(
+            GameRunSummary(
+                score = judge.score,
+                accuracy = judge.accuracy,
+                maxCombo = judge.maxCombo,
+                hits = judge.hits,
+                misses = judge.misses
+            )
+        )
     }
 
     private fun laneAt(x: Float): Int {
@@ -212,25 +210,19 @@ class RhythmGameView(
         }
 
         val pointerId = event.getPointerId(pointerIndex)
-        if (pointerLanes.containsKey(pointerId)) return
         val lane = laneAt(x)
-        pointerLanes[pointerId] = lane
-        val now = chartTime()
+        if (!session.pointerDown(pointerId, lane, chartTime(), isPlaying())) return
         if (isPlaying()) {
-            judge.press(lane, pointerId, now)
             if (effectsEnabled) spawnPop(lane)
             if (vibrationEnabled) performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
             if (shakeSlashEnabled) shakeUntil = SystemClock.uptimeMillis() + 85L
-        } else {
-            judge.keepDown(lane, pointerId)
         }
         invalidate()
     }
 
     private fun handlePointerUp(event: MotionEvent, pointerIndex: Int) {
         val pointerId = event.getPointerId(pointerIndex)
-        pointerLanes.remove(pointerId)
-        judge.release(pointerId, chartTime())
+        session.pointerUp(pointerId, chartTime())
         invalidate()
     }
 
@@ -240,10 +232,7 @@ class RhythmGameView(
                 handlePointerDown(event, event.actionIndex)
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP ->
                 handlePointerUp(event, event.actionIndex)
-            MotionEvent.ACTION_CANCEL -> {
-                pointerLanes.keys.toList().forEach { judge.release(it, chartTime()) }
-                pointerLanes.clear()
-            }
+            MotionEvent.ACTION_CANCEL -> session.cancel(chartTime())
         }
         return true
     }
@@ -421,27 +410,6 @@ class RhythmGameView(
         paint.alpha = 255
     }
 
-    /**
-     * True when the renderer should draw this note's head at the supplied
-     * chart time. Kept shared with drawNotes so touch regressions can verify
-     * that a neighbouring note remains render-eligible after another is hit.
-     */
-    internal fun isNoteSpriteVisible(index: Int, current: Double): Boolean {
-        if (index !in chart.notes.indices) return false
-        return isNoteSpriteVisible(index, current, judge.activeNoteIndices())
-    }
-
-    private fun isNoteSpriteVisible(
-        index: Int,
-        current: Double,
-        active: Set<Int>
-    ): Boolean {
-        if (judge.isJudged(index) && !active.contains(index)) return false
-        val delta = chart.notes[index].time - current
-        val visibleSeconds = baseVisibleSeconds / chartBubbleSpacing
-        return delta in -0.2..visibleSeconds
-    }
-
     private fun drawNotes(canvas: Canvas, w: Float, h: Float, current: Double) {
         val lineY = h * 0.815f
         val range = h * 0.59f
@@ -449,7 +417,7 @@ class RhythmGameView(
         fun noteY(at: Double): Float =
             lineY - (((at - current) / visibleSeconds).toFloat() * range)
 
-        val active = judge.activeNoteIndices()
+        val active = session.activeNoteIndices()
         for (index in chart.notes.indices) {
             val note = chart.notes[index]
             val headDelta = note.time - current
@@ -482,7 +450,7 @@ class RhythmGameView(
 
         for (index in chart.notes.indices) {
             val note = chart.notes[index]
-            if (!isNoteSpriteVisible(index, current, active)) continue
+            if (!session.isNoteSpriteVisible(index, current, visibleSeconds, active)) continue
             val y = noteY(note.time)
             val x = laneCenter(note.lane, y, w, h)
             val baseRadius = min(w * 0.084f, h * 0.048f)
@@ -503,7 +471,7 @@ class RhythmGameView(
         val radius = min(w * 0.090f, h * 0.054f)
         for (lane in 0..2) {
             val x = laneCenter(lane, y, w, h)
-            val pressed = pointerLanes.values.contains(lane)
+            val pressed = session.isLanePressed(lane)
             paint.shader = null
             paint.color = 0x66000000
             canvas.drawCircle(x, y + radius * 0.18f, radius * 1.18f, paint)

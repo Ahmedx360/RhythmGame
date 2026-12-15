@@ -138,6 +138,7 @@ class GameplaySessionTouchRegressionTest {
             session.pointerDown(72, lane = 1, now = 1.06, isPlaying = true)
         )
         assertEquals(1, session.judge.hits)
+        assertEquals(0, session.judge.misses)
         assertTrue(session.isNoteSpriteVisible(1, 1.06, VISIBLE_SECONDS))
 
         assertTrue(session.pointerDown(73, lane = 1, now = SECOND_NOTE_TIME, isPlaying = true))
@@ -173,12 +174,35 @@ class GameplaySessionTouchRegressionTest {
     }
 
     @Test
+    fun overtapOnAnEmptyLaneCountsAsMissAndBreaksCombo() {
+        val session = createSession()
+
+        tap(session, pointerId = 91, now = 1.02)
+        assertEquals(1, session.judge.combo)
+
+        // There are no notes in lane 0: the separate touch must count as a miss.
+        assertTrue(session.pointerDown(92, lane = 0, now = 1.10, isPlaying = true))
+        assertEquals(1, session.judge.hits)
+        assertEquals(1, session.judge.misses)
+        assertEquals(0, session.judge.combo)
+        assertEquals(1, session.judge.multiplier)
+        assertTrue(session.pointerUp(92, now = 1.101))
+
+        // A correctly timed note can still be hit afterward.
+        tap(session, pointerId = 93, now = SECOND_NOTE_TIME)
+        assertEquals(2, session.judge.hits)
+        assertEquals(1, session.judge.misses)
+        assertEquals(1, session.judge.combo)
+    }
+
+    @Test
     fun duplicatePointerDownCannotRegisterAnotherTapUntilPointerIsReleased() {
         val session = createSession()
 
         assertTrue(session.pointerDown(77, lane = 1, now = 1.02, isPlaying = true))
         assertFalse(session.pointerDown(77, lane = 1, now = SECOND_NOTE_TIME, isPlaying = true))
         assertEquals(1, session.judge.hits)
+        assertEquals(0, session.judge.misses)
 
         assertTrue(session.pointerUp(77, now = 1.03))
         assertTrue(session.pointerDown(77, lane = 1, now = SECOND_NOTE_TIME, isPlaying = true))

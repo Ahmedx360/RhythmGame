@@ -132,7 +132,12 @@ class GameJudge(
                     abs(note.time - now) <= hitWindow
             }
             .minByOrNull { notes[it].time } ?: -1
-        if (index < 0) return
+        if (index < 0) {
+            // A real tap with no hittable note in this lane is an over-tap:
+            // count it as a miss immediately so it breaks combo and accuracy.
+            fail()
+            return
+        }
 
         lastPressedNoteIndex = index
         judged[index] = true

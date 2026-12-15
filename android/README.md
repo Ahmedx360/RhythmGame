@@ -19,7 +19,7 @@ It deliberately does **not** include chart generation.
 - Device-local player progression with XP, levels, gems, daily/mission rewards,
   favorites and local leaderboards.
 - Combo score multipliers: x2 at 15 combo, x4 at 30, and x8 at 90. A miss
-  resets the combo and multiplier.
+  or an unmatched tap in an empty lane resets the combo and multiplier.
 - Multiplayer, online rankings, messaging, paid song packs and online purchases
   are intentionally not included. Their menu destinations use local/offline views.
 - Main menu, song select, results, player settings and a device-local leaderboard.

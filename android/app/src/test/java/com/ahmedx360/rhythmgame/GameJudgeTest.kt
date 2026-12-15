@@ -138,14 +138,29 @@ class GameJudgeTest {
     }
 
     @Test
-    fun strayTapDoesNotDoubleCountTheUpcomingNoteAsMiss() {
-        val judge = GameJudge(listOf(ChartNote(time = 1.0, lane = 0, duration = 0.0)))
-        judge.press(lane = 0, source = 1, now = 0.70)
-        assertEquals(0, judge.misses)
-        judge.update(1.25)
+    fun unmatchedTapCountsAsMissAndBreaksComboImmediately() {
+        val judge = GameJudge(listOf(
+            ChartNote(time = 1.0, lane = 0, duration = 0.0),
+            ChartNote(time = 2.0, lane = 0, duration = 0.0)
+        ))
+
+        judge.press(lane = 0, source = 1, now = 1.0)
+        judge.release(source = 1, now = 1.001)
+        assertEquals(1, judge.combo)
+
+        // Lane 1 has no note to hit at this time: this is an over-tap.
+        judge.press(lane = 1, source = 2, now = 1.10)
+        assertEquals(1, judge.hits)
         assertEquals(1, judge.misses)
-        judge.update(1.50)
+        assertEquals(0, judge.combo)
+        assertEquals(1, judge.multiplier)
+
+        // The real next note remains available and can still be hit normally.
+        judge.release(source = 2, now = 1.101)
+        judge.press(lane = 0, source = 3, now = 2.0)
+        assertEquals(2, judge.hits)
         assertEquals(1, judge.misses)
+        assertEquals(1, judge.combo)
     }
 
     @Test

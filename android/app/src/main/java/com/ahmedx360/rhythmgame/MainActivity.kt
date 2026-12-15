@@ -1726,7 +1726,7 @@ class MainActivity : Activity() {
         if (entry != null) {
             val web = WebView(this)
             youtubeView = web
-            val refreshPopupPlacement = {
+            val refreshPopupPlacement: () -> Unit = {
                 stage.post {
                     if (web.height > 0 && view.height > 0) {
                         val videoLocation = IntArray(2)

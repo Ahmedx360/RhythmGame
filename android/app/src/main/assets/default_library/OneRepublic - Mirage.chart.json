@@ -12,12 +12,13 @@
     "difficulty": "Hard",
     "subdivisions_per_beat": 4,
     "lane_count": 3,
-    "note_count": 580,
+    "note_count": 637,
     "hold_count": 6,
     "analysis_passes": 2,
     "onset_method": "multi-resolution SuperFlux + beat-grid recovery",
-    "lane_patterning": "melodic stairs, alternating trills and timbre responses",
-    "generator": "RhythmGame beat-aware phrase-pattern v5"
+    "lane_patterning": "same-lane streams, alternating fills, melodic contours and timbre responses",
+    "chord_method": "multi-band evidence with syncopated chord support",
+    "generator": "RhythmGame music-phrase pattern v6"
   },
   "notes": [
     {
@@ -47,17 +48,7 @@
       "confidence": 1.0,
       "beat": 1.0,
       "source_grid_time": 0.4866,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 0.4866,
-      "lane": "middle",
-      "lane_index": 1,
-      "confidence": 1.0,
-      "beat": 1.0,
-      "source_grid_time": 0.4866,
-      "chord": true,
+      "chord": false,
       "duration": 0.0
     },
     {
@@ -107,27 +98,7 @@
       "confidence": 0.945,
       "beat": 4.0,
       "source_grid_time": 1.5645,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 1.5645,
-      "lane": "middle",
-      "lane_index": 1,
-      "confidence": 0.945,
-      "beat": 4.0,
-      "source_grid_time": 1.5645,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 1.9238,
-      "lane": "left",
-      "lane_index": 0,
-      "confidence": 1.0,
-      "beat": 5.0,
-      "source_grid_time": 1.9238,
-      "chord": true,
+      "chord": false,
       "duration": 0.0
     },
     {
@@ -137,7 +108,7 @@
       "confidence": 1.0,
       "beat": 5.0,
       "source_grid_time": 1.9238,
-      "chord": true,
+      "chord": false,
       "duration": 0.0
     },
     {
@@ -197,7 +168,17 @@
       "confidence": 1.0,
       "beat": 10.0,
       "source_grid_time": 3.7202,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 3.7202,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 10.0,
+      "source_grid_time": 3.7202,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -237,27 +218,7 @@
       "confidence": 1.0,
       "beat": 14.0,
       "source_grid_time": 5.1573,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 5.1573,
-      "lane": "middle",
-      "lane_index": 1,
-      "confidence": 1.0,
-      "beat": 14.0,
-      "source_grid_time": 5.1573,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 5.5166,
-      "lane": "left",
-      "lane_index": 0,
-      "confidence": 1.0,
-      "beat": 15.0,
-      "source_grid_time": 5.5166,
-      "chord": true,
+      "chord": false,
       "duration": 0.0
     },
     {
@@ -267,17 +228,7 @@
       "confidence": 1.0,
       "beat": 15.0,
       "source_grid_time": 5.5166,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 5.8759,
-      "lane": "left",
-      "lane_index": 0,
-      "confidence": 1.0,
-      "beat": 16.0,
-      "source_grid_time": 5.8759,
-      "chord": true,
+      "chord": false,
       "duration": 0.0
     },
     {
@@ -287,7 +238,7 @@
       "confidence": 1.0,
       "beat": 16.0,
       "source_grid_time": 5.8759,
-      "chord": true,
+      "chord": false,
       "duration": 0.0
     },
     {
@@ -327,27 +278,7 @@
       "confidence": 0.994,
       "beat": 20.0,
       "source_grid_time": 7.313,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 7.313,
-      "lane": "right",
-      "lane_index": 2,
-      "confidence": 0.994,
-      "beat": 20.0,
-      "source_grid_time": 7.313,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 8.0316,
-      "lane": "middle",
-      "lane_index": 1,
-      "confidence": 1.0,
-      "beat": 22.0,
-      "source_grid_time": 8.0316,
-      "chord": true,
+      "chord": false,
       "duration": 0.0
     },
     {
@@ -357,7 +288,7 @@
       "confidence": 1.0,
       "beat": 22.0,
       "source_grid_time": 8.0316,
-      "chord": true,
+      "chord": false,
       "duration": 0.0
     },
     {
@@ -367,17 +298,7 @@
       "confidence": 1.0,
       "beat": 23.0,
       "source_grid_time": 8.3908,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 8.3908,
-      "lane": "right",
-      "lane_index": 2,
-      "confidence": 1.0,
-      "beat": 23.0,
-      "source_grid_time": 8.3908,
-      "chord": true,
+      "chord": false,
       "duration": 0.0
     },
     {
@@ -387,27 +308,7 @@
       "confidence": 1.0,
       "beat": 24.0,
       "source_grid_time": 8.7501,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 8.7501,
-      "lane": "right",
-      "lane_index": 2,
-      "confidence": 1.0,
-      "beat": 24.0,
-      "source_grid_time": 8.7501,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 9.1094,
-      "lane": "middle",
-      "lane_index": 1,
-      "confidence": 0.782,
-      "beat": 25.0,
-      "source_grid_time": 9.1094,
-      "chord": true,
+      "chord": false,
       "duration": 0.0
     },
     {
@@ -417,17 +318,7 @@
       "confidence": 0.782,
       "beat": 25.0,
       "source_grid_time": 9.1094,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 9.4687,
-      "lane": "middle",
-      "lane_index": 1,
-      "confidence": 1.0,
-      "beat": 26.0,
-      "source_grid_time": 9.4687,
-      "chord": true,
+      "chord": false,
       "duration": 0.0
     },
     {
@@ -437,7 +328,7 @@
       "confidence": 1.0,
       "beat": 26.0,
       "source_grid_time": 9.4687,
-      "chord": true,
+      "chord": false,
       "duration": 0.0
     },
     {
@@ -447,17 +338,7 @@
       "confidence": 1.0,
       "beat": 27.0,
       "source_grid_time": 9.828,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 9.828,
-      "lane": "right",
-      "lane_index": 2,
-      "confidence": 1.0,
-      "beat": 27.0,
-      "source_grid_time": 9.828,
-      "chord": true,
+      "chord": false,
       "duration": 0.0
     },
     {
@@ -467,17 +348,7 @@
       "confidence": 1.0,
       "beat": 28.0,
       "source_grid_time": 10.1872,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 10.1872,
-      "lane": "middle",
-      "lane_index": 1,
-      "confidence": 1.0,
-      "beat": 28.0,
-      "source_grid_time": 10.1872,
-      "chord": true,
+      "chord": false,
       "duration": 0.0
     },
     {
@@ -557,7 +428,17 @@
       "confidence": 1.0,
       "beat": 34.0,
       "source_grid_time": 12.3429,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 12.3429,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 34.0,
+      "source_grid_time": 12.3429,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -612,12 +493,22 @@
     },
     {
       "time": 13.7801,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 38.0,
+      "source_grid_time": 13.7801,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 13.7801,
       "lane": "right",
       "lane_index": 2,
       "confidence": 1.0,
       "beat": 38.0,
       "source_grid_time": 13.7801,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -632,12 +523,22 @@
     },
     {
       "time": 14.1393,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 39.0,
+      "source_grid_time": 14.1393,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 14.1393,
       "lane": "right",
       "lane_index": 2,
       "confidence": 1.0,
       "beat": 39.0,
       "source_grid_time": 14.1393,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -647,17 +548,7 @@
       "confidence": 1.0,
       "beat": 40.0,
       "source_grid_time": 14.4986,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 14.4986,
-      "lane": "middle",
-      "lane_index": 1,
-      "confidence": 1.0,
-      "beat": 40.0,
-      "source_grid_time": 14.4986,
-      "chord": true,
+      "chord": false,
       "duration": 0.0
     },
     {
@@ -687,7 +578,17 @@
       "confidence": 1.0,
       "beat": 42.0,
       "source_grid_time": 15.2172,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 15.2172,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 42.0,
+      "source_grid_time": 15.2172,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -712,12 +613,22 @@
     },
     {
       "time": 15.9358,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 44.0,
+      "source_grid_time": 15.9358,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 15.9358,
       "lane": "middle",
       "lane_index": 1,
       "confidence": 1.0,
       "beat": 44.0,
       "source_grid_time": 15.9358,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -727,7 +638,17 @@
       "confidence": 1.0,
       "beat": 44.5,
       "source_grid_time": 16.1154,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 16.1154,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 44.5,
+      "source_grid_time": 16.1154,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -737,7 +658,27 @@
       "confidence": 1.0,
       "beat": 45.0,
       "source_grid_time": 16.295,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 16.295,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 45.0,
+      "source_grid_time": 16.295,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 16.6543,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 46.0,
+      "source_grid_time": 16.6543,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -747,7 +688,7 @@
       "confidence": 1.0,
       "beat": 46.0,
       "source_grid_time": 16.6543,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -772,22 +713,12 @@
     },
     {
       "time": 17.3729,
-      "lane": "left",
-      "lane_index": 0,
-      "confidence": 0.885,
-      "beat": 48.0,
-      "source_grid_time": 17.3729,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 17.3729,
       "lane": "middle",
       "lane_index": 1,
       "confidence": 0.885,
       "beat": 48.0,
       "source_grid_time": 17.3729,
-      "chord": true,
+      "chord": false,
       "duration": 0.0
     },
     {
@@ -862,12 +793,22 @@
     },
     {
       "time": 19.1693,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 53.0,
+      "source_grid_time": 19.1693,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 19.1693,
       "lane": "middle",
       "lane_index": 1,
       "confidence": 1.0,
       "beat": 53.0,
       "source_grid_time": 19.1693,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -922,12 +863,22 @@
     },
     {
       "time": 20.6064,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 57.0,
+      "source_grid_time": 20.6064,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 20.6064,
       "lane": "middle",
       "lane_index": 1,
       "confidence": 1.0,
       "beat": 57.0,
       "source_grid_time": 20.6064,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -947,17 +898,7 @@
       "confidence": 1.0,
       "beat": 58.0,
       "source_grid_time": 20.9657,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 20.9657,
-      "lane": "right",
-      "lane_index": 2,
-      "confidence": 1.0,
-      "beat": 58.0,
-      "source_grid_time": 20.9657,
-      "chord": true,
+      "chord": false,
       "duration": 0.0
     },
     {
@@ -972,12 +913,32 @@
     },
     {
       "time": 21.6843,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 60.0,
+      "source_grid_time": 21.6843,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 21.6843,
       "lane": "middle",
       "lane_index": 1,
       "confidence": 1.0,
       "beat": 60.0,
       "source_grid_time": 21.6843,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 21.8639,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 60.5,
+      "source_grid_time": 21.8639,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -987,7 +948,7 @@
       "confidence": 1.0,
       "beat": 60.5,
       "source_grid_time": 21.8639,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -1067,7 +1028,17 @@
       "confidence": 1.0,
       "beat": 66.0,
       "source_grid_time": 23.8399,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 23.8399,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 66.0,
+      "source_grid_time": 23.8399,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -1167,7 +1138,27 @@
       "confidence": 1.0,
       "beat": 71.5,
       "source_grid_time": 25.816,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 25.816,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 71.5,
+      "source_grid_time": 25.816,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 25.9956,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 72.0,
+      "source_grid_time": 25.9956,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -1177,13 +1168,13 @@
       "confidence": 1.0,
       "beat": 72.0,
       "source_grid_time": 25.9956,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
       "time": 26.1753,
-      "lane": "left",
-      "lane_index": 0,
+      "lane": "right",
+      "lane_index": 2,
       "confidence": 0.672,
       "beat": 72.5,
       "source_grid_time": 26.1753,
@@ -1192,8 +1183,8 @@
     },
     {
       "time": 26.3549,
-      "lane": "right",
-      "lane_index": 2,
+      "lane": "left",
+      "lane_index": 0,
       "confidence": 1.0,
       "beat": 73.0,
       "source_grid_time": 26.3549,
@@ -1202,8 +1193,8 @@
     },
     {
       "time": 26.5346,
-      "lane": "left",
-      "lane_index": 0,
+      "lane": "right",
+      "lane_index": 2,
       "confidence": 0.853,
       "beat": 73.5,
       "source_grid_time": 26.5346,
@@ -1217,7 +1208,17 @@
       "confidence": 1.0,
       "beat": 74.0,
       "source_grid_time": 26.7142,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 26.7142,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 74.0,
+      "source_grid_time": 26.7142,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -1322,8 +1323,8 @@
     },
     {
       "time": 29.2292,
-      "lane": "left",
-      "lane_index": 0,
+      "lane": "right",
+      "lane_index": 2,
       "confidence": 0.514,
       "beat": 81.0,
       "source_grid_time": 29.2292,
@@ -1332,12 +1333,22 @@
     },
     {
       "time": 29.4088,
-      "lane": "right",
-      "lane_index": 2,
+      "lane": "middle",
+      "lane_index": 1,
       "confidence": 0.209,
       "beat": 81.5,
       "source_grid_time": 29.4088,
       "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 29.5884,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 82.0,
+      "source_grid_time": 29.5884,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -1347,17 +1358,27 @@
       "confidence": 1.0,
       "beat": 82.0,
       "source_grid_time": 29.5884,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
       "time": 29.7681,
-      "lane": "right",
-      "lane_index": 2,
+      "lane": "left",
+      "lane_index": 0,
       "confidence": 0.316,
       "beat": 82.5,
       "source_grid_time": 29.7681,
       "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 29.9477,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 83.0,
+      "source_grid_time": 29.9477,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -1367,7 +1388,7 @@
       "confidence": 1.0,
       "beat": 83.0,
       "source_grid_time": 29.9477,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -1387,7 +1408,17 @@
       "confidence": 1.0,
       "beat": 84.0,
       "source_grid_time": 30.307,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 30.307,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 84.0,
+      "source_grid_time": 30.307,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -1397,17 +1428,7 @@
       "confidence": 0.72,
       "beat": 85.0,
       "source_grid_time": 30.6663,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 30.6663,
-      "lane": "middle",
-      "lane_index": 1,
-      "confidence": 0.72,
-      "beat": 85.0,
-      "source_grid_time": 30.6663,
-      "chord": true,
+      "chord": false,
       "duration": 0.0
     },
     {
@@ -1417,7 +1438,17 @@
       "confidence": 1.0,
       "beat": 86.0,
       "source_grid_time": 31.0256,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 31.0256,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 86.0,
+      "source_grid_time": 31.0256,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -1447,7 +1478,17 @@
       "confidence": 1.0,
       "beat": 87.5,
       "source_grid_time": 31.5645,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 31.5645,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 87.5,
+      "source_grid_time": 31.5645,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -1457,13 +1498,23 @@
       "confidence": 1.0,
       "beat": 88.0,
       "source_grid_time": 31.7441,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 31.7441,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 88.0,
+      "source_grid_time": 31.7441,
+      "chord": true,
       "duration": 0.0
     },
     {
       "time": 32.2831,
-      "lane": "left",
-      "lane_index": 0,
+      "lane": "right",
+      "lane_index": 2,
       "confidence": 1.0,
       "beat": 89.5,
       "source_grid_time": 32.2831,
@@ -1477,7 +1528,17 @@
       "confidence": 1.0,
       "beat": 90.0,
       "source_grid_time": 32.4627,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 32.4627,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 90.0,
+      "source_grid_time": 32.4627,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -1507,27 +1568,27 @@
       "confidence": 0.79,
       "beat": 92.0,
       "source_grid_time": 33.1813,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 33.1813,
-      "lane": "right",
-      "lane_index": 2,
-      "confidence": 0.79,
-      "beat": 92.0,
-      "source_grid_time": 33.1813,
-      "chord": true,
+      "chord": false,
       "duration": 0.0
     },
     {
       "time": 33.7202,
-      "lane": "left",
-      "lane_index": 0,
+      "lane": "middle",
+      "lane_index": 1,
       "confidence": 0.45,
       "beat": 93.5,
       "source_grid_time": 33.7202,
       "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 33.8998,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 94.0,
+      "source_grid_time": 33.8998,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -1537,7 +1598,7 @@
       "confidence": 1.0,
       "beat": 94.0,
       "source_grid_time": 33.8998,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -1552,8 +1613,8 @@
     },
     {
       "time": 34.2591,
-      "lane": "right",
-      "lane_index": 2,
+      "lane": "middle",
+      "lane_index": 1,
       "confidence": 0.708,
       "beat": 95.0,
       "source_grid_time": 34.2591,
@@ -1567,17 +1628,7 @@
       "confidence": 0.966,
       "beat": 96.0,
       "source_grid_time": 34.6184,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 34.6184,
-      "lane": "middle",
-      "lane_index": 1,
-      "confidence": 0.966,
-      "beat": 96.0,
-      "source_grid_time": 34.6184,
-      "chord": true,
+      "chord": false,
       "duration": 0.0
     },
     {
@@ -1592,12 +1643,22 @@
     },
     {
       "time": 35.3369,
-      "lane": "middle",
-      "lane_index": 1,
+      "lane": "left",
+      "lane_index": 0,
       "confidence": 1.0,
       "beat": 98.0,
       "source_grid_time": 35.3369,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 35.3369,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 98.0,
+      "source_grid_time": 35.3369,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -1612,8 +1673,8 @@
     },
     {
       "time": 35.6962,
-      "lane": "middle",
-      "lane_index": 1,
+      "lane": "left",
+      "lane_index": 0,
       "confidence": 0.838,
       "beat": 99.0,
       "source_grid_time": 35.6962,
@@ -1652,12 +1713,22 @@
     },
     {
       "time": 36.4148,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 101.0,
+      "source_grid_time": 36.4148,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 36.4148,
       "lane": "middle",
       "lane_index": 1,
       "confidence": 1.0,
       "beat": 101.0,
       "source_grid_time": 36.4148,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -1667,7 +1738,17 @@
       "confidence": 1.0,
       "beat": 102.0,
       "source_grid_time": 36.7741,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 36.7741,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 102.0,
+      "source_grid_time": 36.7741,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -1707,13 +1788,23 @@
       "confidence": 1.0,
       "beat": 104.0,
       "source_grid_time": 37.4926,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 37.4926,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 104.0,
+      "source_grid_time": 37.4926,
+      "chord": true,
       "duration": 0.0
     },
     {
       "time": 37.8519,
-      "lane": "right",
-      "lane_index": 2,
+      "lane": "left",
+      "lane_index": 0,
       "confidence": 0.916,
       "beat": 105.0,
       "source_grid_time": 37.8519,
@@ -1722,8 +1813,8 @@
     },
     {
       "time": 38.0316,
-      "lane": "left",
-      "lane_index": 0,
+      "lane": "right",
+      "lane_index": 2,
       "confidence": 1.0,
       "beat": 105.5,
       "source_grid_time": 38.0316,
@@ -1737,7 +1828,17 @@
       "confidence": 1.0,
       "beat": 106.0,
       "source_grid_time": 38.2112,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 38.2112,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 106.0,
+      "source_grid_time": 38.2112,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -1792,12 +1893,22 @@
     },
     {
       "time": 39.6483,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 110.0,
+      "source_grid_time": 39.6483,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 39.6483,
       "lane": "middle",
       "lane_index": 1,
       "confidence": 1.0,
       "beat": 110.0,
       "source_grid_time": 39.6483,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -1852,12 +1963,22 @@
     },
     {
       "time": 41.0855,
-      "lane": "middle",
-      "lane_index": 1,
+      "lane": "left",
+      "lane_index": 0,
       "confidence": 1.0,
       "beat": 114.0,
       "source_grid_time": 41.0855,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 41.0855,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 114.0,
+      "source_grid_time": 41.0855,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -1872,12 +1993,22 @@
     },
     {
       "time": 41.4447,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 115.0,
+      "source_grid_time": 41.4447,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 41.4447,
       "lane": "middle",
       "lane_index": 1,
       "confidence": 1.0,
       "beat": 115.0,
       "source_grid_time": 41.4447,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -1912,12 +2043,22 @@
     },
     {
       "time": 42.1633,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 117.0,
+      "source_grid_time": 42.1633,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 42.1633,
       "lane": "middle",
       "lane_index": 1,
       "confidence": 1.0,
       "beat": 117.0,
       "source_grid_time": 42.1633,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -1927,7 +2068,17 @@
       "confidence": 1.0,
       "beat": 118.0,
       "source_grid_time": 42.5226,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 42.5226,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 118.0,
+      "source_grid_time": 42.5226,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -1962,8 +2113,8 @@
     },
     {
       "time": 43.6004,
-      "lane": "right",
-      "lane_index": 2,
+      "lane": "left",
+      "lane_index": 0,
       "confidence": 0.964,
       "beat": 121.0,
       "source_grid_time": 43.6004,
@@ -1977,7 +2128,17 @@
       "confidence": 1.0,
       "beat": 121.5,
       "source_grid_time": 43.7801,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 43.7801,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 121.5,
+      "source_grid_time": 43.7801,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -1987,7 +2148,17 @@
       "confidence": 1.0,
       "beat": 122.0,
       "source_grid_time": 43.9597,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 43.9597,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 122.0,
+      "source_grid_time": 43.9597,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -2012,12 +2183,22 @@
     },
     {
       "time": 44.6783,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 124.0,
+      "source_grid_time": 44.6783,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 44.6783,
       "lane": "middle",
       "lane_index": 1,
       "confidence": 1.0,
       "beat": 124.0,
       "source_grid_time": 44.6783,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -2082,8 +2263,8 @@
     },
     {
       "time": 46.1154,
-      "lane": "middle",
-      "lane_index": 1,
+      "lane": "right",
+      "lane_index": 2,
       "confidence": 0.573,
       "beat": 128.0,
       "source_grid_time": 46.1154,
@@ -2092,8 +2273,8 @@
     },
     {
       "time": 46.2591,
-      "lane": "right",
-      "lane_index": 2,
+      "lane": "left",
+      "lane_index": 0,
       "confidence": 0.855,
       "beat": 128.4,
       "source_grid_time": null,
@@ -2217,7 +2398,27 @@
       "confidence": 1.0,
       "beat": 142.0,
       "source_grid_time": 51.1453,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 51.1453,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 142.0,
+      "source_grid_time": 51.1453,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 51.325,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 142.5,
+      "source_grid_time": 51.325,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -2227,7 +2428,7 @@
       "confidence": 1.0,
       "beat": 142.5,
       "source_grid_time": 51.325,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -2237,53 +2438,53 @@
       "confidence": 1.0,
       "beat": 143.0,
       "source_grid_time": 51.5046,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 51.5046,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 143.0,
+      "source_grid_time": 51.5046,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 51.8639,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 144.0,
+      "source_grid_time": 51.8639,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 51.8639,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 144.0,
+      "source_grid_time": 51.8639,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 52.2232,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 0.719,
+      "beat": 145.0,
+      "source_grid_time": 52.2232,
       "chord": false,
       "duration": 0.0
     },
     {
-      "time": 51.8639,
-      "lane": "middle",
-      "lane_index": 1,
-      "confidence": 1.0,
-      "beat": 144.0,
-      "source_grid_time": 51.8639,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 51.8639,
-      "lane": "right",
-      "lane_index": 2,
-      "confidence": 1.0,
-      "beat": 144.0,
-      "source_grid_time": 51.8639,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 52.2232,
-      "lane": "middle",
-      "lane_index": 1,
-      "confidence": 0.719,
-      "beat": 145.0,
-      "source_grid_time": 52.2232,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 52.2232,
-      "lane": "right",
-      "lane_index": 2,
-      "confidence": 0.719,
-      "beat": 145.0,
-      "source_grid_time": 52.2232,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
       "time": 52.4926,
-      "lane": "right",
-      "lane_index": 2,
+      "lane": "middle",
+      "lane_index": 1,
       "confidence": 0.265,
       "beat": 145.75,
       "source_grid_time": 52.4926,
@@ -2292,12 +2493,22 @@
     },
     {
       "time": 52.7259,
-      "lane": "middle",
-      "lane_index": 1,
+      "lane": "right",
+      "lane_index": 2,
       "confidence": 1.0,
       "beat": 146.399,
       "source_grid_time": null,
       "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 52.9417,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 147.0,
+      "source_grid_time": 52.9417,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -2307,7 +2518,7 @@
       "confidence": 1.0,
       "beat": 147.0,
       "source_grid_time": 52.9417,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -2352,12 +2563,22 @@
     },
     {
       "time": 54.3789,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 151.0,
+      "source_grid_time": 54.3789,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 54.3789,
       "lane": "right",
       "lane_index": 2,
       "confidence": 1.0,
       "beat": 151.0,
       "source_grid_time": 54.3789,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -2367,17 +2588,7 @@
       "confidence": 0.805,
       "beat": 152.0,
       "source_grid_time": 54.7381,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 54.7381,
-      "lane": "right",
-      "lane_index": 2,
-      "confidence": 0.805,
-      "beat": 152.0,
-      "source_grid_time": 54.7381,
-      "chord": true,
+      "chord": false,
       "duration": 0.0
     },
     {
@@ -2392,12 +2603,22 @@
     },
     {
       "time": 55.4567,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 154.0,
+      "source_grid_time": 55.4567,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 55.4567,
       "lane": "right",
       "lane_index": 2,
       "confidence": 1.0,
       "beat": 154.0,
       "source_grid_time": 55.4567,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -2412,8 +2633,8 @@
     },
     {
       "time": 55.9956,
-      "lane": "right",
-      "lane_index": 2,
+      "lane": "left",
+      "lane_index": 0,
       "confidence": 0.832,
       "beat": 155.5,
       "source_grid_time": 55.9956,
@@ -2427,7 +2648,17 @@
       "confidence": 1.0,
       "beat": 156.0,
       "source_grid_time": 56.1753,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 56.1753,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 156.0,
+      "source_grid_time": 56.1753,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -2447,7 +2678,17 @@
       "confidence": 1.0,
       "beat": 157.0,
       "source_grid_time": 56.5346,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 56.5346,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 157.0,
+      "source_grid_time": 56.5346,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -2457,17 +2698,7 @@
       "confidence": 1.0,
       "beat": 158.0,
       "source_grid_time": 56.8938,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 56.8938,
-      "lane": "right",
-      "lane_index": 2,
-      "confidence": 1.0,
-      "beat": 158.0,
-      "source_grid_time": 56.8938,
-      "chord": true,
+      "chord": false,
       "duration": 0.0
     },
     {
@@ -2492,8 +2723,8 @@
     },
     {
       "time": 58.331,
-      "lane": "middle",
-      "lane_index": 1,
+      "lane": "right",
+      "lane_index": 2,
       "confidence": 1.0,
       "beat": 162.0,
       "source_grid_time": 58.331,
@@ -2502,8 +2733,8 @@
     },
     {
       "time": 58.5106,
-      "lane": "right",
-      "lane_index": 2,
+      "lane": "middle",
+      "lane_index": 1,
       "confidence": 0.479,
       "beat": 162.5,
       "source_grid_time": 58.5106,
@@ -2512,8 +2743,8 @@
     },
     {
       "time": 58.6902,
-      "lane": "middle",
-      "lane_index": 1,
+      "lane": "right",
+      "lane_index": 2,
       "confidence": 1.0,
       "beat": 163.0,
       "source_grid_time": 58.6902,
@@ -2537,7 +2768,17 @@
       "confidence": 1.0,
       "beat": 164.0,
       "source_grid_time": 59.0495,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 59.0495,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 164.0,
+      "source_grid_time": 59.0495,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -2552,12 +2793,22 @@
     },
     {
       "time": 59.4088,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 165.0,
+      "source_grid_time": 59.4088,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 59.4088,
       "lane": "right",
       "lane_index": 2,
       "confidence": 1.0,
       "beat": 165.0,
       "source_grid_time": 59.4088,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -2567,7 +2818,17 @@
       "confidence": 1.0,
       "beat": 166.0,
       "source_grid_time": 59.7681,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 59.7681,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 166.0,
+      "source_grid_time": 59.7681,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -2617,17 +2878,7 @@
       "confidence": 1.0,
       "beat": 169.0,
       "source_grid_time": 60.8459,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 60.8459,
-      "lane": "right",
-      "lane_index": 2,
-      "confidence": 1.0,
-      "beat": 169.0,
-      "source_grid_time": 60.8459,
-      "chord": true,
+      "chord": false,
       "duration": 0.0
     },
     {
@@ -2647,7 +2898,17 @@
       "confidence": 1.0,
       "beat": 170.5,
       "source_grid_time": 61.3849,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 61.3849,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 170.5,
+      "source_grid_time": 61.3849,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -2662,12 +2923,22 @@
     },
     {
       "time": 61.9238,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 172.0,
+      "source_grid_time": 61.9238,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 61.9238,
       "lane": "middle",
       "lane_index": 1,
       "confidence": 1.0,
       "beat": 172.0,
       "source_grid_time": 61.9238,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -2742,22 +3013,12 @@
     },
     {
       "time": 63.7202,
-      "lane": "middle",
-      "lane_index": 1,
-      "confidence": 0.963,
-      "beat": 177.0,
-      "source_grid_time": 63.7202,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 63.7202,
       "lane": "right",
       "lane_index": 2,
       "confidence": 0.963,
       "beat": 177.0,
       "source_grid_time": 63.7202,
-      "chord": true,
+      "chord": false,
       "duration": 0.0
     },
     {
@@ -2767,7 +3028,17 @@
       "confidence": 1.0,
       "beat": 178.0,
       "source_grid_time": 64.0795,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 64.0795,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 178.0,
+      "source_grid_time": 64.0795,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -2807,7 +3078,17 @@
       "confidence": 1.0,
       "beat": 180.0,
       "source_grid_time": 64.798,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 64.798,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 180.0,
+      "source_grid_time": 64.798,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -2867,7 +3148,17 @@
       "confidence": 1.0,
       "beat": 183.5,
       "source_grid_time": 66.0555,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 66.0555,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 183.5,
+      "source_grid_time": 66.0555,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -2877,13 +3168,23 @@
       "confidence": 1.0,
       "beat": 184.0,
       "source_grid_time": 66.2352,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 66.2352,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 184.0,
+      "source_grid_time": 66.2352,
+      "chord": true,
       "duration": 0.0
     },
     {
       "time": 66.4148,
-      "lane": "left",
-      "lane_index": 0,
+      "lane": "right",
+      "lane_index": 2,
       "confidence": 0.836,
       "beat": 184.5,
       "source_grid_time": 66.4148,
@@ -2892,8 +3193,8 @@
     },
     {
       "time": 66.5944,
-      "lane": "right",
-      "lane_index": 2,
+      "lane": "left",
+      "lane_index": 0,
       "confidence": 0.877,
       "beat": 185.0,
       "source_grid_time": 66.5944,
@@ -2902,12 +3203,22 @@
     },
     {
       "time": 66.7741,
-      "lane": "left",
-      "lane_index": 0,
+      "lane": "right",
+      "lane_index": 2,
       "confidence": 0.911,
       "beat": 185.5,
       "source_grid_time": 66.7741,
       "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 66.9537,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 186.0,
+      "source_grid_time": 66.9537,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -2917,7 +3228,7 @@
       "confidence": 1.0,
       "beat": 186.0,
       "source_grid_time": 66.9537,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -3032,12 +3343,22 @@
     },
     {
       "time": 69.828,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 194.0,
+      "source_grid_time": 69.828,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 69.828,
       "lane": "middle",
       "lane_index": 1,
       "confidence": 1.0,
       "beat": 194.0,
       "source_grid_time": 69.828,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -3052,12 +3373,22 @@
     },
     {
       "time": 70.1872,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 195.0,
+      "source_grid_time": 70.1872,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 70.1872,
       "lane": "middle",
       "lane_index": 1,
       "confidence": 1.0,
       "beat": 195.0,
       "source_grid_time": 70.1872,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -3077,7 +3408,17 @@
       "confidence": 1.0,
       "beat": 196.0,
       "source_grid_time": 70.5465,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 70.5465,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 196.0,
+      "source_grid_time": 70.5465,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -3102,12 +3443,22 @@
     },
     {
       "time": 71.2651,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 198.0,
+      "source_grid_time": 71.2651,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 71.2651,
       "lane": "right",
       "lane_index": 2,
       "confidence": 1.0,
       "beat": 198.0,
       "source_grid_time": 71.2651,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -3127,7 +3478,27 @@
       "confidence": 1.0,
       "beat": 199.5,
       "source_grid_time": 71.804,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 71.804,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 199.5,
+      "source_grid_time": 71.804,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 71.9837,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 200.0,
+      "source_grid_time": 71.9837,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -3137,7 +3508,7 @@
       "confidence": 1.0,
       "beat": 200.0,
       "source_grid_time": 71.9837,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -3187,17 +3558,7 @@
       "confidence": 0.941,
       "beat": 203.0,
       "source_grid_time": 73.0615,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 73.0615,
-      "lane": "right",
-      "lane_index": 2,
-      "confidence": 0.941,
-      "beat": 203.0,
-      "source_grid_time": 73.0615,
-      "chord": true,
+      "chord": false,
       "duration": 0.0
     },
     {
@@ -3222,8 +3583,8 @@
     },
     {
       "time": 73.9597,
-      "lane": "middle",
-      "lane_index": 1,
+      "lane": "left",
+      "lane_index": 0,
       "confidence": 0.295,
       "beat": 205.5,
       "source_grid_time": 73.9597,
@@ -3242,12 +3603,22 @@
     },
     {
       "time": 74.319,
-      "lane": "middle",
-      "lane_index": 1,
+      "lane": "left",
+      "lane_index": 0,
       "confidence": 1.0,
       "beat": 206.5,
       "source_grid_time": 74.319,
       "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 74.4986,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 207.0,
+      "source_grid_time": 74.4986,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -3257,33 +3628,23 @@
       "confidence": 1.0,
       "beat": 207.0,
       "source_grid_time": 74.4986,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 74.8579,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 0.762,
+      "beat": 208.0,
+      "source_grid_time": 74.8579,
       "chord": false,
       "duration": 0.0
     },
     {
-      "time": 74.8579,
-      "lane": "left",
-      "lane_index": 0,
-      "confidence": 0.762,
-      "beat": 208.0,
-      "source_grid_time": 74.8579,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 74.8579,
-      "lane": "middle",
-      "lane_index": 1,
-      "confidence": 0.762,
-      "beat": 208.0,
-      "source_grid_time": 74.8579,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
       "time": 75.3968,
-      "lane": "left",
-      "lane_index": 0,
+      "lane": "right",
+      "lane_index": 2,
       "confidence": 0.66,
       "beat": 209.5,
       "source_grid_time": 75.3968,
@@ -3297,7 +3658,17 @@
       "confidence": 1.0,
       "beat": 210.0,
       "source_grid_time": 75.5765,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 75.5765,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 210.0,
+      "source_grid_time": 75.5765,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -3352,18 +3723,28 @@
     },
     {
       "time": 76.6543,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 213.0,
+      "source_grid_time": 76.6543,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 76.6543,
       "lane": "middle",
       "lane_index": 1,
       "confidence": 1.0,
       "beat": 213.0,
       "source_grid_time": 76.6543,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
       "time": 76.834,
-      "lane": "left",
-      "lane_index": 0,
+      "lane": "right",
+      "lane_index": 2,
       "confidence": 0.822,
       "beat": 213.5,
       "source_grid_time": 76.834,
@@ -3377,7 +3758,17 @@
       "confidence": 1.0,
       "beat": 214.0,
       "source_grid_time": 77.0136,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 77.0136,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 214.0,
+      "source_grid_time": 77.0136,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -3402,8 +3793,8 @@
     },
     {
       "time": 77.7322,
-      "lane": "middle",
-      "lane_index": 1,
+      "lane": "right",
+      "lane_index": 2,
       "confidence": 1.0,
       "beat": 216.0,
       "source_grid_time": 77.7322,
@@ -3412,8 +3803,8 @@
     },
     {
       "time": 78.2711,
-      "lane": "left",
-      "lane_index": 0,
+      "lane": "right",
+      "lane_index": 2,
       "confidence": 1.0,
       "beat": 217.5,
       "source_grid_time": 78.2711,
@@ -3427,7 +3818,17 @@
       "confidence": 1.0,
       "beat": 218.0,
       "source_grid_time": 78.4507,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 78.4507,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 218.0,
+      "source_grid_time": 78.4507,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -3492,12 +3893,22 @@
     },
     {
       "time": 79.8878,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 222.0,
+      "source_grid_time": 79.8878,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 79.8878,
       "lane": "middle",
       "lane_index": 1,
       "confidence": 1.0,
       "beat": 222.0,
       "source_grid_time": 79.8878,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -3552,12 +3963,22 @@
     },
     {
       "time": 81.325,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 226.0,
+      "source_grid_time": 81.325,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 81.325,
       "lane": "middle",
       "lane_index": 1,
       "confidence": 1.0,
       "beat": 226.0,
       "source_grid_time": 81.325,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -3572,8 +3993,8 @@
     },
     {
       "time": 81.6843,
-      "lane": "middle",
-      "lane_index": 1,
+      "lane": "left",
+      "lane_index": 0,
       "confidence": 0.984,
       "beat": 227.0,
       "source_grid_time": 81.6843,
@@ -3612,8 +4033,8 @@
     },
     {
       "time": 82.4028,
-      "lane": "middle",
-      "lane_index": 1,
+      "lane": "left",
+      "lane_index": 0,
       "confidence": 1.0,
       "beat": 229.0,
       "source_grid_time": 82.4028,
@@ -3622,8 +4043,8 @@
     },
     {
       "time": 82.5825,
-      "lane": "right",
-      "lane_index": 2,
+      "lane": "middle",
+      "lane_index": 1,
       "confidence": 0.873,
       "beat": 229.5,
       "source_grid_time": 82.5825,
@@ -3637,7 +4058,17 @@
       "confidence": 1.0,
       "beat": 230.0,
       "source_grid_time": 82.7621,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 82.7621,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 230.0,
+      "source_grid_time": 82.7621,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -3662,18 +4093,28 @@
     },
     {
       "time": 83.4807,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 232.0,
+      "source_grid_time": 83.4807,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 83.4807,
       "lane": "middle",
       "lane_index": 1,
       "confidence": 1.0,
       "beat": 232.0,
       "source_grid_time": 83.4807,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
       "time": 83.8399,
-      "lane": "right",
-      "lane_index": 2,
+      "lane": "left",
+      "lane_index": 0,
       "confidence": 0.818,
       "beat": 233.0,
       "source_grid_time": 83.8399,
@@ -3682,8 +4123,8 @@
     },
     {
       "time": 84.0196,
-      "lane": "left",
-      "lane_index": 0,
+      "lane": "right",
+      "lane_index": 2,
       "confidence": 1.0,
       "beat": 233.5,
       "source_grid_time": 84.0196,
@@ -3697,7 +4138,17 @@
       "confidence": 1.0,
       "beat": 234.0,
       "source_grid_time": 84.1992,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 84.1992,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 234.0,
+      "source_grid_time": 84.1992,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -3722,12 +4173,22 @@
     },
     {
       "time": 84.9178,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 236.0,
+      "source_grid_time": 84.9178,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 84.9178,
       "lane": "right",
       "lane_index": 2,
       "confidence": 1.0,
       "beat": 236.0,
       "source_grid_time": 84.9178,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -3802,18 +4263,28 @@
     },
     {
       "time": 87.0735,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 242.0,
+      "source_grid_time": 87.0735,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 87.0735,
       "lane": "right",
       "lane_index": 2,
       "confidence": 1.0,
       "beat": 242.0,
       "source_grid_time": 87.0735,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
       "time": 87.4328,
-      "lane": "middle",
-      "lane_index": 1,
+      "lane": "right",
+      "lane_index": 2,
       "confidence": 1.0,
       "beat": 243.0,
       "source_grid_time": 87.4328,
@@ -3862,38 +4333,38 @@
     },
     {
       "time": 88.5106,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 246.0,
+      "source_grid_time": 88.5106,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 88.5106,
       "lane": "right",
       "lane_index": 2,
       "confidence": 1.0,
       "beat": 246.0,
       "source_grid_time": 88.5106,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 89.2292,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 248.0,
+      "source_grid_time": 89.2292,
       "chord": false,
       "duration": 0.0
     },
     {
-      "time": 89.2292,
-      "lane": "middle",
-      "lane_index": 1,
-      "confidence": 1.0,
-      "beat": 248.0,
-      "source_grid_time": 89.2292,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 89.2292,
+      "time": 89.7681,
       "lane": "right",
       "lane_index": 2,
-      "confidence": 1.0,
-      "beat": 248.0,
-      "source_grid_time": 89.2292,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 89.7681,
-      "lane": "left",
-      "lane_index": 0,
       "confidence": 0.829,
       "beat": 249.5,
       "source_grid_time": 89.7681,
@@ -3907,7 +4378,17 @@
       "confidence": 1.0,
       "beat": 250.0,
       "source_grid_time": 89.9477,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 89.9477,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 250.0,
+      "source_grid_time": 89.9477,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -3942,8 +4423,8 @@
     },
     {
       "time": 90.8459,
-      "lane": "left",
-      "lane_index": 0,
+      "lane": "right",
+      "lane_index": 2,
       "confidence": 1.0,
       "beat": 252.5,
       "source_grid_time": 90.8459,
@@ -3952,8 +4433,8 @@
     },
     {
       "time": 91.0256,
-      "lane": "right",
-      "lane_index": 2,
+      "lane": "left",
+      "lane_index": 0,
       "confidence": 0.882,
       "beat": 253.0,
       "source_grid_time": 91.0256,
@@ -3982,22 +4463,12 @@
     },
     {
       "time": 91.7441,
-      "lane": "middle",
-      "lane_index": 1,
-      "confidence": 0.908,
-      "beat": 255.0,
-      "source_grid_time": 91.7441,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 91.7441,
       "lane": "right",
       "lane_index": 2,
       "confidence": 0.908,
       "beat": 255.0,
       "source_grid_time": 91.7441,
-      "chord": true,
+      "chord": false,
       "duration": 0.0
     },
     {
@@ -4022,18 +4493,28 @@
     },
     {
       "time": 92.822,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 258.0,
+      "source_grid_time": 92.822,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 92.822,
       "lane": "right",
       "lane_index": 2,
       "confidence": 1.0,
       "beat": 258.0,
       "source_grid_time": 92.822,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
       "time": 93.1813,
-      "lane": "middle",
-      "lane_index": 1,
+      "lane": "right",
+      "lane_index": 2,
       "confidence": 1.0,
       "beat": 259.0,
       "source_grid_time": 93.1813,
@@ -4042,8 +4523,8 @@
     },
     {
       "time": 93.3609,
-      "lane": "right",
-      "lane_index": 2,
+      "lane": "middle",
+      "lane_index": 1,
       "confidence": 0.59,
       "beat": 259.5,
       "source_grid_time": 93.3609,
@@ -4052,8 +4533,8 @@
     },
     {
       "time": 93.5405,
-      "lane": "middle",
-      "lane_index": 1,
+      "lane": "left",
+      "lane_index": 0,
       "confidence": 0.968,
       "beat": 260.0,
       "source_grid_time": 93.5405,
@@ -4062,8 +4543,8 @@
     },
     {
       "time": 93.8998,
-      "lane": "right",
-      "lane_index": 2,
+      "lane": "left",
+      "lane_index": 0,
       "confidence": 0.756,
       "beat": 261.0,
       "source_grid_time": 93.8998,
@@ -4072,8 +4553,8 @@
     },
     {
       "time": 94.0795,
-      "lane": "left",
-      "lane_index": 0,
+      "lane": "right",
+      "lane_index": 2,
       "confidence": 1.0,
       "beat": 261.5,
       "source_grid_time": 94.0795,
@@ -4087,53 +4568,43 @@
       "confidence": 1.0,
       "beat": 262.0,
       "source_grid_time": 94.2591,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 94.2591,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 262.0,
+      "source_grid_time": 94.2591,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 94.6184,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 263.0,
+      "source_grid_time": 94.6184,
       "chord": false,
       "duration": 0.0
     },
     {
-      "time": 94.6184,
-      "lane": "middle",
-      "lane_index": 1,
-      "confidence": 1.0,
-      "beat": 263.0,
-      "source_grid_time": 94.6184,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 94.6184,
-      "lane": "right",
-      "lane_index": 2,
-      "confidence": 1.0,
-      "beat": 263.0,
-      "source_grid_time": 94.6184,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
       "time": 94.9777,
-      "lane": "middle",
-      "lane_index": 1,
+      "lane": "left",
+      "lane_index": 0,
       "confidence": 1.0,
       "beat": 264.0,
       "source_grid_time": 94.9777,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 94.9777,
-      "lane": "right",
-      "lane_index": 2,
-      "confidence": 1.0,
-      "beat": 264.0,
-      "source_grid_time": 94.9777,
-      "chord": true,
+      "chord": false,
       "duration": 0.0
     },
     {
       "time": 95.3369,
-      "lane": "right",
-      "lane_index": 2,
+      "lane": "left",
+      "lane_index": 0,
       "confidence": 1.0,
       "beat": 265.0,
       "source_grid_time": 95.3369,
@@ -4142,8 +4613,8 @@
     },
     {
       "time": 95.5166,
-      "lane": "left",
-      "lane_index": 0,
+      "lane": "right",
+      "lane_index": 2,
       "confidence": 0.742,
       "beat": 265.5,
       "source_grid_time": 95.5166,
@@ -4157,16 +4628,16 @@
       "confidence": 1.0,
       "beat": 266.0,
       "source_grid_time": 95.6962,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
-      "time": 96.0555,
-      "lane": "middle",
-      "lane_index": 1,
+      "time": 95.6962,
+      "lane": "right",
+      "lane_index": 2,
       "confidence": 1.0,
-      "beat": 267.0,
-      "source_grid_time": 96.0555,
+      "beat": 266.0,
+      "source_grid_time": 95.6962,
       "chord": true,
       "duration": 0.0
     },
@@ -4177,7 +4648,7 @@
       "confidence": 1.0,
       "beat": 267.0,
       "source_grid_time": 96.0555,
-      "chord": true,
+      "chord": false,
       "duration": 0.0
     },
     {
@@ -4232,22 +4703,12 @@
     },
     {
       "time": 97.4926,
-      "lane": "left",
-      "lane_index": 0,
-      "confidence": 0.729,
-      "beat": 271.0,
-      "source_grid_time": 97.4926,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 97.4926,
       "lane": "right",
       "lane_index": 2,
       "confidence": 0.729,
       "beat": 271.0,
       "source_grid_time": 97.4926,
-      "chord": true,
+      "chord": false,
       "duration": 0.0
     },
     {
@@ -4322,12 +4783,22 @@
     },
     {
       "time": 99.6483,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 277.0,
+      "source_grid_time": 99.6483,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 99.6483,
       "lane": "right",
       "lane_index": 2,
       "confidence": 1.0,
       "beat": 277.0,
       "source_grid_time": 99.6483,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -4387,7 +4858,17 @@
       "confidence": 1.0,
       "beat": 280.0,
       "source_grid_time": 100.7262,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 100.7262,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 280.0,
+      "source_grid_time": 100.7262,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -4452,8 +4933,8 @@
     },
     {
       "time": 102.1633,
-      "lane": "middle",
-      "lane_index": 1,
+      "lane": "right",
+      "lane_index": 2,
       "confidence": 0.917,
       "beat": 284.0,
       "source_grid_time": 102.1633,
@@ -4477,7 +4958,17 @@
       "confidence": 1.0,
       "beat": 285.0,
       "source_grid_time": 102.5226,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 102.5226,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 285.0,
+      "source_grid_time": 102.5226,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -4522,8 +5013,8 @@
     },
     {
       "time": 103.6004,
-      "lane": "right",
-      "lane_index": 2,
+      "lane": "left",
+      "lane_index": 0,
       "confidence": 0.788,
       "beat": 288.0,
       "source_grid_time": 103.6004,
@@ -4532,8 +5023,8 @@
     },
     {
       "time": 103.7801,
-      "lane": "left",
-      "lane_index": 0,
+      "lane": "right",
+      "lane_index": 2,
       "confidence": 0.487,
       "beat": 288.5,
       "source_grid_time": 103.7801,
@@ -4542,8 +5033,8 @@
     },
     {
       "time": 103.9597,
-      "lane": "right",
-      "lane_index": 2,
+      "lane": "left",
+      "lane_index": 0,
       "confidence": 0.966,
       "beat": 289.0,
       "source_grid_time": 103.9597,
@@ -4552,12 +5043,22 @@
     },
     {
       "time": 104.1393,
-      "lane": "left",
-      "lane_index": 0,
+      "lane": "right",
+      "lane_index": 2,
       "confidence": 0.507,
       "beat": 289.5,
       "source_grid_time": 104.1393,
       "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 104.319,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 290.0,
+      "source_grid_time": 104.319,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -4567,7 +5068,7 @@
       "confidence": 1.0,
       "beat": 290.0,
       "source_grid_time": 104.319,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -4667,7 +5168,17 @@
       "confidence": 1.0,
       "beat": 296.0,
       "source_grid_time": 106.4747,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 106.4747,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 296.0,
+      "source_grid_time": 106.4747,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -4697,7 +5208,17 @@
       "confidence": 1.0,
       "beat": 298.0,
       "source_grid_time": 107.1932,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 107.1932,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 298.0,
+      "source_grid_time": 107.1932,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -4712,8 +5233,8 @@
     },
     {
       "time": 107.5525,
-      "lane": "middle",
-      "lane_index": 1,
+      "lane": "left",
+      "lane_index": 0,
       "confidence": 1.0,
       "beat": 299.0,
       "source_grid_time": 107.5525,
@@ -4732,8 +5253,8 @@
     },
     {
       "time": 107.9118,
-      "lane": "middle",
-      "lane_index": 1,
+      "lane": "right",
+      "lane_index": 2,
       "confidence": 1.0,
       "beat": 300.0,
       "source_grid_time": 107.9118,
@@ -4742,8 +5263,8 @@
     },
     {
       "time": 108.0914,
-      "lane": "right",
-      "lane_index": 2,
+      "lane": "middle",
+      "lane_index": 1,
       "confidence": 0.984,
       "beat": 300.5,
       "source_grid_time": 108.0914,
@@ -4802,8 +5323,8 @@
     },
     {
       "time": 109.3489,
-      "lane": "middle",
-      "lane_index": 1,
+      "lane": "left",
+      "lane_index": 0,
       "confidence": 1.0,
       "beat": 304.0,
       "source_grid_time": 109.3489,
@@ -4812,12 +5333,22 @@
     },
     {
       "time": 109.5286,
-      "lane": "left",
-      "lane_index": 0,
+      "lane": "right",
+      "lane_index": 2,
       "confidence": 1.0,
       "beat": 304.5,
       "source_grid_time": 109.5286,
       "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 109.7082,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 305.0,
+      "source_grid_time": 109.7082,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -4827,13 +5358,13 @@
       "confidence": 1.0,
       "beat": 305.0,
       "source_grid_time": 109.7082,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
       "time": 109.8878,
-      "lane": "left",
-      "lane_index": 0,
+      "lane": "right",
+      "lane_index": 2,
       "confidence": 0.734,
       "beat": 305.5,
       "source_grid_time": 109.8878,
@@ -4862,12 +5393,22 @@
     },
     {
       "time": 110.7861,
-      "lane": "middle",
-      "lane_index": 1,
+      "lane": "right",
+      "lane_index": 2,
       "confidence": 0.686,
       "beat": 308.0,
       "source_grid_time": 110.7861,
       "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 111.1453,
+      "lane": "left",
+      "lane_index": 0,
+      "confidence": 1.0,
+      "beat": 309.0,
+      "source_grid_time": 111.1453,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -4877,7 +5418,7 @@
       "confidence": 1.0,
       "beat": 309.0,
       "source_grid_time": 111.1453,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -4932,8 +5473,8 @@
     },
     {
       "time": 112.2232,
-      "lane": "left",
-      "lane_index": 0,
+      "lane": "right",
+      "lane_index": 2,
       "confidence": 1.0,
       "beat": 312.0,
       "source_grid_time": 112.2232,
@@ -4962,12 +5503,22 @@
     },
     {
       "time": 112.9417,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 314.0,
+      "source_grid_time": 112.9417,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 112.9417,
       "lane": "right",
       "lane_index": 2,
       "confidence": 1.0,
       "beat": 314.0,
       "source_grid_time": 112.9417,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -4992,8 +5543,8 @@
     },
     {
       "time": 113.6603,
-      "lane": "middle",
-      "lane_index": 1,
+      "lane": "right",
+      "lane_index": 2,
       "confidence": 0.753,
       "beat": 316.0,
       "source_grid_time": 113.6603,
@@ -5002,8 +5553,8 @@
     },
     {
       "time": 113.8399,
-      "lane": "right",
-      "lane_index": 2,
+      "lane": "left",
+      "lane_index": 0,
       "confidence": 1.0,
       "beat": 316.5,
       "source_grid_time": 113.8399,
@@ -5017,13 +5568,23 @@
       "confidence": 1.0,
       "beat": 317.0,
       "source_grid_time": 114.0196,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 114.0196,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 317.0,
+      "source_grid_time": 114.0196,
+      "chord": true,
       "duration": 0.0
     },
     {
       "time": 114.1992,
-      "lane": "middle",
-      "lane_index": 1,
+      "lane": "left",
+      "lane_index": 0,
       "confidence": 0.666,
       "beat": 317.5,
       "source_grid_time": 114.1992,
@@ -5032,8 +5593,8 @@
     },
     {
       "time": 114.3789,
-      "lane": "right",
-      "lane_index": 2,
+      "lane": "middle",
+      "lane_index": 1,
       "confidence": 1.0,
       "beat": 318.0,
       "source_grid_time": 114.3789,
@@ -5092,8 +5653,8 @@
     },
     {
       "time": 115.816,
-      "lane": "middle",
-      "lane_index": 1,
+      "lane": "left",
+      "lane_index": 0,
       "confidence": 1.0,
       "beat": 322.0,
       "source_grid_time": 115.816,
@@ -5112,8 +5673,8 @@
     },
     {
       "time": 116.1753,
-      "lane": "middle",
-      "lane_index": 1,
+      "lane": "left",
+      "lane_index": 0,
       "confidence": 0.909,
       "beat": 323.0,
       "source_grid_time": 116.1753,
@@ -5212,8 +5773,8 @@
     },
     {
       "time": 118.1513,
-      "lane": "middle",
-      "lane_index": 1,
+      "lane": "right",
+      "lane_index": 2,
       "confidence": 0.705,
       "beat": 328.5,
       "source_grid_time": 118.1513,
@@ -5232,8 +5793,8 @@
     },
     {
       "time": 118.5106,
-      "lane": "middle",
-      "lane_index": 1,
+      "lane": "right",
+      "lane_index": 2,
       "confidence": 0.711,
       "beat": 329.5,
       "source_grid_time": 118.5106,
@@ -5252,8 +5813,8 @@
     },
     {
       "time": 119.0495,
-      "lane": "middle",
-      "lane_index": 1,
+      "lane": "left",
+      "lane_index": 0,
       "confidence": 1.0,
       "beat": 331.0,
       "source_grid_time": 119.0495,
@@ -5317,7 +5878,17 @@
       "confidence": 1.0,
       "beat": 334.0,
       "source_grid_time": 120.1274,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 120.1274,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 334.0,
+      "source_grid_time": 120.1274,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -5422,22 +5993,12 @@
     },
     {
       "time": 123.0016,
-      "lane": "left",
-      "lane_index": 0,
-      "confidence": 1.0,
-      "beat": 342.0,
-      "source_grid_time": 123.0016,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 123.0016,
       "lane": "middle",
       "lane_index": 1,
       "confidence": 1.0,
       "beat": 342.0,
       "source_grid_time": 123.0016,
-      "chord": true,
+      "chord": false,
       "duration": 0.0
     },
     {
@@ -5447,17 +6008,7 @@
       "confidence": 0.808,
       "beat": 343.0,
       "source_grid_time": 123.3609,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 123.3609,
-      "lane": "right",
-      "lane_index": 2,
-      "confidence": 0.808,
-      "beat": 343.0,
-      "source_grid_time": 123.3609,
-      "chord": true,
+      "chord": false,
       "duration": 0.0
     },
     {
@@ -5467,7 +6018,17 @@
       "confidence": 1.0,
       "beat": 344.0,
       "source_grid_time": 123.7202,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 123.7202,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 344.0,
+      "source_grid_time": 123.7202,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -5492,22 +6053,12 @@
     },
     {
       "time": 124.4387,
-      "lane": "left",
-      "lane_index": 0,
-      "confidence": 1.0,
-      "beat": 346.0,
-      "source_grid_time": 124.4387,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 124.4387,
       "lane": "right",
       "lane_index": 2,
       "confidence": 1.0,
       "beat": 346.0,
       "source_grid_time": 124.4387,
-      "chord": true,
+      "chord": false,
       "duration": 0.0
     },
     {
@@ -5552,8 +6103,8 @@
     },
     {
       "time": 125.5166,
-      "lane": "middle",
-      "lane_index": 1,
+      "lane": "left",
+      "lane_index": 0,
       "confidence": 0.796,
       "beat": 349.0,
       "source_grid_time": 125.5166,
@@ -5572,8 +6123,8 @@
     },
     {
       "time": 125.8759,
-      "lane": "right",
-      "lane_index": 2,
+      "lane": "left",
+      "lane_index": 0,
       "confidence": 0.43,
       "beat": 350.0,
       "source_grid_time": 125.8759,
@@ -5582,8 +6133,8 @@
     },
     {
       "time": 126.5944,
-      "lane": "left",
-      "lane_index": 0,
+      "lane": "middle",
+      "lane_index": 1,
       "confidence": 0.348,
       "beat": 352.0,
       "source_grid_time": 126.5944,
@@ -5597,17 +6148,7 @@
       "confidence": 1.0,
       "beat": 353.0,
       "source_grid_time": 126.9537,
-      "chord": true,
-      "duration": 0.0
-    },
-    {
-      "time": 126.9537,
-      "lane": "right",
-      "lane_index": 2,
-      "confidence": 1.0,
-      "beat": 353.0,
-      "source_grid_time": 126.9537,
-      "chord": true,
+      "chord": false,
       "duration": 0.0
     },
     {
@@ -5647,16 +6188,16 @@
       "confidence": 1.0,
       "beat": 356.0,
       "source_grid_time": 128.0316,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
-      "time": 128.3908,
-      "lane": "left",
-      "lane_index": 0,
-      "confidence": 0.804,
-      "beat": 357.0,
-      "source_grid_time": 128.3908,
+      "time": 128.0316,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 356.0,
+      "source_grid_time": 128.0316,
       "chord": true,
       "duration": 0.0
     },
@@ -5667,7 +6208,7 @@
       "confidence": 0.804,
       "beat": 357.0,
       "source_grid_time": 128.3908,
-      "chord": true,
+      "chord": false,
       "duration": 0.0
     },
     {
@@ -5692,8 +6233,8 @@
     },
     {
       "time": 129.1094,
-      "lane": "right",
-      "lane_index": 2,
+      "lane": "middle",
+      "lane_index": 1,
       "confidence": 1.0,
       "beat": 359.0,
       "source_grid_time": 129.1094,
@@ -5707,7 +6248,27 @@
       "confidence": 1.0,
       "beat": 359.5,
       "source_grid_time": 129.289,
-      "chord": false,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 129.289,
+      "lane": "right",
+      "lane_index": 2,
+      "confidence": 1.0,
+      "beat": 359.5,
+      "source_grid_time": 129.289,
+      "chord": true,
+      "duration": 0.0
+    },
+    {
+      "time": 129.4687,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 360.0,
+      "source_grid_time": 129.4687,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -5717,17 +6278,27 @@
       "confidence": 1.0,
       "beat": 360.0,
       "source_grid_time": 129.4687,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {
       "time": 129.6483,
-      "lane": "middle",
-      "lane_index": 1,
+      "lane": "right",
+      "lane_index": 2,
       "confidence": 0.931,
       "beat": 360.5,
       "source_grid_time": 129.6483,
       "chord": false,
+      "duration": 0.0
+    },
+    {
+      "time": 130.1872,
+      "lane": "middle",
+      "lane_index": 1,
+      "confidence": 1.0,
+      "beat": 362.0,
+      "source_grid_time": 130.1872,
+      "chord": true,
       "duration": 0.0
     },
     {
@@ -5737,7 +6308,7 @@
       "confidence": 1.0,
       "beat": 362.0,
       "source_grid_time": 130.1872,
-      "chord": false,
+      "chord": true,
       "duration": 0.0
     },
     {

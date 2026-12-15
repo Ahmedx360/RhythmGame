@@ -1,5 +1,10 @@
 name: Android build
 
+# Keep APK replacement operations serialized; concurrent --clobber uploads race on the same Release asset.
+concurrency:
+  group: android-apk-publish-${{ github.ref }}
+  cancel-in-progress: false
+
 on:
   push:
     paths:

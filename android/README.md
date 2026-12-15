@@ -50,6 +50,23 @@ matches an MP3 to `Song Name.chart.json`, with `Song Name.json` accepted as a
 fallback. A local track without a matching chart is not playable in this
 generator-free edition.
 
+### Use a Google Drive folder
+
+Install and sign in to the Google Drive Android app, then open Collection in
+RhythmGame and tap **CONNECT GOOGLE DRIVE**. In Android's folder picker, choose
+**Google Drive → My Drive → Rhythm files** (the folder shared in the setup
+instructions) and tap **Use this folder**. The app requests read-only access
+and persists the folder grant, so you do not need to reconnect every time the
+game starts.
+
+Keep `youtube_videos.txt` and the matching chart JSON files directly inside
+that selected folder. Use the Collection refresh button after changing the
+playlist or uploading charts in Drive. RhythmGame reads the playlist and
+streams chart JSON through Android's Storage Access Framework; it does not
+download a second copy into the app's private storage. Google Drive must be
+available as a document provider on the device, and the device needs network
+access when Drive has not cached a file locally.
+
 For YouTube, the app resolves the public video title with YouTube oEmbed and
 looks for `Video Title.chart.json` or `Video Title.json` in the selected
 folder. A title override in the playlist is useful when the returned video

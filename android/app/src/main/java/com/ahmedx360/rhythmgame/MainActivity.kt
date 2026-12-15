@@ -6,6 +6,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.TypedValue
@@ -519,6 +520,29 @@ class MainActivity : Activity() {
         })
         pageBody.addView(actions)
 
+        // This uses Android's Storage Access Framework, so Google Drive can
+        // grant access to the selected cloud folder without app-stored credentials.
+        val connectedFolder = libraryFolder()
+        val driveCard = arcade.card(pageBody, 8, true)
+        driveCard.addView(arcade.text(
+            "GOOGLE DRIVE LIBRARY",
+            12f, ArcadeUi.WHITE, true
+        ))
+        driveCard.addView(arcade.text(
+            connectedFolder?.name?.let { "CONNECTED FOLDER  ·  $it" }
+                ?: "NOT CONNECTED  ·  Select your Rhythm files folder in Google Drive.",
+            9f, ArcadeUi.MUTED
+        ))
+        driveCard.addView(arcade.text(
+            "Choose Google Drive → My Drive → Rhythm files. The app reads youtube_videos.txt and matching chart JSON files from this folder.",
+            9f, ArcadeUi.MUTED
+        ))
+        driveCard.addView(arcade.button(
+            if (connectedFolder == null) "CONNECT GOOGLE DRIVE" else "CHANGE DRIVE FOLDER",
+            { chooseLibraryFolder() },
+            gold = connectedFolder == null
+        ))
+
         if (!message.isNullOrBlank()) {
             pageBody.addView(arcade.text(message, 11f, 0xFFFFB3C4.toInt()))
         }
@@ -537,12 +561,9 @@ class MainActivity : Activity() {
             ))
             card.addView(arcade.text(
                 if (tab == 1) "Premium downloads and purchases are not part of this offline edition."
-                else "Select a music folder containing MP3/chart pairs and youtube_videos.txt.",
+                else "Connect the Google Drive Rhythm files folder above, or select another folder containing MP3/chart pairs and youtube_videos.txt.",
                 11f, ArcadeUi.MUTED
             ))
-            if (tab != 1) {
-                card.addView(arcade.button("CHOOSE MUSIC FOLDER", { chooseLibraryFolder() }))
-            }
         } else {
             filtered.forEach { track ->
                 val card = arcade.card(pageBody, 7, true)
@@ -1196,12 +1217,26 @@ class MainActivity : Activity() {
     }
 
     private fun chooseLibraryFolder() {
+        AlertDialog.Builder(this)
+            .setTitle("Connect Google Drive")
+            .setMessage(
+                "In the Android folder picker, open Google Drive, then My Drive → Rhythm files, " +
+                    "and tap Use this folder. RhythmGame only requests read access. " +
+                    "You can refresh the collection later to load updated playlist and chart files."
+            )
+            .setNegativeButton("CANCEL", null)
+            .setPositiveButton("OPEN FOLDER PICKER") { _, _ -> launchLibraryFolderPicker() }
+            .show()
+    }
+
+    private fun launchLibraryFolderPicker() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
             addFlags(
                 Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
                     Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
             )
+            // Reopen the previously selected cloud folder when changing sources.
+            libraryTreeUri?.let { putExtra(DocumentsContract.EXTRA_INITIAL_URI, it) }
         }
         startActivityForResult(intent, PICK_LIBRARY_FOLDER)
     }
@@ -1211,20 +1246,66 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != PICK_LIBRARY_FOLDER || resultCode != RESULT_OK) return
         val uri = data?.data ?: return
-        val flags = data.flags and (
-            Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-            )
-        try {
-            contentResolver.takePersistableUriPermission(uri, flags)
-        } catch (_: SecurityException) {
-            // Some document providers grant only transient access; the current
-            // activity can still use the URI until its grant expires.
+        val readFlag = data.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION
+        if (readFlag == 0) {
+            showToast("Google Drive did not grant read access. Please select the folder again.")
+            return
         }
+
+        val folder = try {
+            DocumentFile.fromTreeUri(this, uri)
+        } catch (error: Exception) {
+            null
+        }
+        if (folder == null || !folder.isDirectory || !folder.canRead()) {
+            showToast("The selected folder cannot be read. Choose the Rhythm files folder itself.")
+            return
+        }
+
+        val files = try {
+            folder.listFiles()
+        } catch (error: Exception) {
+            showToast("Could not list the selected folder: " + (error.message ?: "access failed"))
+            return
+        }
+
+        try {
+            contentResolver.takePersistableUriPermission(uri, readFlag)
+        } catch (error: SecurityException) {
+            showToast("Folder access was not persistent. Please select it again.")
+            return
+        }
+
+        val previousUri = libraryTreeUri
+        if (previousUri != null && previousUri != uri) {
+            try {
+                contentResolver.releasePersistableUriPermission(
+                    previousUri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: SecurityException) {
+                // The old provider may already have revoked its grant.
+            }
+        }
+
         libraryTreeUri = uri
         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
             .putString(LIBRARY_URI, uri.toString()).apply()
+
+        val hasPlaylist = files.any {
+            it.isFile && it.name.equals("youtube_videos.txt", ignoreCase = true)
+        }
+        val chartCount = files.count {
+            it.isFile && it.name.orEmpty().endsWith(".json", ignoreCase = true)
+        }
+        val folderName = folder.name ?: "selected folder"
+        val status = if (hasPlaylist) {
+            "Connected to $folderName. Found youtube_videos.txt and $chartCount chart JSON file(s)."
+        } else {
+            "Connected to $folderName, but youtube_videos.txt was not found. Check that you selected the Rhythm files folder."
+        }
         buildSongbook(0)
+        showToast(status)
     }
 
     private fun libraryFolder(): DocumentFile? {

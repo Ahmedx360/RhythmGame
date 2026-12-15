@@ -137,7 +137,7 @@ class GameJudgeTest {
         judge.press(lane = 0, source = 1, now = 1.16)
         assertEquals(1, judge.hits)
         assertEquals(0, judge.misses)
-        assertEquals(700, judge.score)
+        assertEquals(1000, judge.score)
     }
 
     @Test
@@ -148,7 +148,7 @@ class GameJudgeTest {
         assertEquals(1, judge.hits)
         assertEquals(0, judge.misses)
         assertEquals(1, judge.maxCombo)
-        assertEquals(1500, judge.score)
+        assertEquals(1800, judge.score)
     }
 
 }

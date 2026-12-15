@@ -599,7 +599,7 @@ class RhythmGameView(
         canvas.drawRoundRect(rect, 12f, 12f, paint)
         paint.style = Paint.Style.FILL
         paint.color = text
-        drawText(canvas, judge.score.toString(), w * 0.5f, h * 0.064f, min(46f, w * 0.105f), text, true)
+        drawText(canvas, judge.score.toString(), w * 0.5f, h * 0.064f, min(58f, w * 0.132f), text, true)
     }
 
     private fun drawMenuButton(canvas: Canvas, w: Float, h: Float) {
@@ -625,51 +625,12 @@ class RhythmGameView(
         }
     }
 
-    private fun drawSideMeters(canvas: Canvas, w: Float, h: Float) {
-        val x = w * 0.082f
-        val top = h * 0.17f
-        val bottom = h * 0.565f
-        paint.color = 0xFF8A6F9D.toInt()
-        paint.strokeWidth = max(3f, w * 0.010f)
-        canvas.drawLine(x, top, x, bottom, paint)
-        for (i in 0..4) {
-            val y = top + (bottom - top) * i / 4f
-            paint.color = 0xFFFFD79D.toInt()
-            canvas.drawCircle(x, y, max(6f, w * 0.026f), paint)
-            paint.color = 0xFFFEF1D9.toInt()
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = max(1.5f, w * 0.006f)
-            canvas.drawCircle(x, y, max(6f, w * 0.026f), paint)
-            paint.style = Paint.Style.FILL
-        }
-
-        val meterX = w * 0.905f
-        val meterRect = RectF(meterX - w * 0.034f, h * 0.155f, meterX + w * 0.034f, h * 0.295f)
-        paint.color = 0xFF17151E.toInt()
-        canvas.drawRoundRect(meterRect, w * 0.04f, w * 0.04f, paint)
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 3f
-        paint.color = 0xFF756C80.toInt()
-        canvas.drawRoundRect(meterRect, w * 0.04f, w * 0.04f, paint)
-        paint.style = Paint.Style.FILL
-        paint.color = 0xFF26E800.toInt()
-        canvas.drawCircle(meterX, h * (0.217f + timingOffset.toFloat() * 0.12f), w * 0.029f, paint)
-        paint.color = Color.WHITE
-        paint.textSize = min(23f, w * 0.052f)
-        paint.textAlign = Paint.Align.CENTER
-        canvas.save()
-        canvas.rotate(90f, w * 0.958f, h * 0.22f)
-        canvas.drawText("EARLY / LATE", w * 0.958f, h * 0.22f, paint)
-        canvas.restore()
-        drawText(canvas, "TAP", w * 0.905f, h * 0.312f, min(19f, w * 0.044f), text, true)
-        drawText(canvas, "ACC", w * 0.905f, h * 0.328f, min(13f, w * 0.030f), text, true)
-    }
-
     private fun drawStatBadges(canvas: Canvas, w: Float, h: Float) {
-        val centerY = h * 0.675f
-        val badgeHeight = h * 0.102f
-        val leftRect = RectF(-w * 0.055f, centerY - badgeHeight / 2f, w * 0.225f, centerY + badgeHeight / 2f)
-        val rightRect = RectF(w * 0.775f, centerY - badgeHeight / 2f, w * 1.055f, centerY + badgeHeight / 2f)
+        val centerY = h * 0.385f
+        val badgeHeight = h * 0.086f
+        // Keep the stat capsules in the side gutters, clear of the playable highway.
+        val leftRect = RectF(-w * 0.055f, centerY - badgeHeight / 2f, w * 0.135f, centerY + badgeHeight / 2f)
+        val rightRect = RectF(w * 0.865f, centerY - badgeHeight / 2f, w * 1.055f, centerY + badgeHeight / 2f)
 
         for (rect in listOf(leftRect, rightRect)) {
             paint.color = 0xFF08080F.toInt()
@@ -684,27 +645,27 @@ class RhythmGameView(
         drawText(
             canvas,
             "${judge.multiplier} x",
-            w * 0.085f,
-            centerY - h * 0.004f,
-            min(40f, w * 0.092f),
+            w * 0.065f,
+            centerY - h * 0.002f,
+            min(48f, w * 0.108f),
             text,
             true
         )
         drawText(
             canvas,
             judge.combo.toString(),
-            w * 0.085f,
-            centerY + h * 0.034f,
-            min(36f, w * 0.082f),
+            w * 0.065f,
+            centerY + h * 0.032f,
+            min(42f, w * 0.096f),
             text,
             true
         )
         drawText(
             canvas,
             "${judge.accuracy.toInt()} %",
-            w * 0.915f,
-            centerY + h * 0.012f,
-            min(29f, w * 0.068f),
+            w * 0.935f,
+            centerY + h * 0.010f,
+            min(42f, w * 0.096f),
             text,
             true
         )
@@ -732,7 +693,6 @@ class RhythmGameView(
         if (shake) canvas.restore()
         drawScorePanel(canvas, w, h)
         drawMenuButton(canvas, w, h)
-        drawSideMeters(canvas, w, h)
         drawStatBadges(canvas, w, h)
 
         if (!isPlaying() && !completed) {

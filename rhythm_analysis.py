@@ -8,7 +8,8 @@ import librosa
 import numpy as np
 
 HOP = 256
-N_FFT = 1024
+N_FFT = 2048
+SHORT_N_FFT = 512
 # Band edges in Hz: kick/bass, snare/voice/melody, hats/cymbals.
 BAND_EDGES = (30.0, 180.0, 2500.0, 11025.0)
 # Log-flux peaks lead the audible attack slightly; measured on synthetic hits.
@@ -33,24 +34,66 @@ class Features:
         return self.sr / HOP
 
 
-def analyze(audio: np.ndarray, sr: int) -> Features:
-    magnitude = np.abs(librosa.stft(audio, n_fft=N_FFT, hop_length=HOP)).astype(np.float32)
-    mel_basis = librosa.filters.mel(sr=sr, n_fft=N_FFT, n_mels=64, fmin=30.0)
+def _superflux(magnitude: np.ndarray, sr: int, n_fft: int) -> tuple[np.ndarray, np.ndarray]:
+    """Calculate SuperFlux novelty at one FFT resolution.
+
+    Frequency-neighbourhood max filtering suppresses vibrato and small pitch
+    movements while retaining genuine new attacks.
+    """
+    upper = min(float(sr) / 2.0, BAND_EDGES[-1])
+    mel_basis = librosa.filters.mel(
+        sr=sr, n_fft=n_fft, n_mels=96, fmin=30.0, fmax=upper
+    )
     log_mel = np.log1p(100.0 * (mel_basis @ magnitude))
 
-    # SuperFlux: compare against a frequency-smeared previous frame so vibrato
-    # and pitch wobble are not mistaken for new notes.
     smeared = log_mel.copy()
     smeared[1:] = np.maximum(smeared[1:], log_mel[:-1])
     smeared[:-1] = np.maximum(smeared[:-1], log_mel[1:])
     flux = np.zeros_like(log_mel)
     flux[:, 1:] = np.maximum(log_mel[:, 1:] - smeared[:, :-1], 0.0)
 
-    centers = librosa.mel_frequencies(n_mels=66, fmin=30.0, fmax=sr / 2)[1:-1]
-    bands = []
+    centers = librosa.mel_frequencies(n_mels=96, fmin=30.0, fmax=upper)
+    band_flux = []
     for low, high in zip(BAND_EDGES[:-1], BAND_EDGES[1:]):
-        rows = (centers >= low) & (centers < high)
-        bands.append(flux[rows].mean(axis=0) if rows.any() else np.zeros(flux.shape[1]))
+        rows = (centers >= low) & (centers < min(high, upper))
+        band_flux.append(
+            flux[rows].mean(axis=0) if rows.any() else np.zeros(flux.shape[1])
+        )
+    return flux.mean(axis=0).astype(np.float32), np.stack(band_flux).astype(np.float32)
+
+
+def _unit_scale(values: np.ndarray) -> np.ndarray:
+    """Put novelty envelopes from different FFT sizes on a comparable scale."""
+    reference = max(float(np.percentile(values, 95)), 1e-9)
+    return values / reference
+
+
+def analyze(audio: np.ndarray, sr: int) -> Features:
+    """Extract multi-resolution onset, timbre and sustain features.
+
+    Pass one uses a long FFT to resolve bass and tonal changes. Pass two uses
+    a short FFT to preserve sharp attacks. Their normalized novelty curves are
+    fused, while the long-resolution spectrum remains available for pitch,
+    chroma and sustain analysis.
+    """
+    y = np.asarray(audio, dtype=np.float32).reshape(-1)
+    magnitude = np.abs(
+        librosa.stft(y, n_fft=N_FFT, hop_length=HOP)
+    ).astype(np.float32)
+    short_magnitude = np.abs(
+        librosa.stft(y, n_fft=SHORT_N_FFT, hop_length=HOP)
+    ).astype(np.float32)
+
+    long_onset, long_bands = _superflux(magnitude, sr, N_FFT)
+    short_onset, short_bands = _superflux(short_magnitude, sr, SHORT_N_FFT)
+    onset = 0.68 * _unit_scale(long_onset) + 0.32 * _unit_scale(short_onset)
+
+    long_scale = np.maximum(np.percentile(long_bands, 95, axis=1), 1e-9)
+    short_scale = np.maximum(np.percentile(short_bands, 95, axis=1), 1e-9)
+    bands = (
+        0.70 * (long_bands / long_scale[:, None])
+        + 0.30 * (short_bands / short_scale[:, None])
+    ).astype(np.float32)
 
     frequencies = librosa.fft_frequencies(sr=sr, n_fft=N_FFT)
     mid = (frequencies >= 180) & (frequencies < 2500)
@@ -62,15 +105,18 @@ def analyze(audio: np.ndarray, sr: int) -> Features:
         spectrum=spectrum,
         tone_level=float(np.percentile(spectrum.max(axis=0), 90)),
         sr=sr,
-        duration=len(audio) / sr,
+        duration=len(y) / sr,
         times=np.arange(frames) * HOP / sr - ONSET_LATENCY,
-        onset=flux.mean(axis=0),
-        bands=np.stack(bands),
-        rms=librosa.feature.rms(S=magnitude, frame_length=N_FFT)[0],
-        chroma=librosa.feature.chroma_stft(S=magnitude ** 2, sr=sr, n_fft=N_FFT),
+        onset=onset.astype(np.float32),
+        bands=bands,
+        rms=librosa.feature.rms(
+            S=magnitude, frame_length=N_FFT, hop_length=HOP
+        )[0],
+        chroma=librosa.feature.chroma_stft(
+            S=magnitude ** 2, sr=sr, n_fft=N_FFT
+        ),
         pitch=np.log2(np.maximum(centroid, 50.0)),
     )
-
 
 def _pulse(env: np.ndarray, times: np.ndarray, bpm: float) -> complex:
     """Fourier coefficient of the onset envelope at the beat frequency."""

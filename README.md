@@ -74,10 +74,10 @@ The Python checks workflow compiles the Python files and runs the automated test
 ## Chart algorithm
 
 1. Decode audio to mono at 22,050 Hz.
-2. Detect attacks (SuperFlux onset strength) across the full spectrum and in low, mid and high bands.
-3. Estimate tempo from the periodicity of the low and mid bands, then build a beat map that follows slow tempo drift. Detect swing and, assuming 4/4, the first beat of the bar.
-4. Snap attacks to the beat grid. Attacks are judged against the loudness around them, so quiet sections still get notes; a noise floor rejects hiss.
-5. Fill each bar up to the difficulty's note budget, strongest and most on-beat first. Louder sections get more notes, and bars that sound alike get the same pattern.
+2. Run two complementary SuperFlux passes: a long FFT resolves bass and tonal movement, while a short FFT preserves sharp percussion attacks. Fuse their novelty curves and retain low, mid and high band evidence.
+3. Estimate tempo from low/mid periodicity, then build a beat map that follows slow tempo drift. Detect swing and, assuming 4/4, the first beat of the bar.
+4. First detect clear audio attacks; then make a second, beat-informed pass to recover quieter attacks near plausible subdivisions. Require local novelty and frequency-band confirmation to avoid filling empty beats with noise.
+5. Select notes using local intensity, beat accents and syncopation. Similar bars retain a recognizable motif, but stronger new attacks can change the pattern instead of forcing exact repetition.
 6. Choose lanes together across the whole song: low hits lean left, mid left-to-right movement follows the melody, high hits lean right, while avoiding fast repeats and balancing the three lanes.
 7. Add two-note chords on the biggest accents (Normal and Hard).
 8. Turn sustained pitched sounds into hold notes (`duration` seconds, 0 for a tap). Easy plays nothing else during a hold; Normal and Hard allow a few notes in the other lanes.

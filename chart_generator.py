@@ -57,58 +57,150 @@ def _window_max(features: Features, values: np.ndarray, time: float,
     return values[..., low:high].max(axis=-1)
 
 
+def _onset_envelope(features: Features) -> np.ndarray:
+    """Fuse full-band novelty with the strongest instrument-band transient."""
+    onset = np.asarray(features.onset, dtype=np.float32)
+    band_peak = np.max(features.bands, axis=0)
+    onset_scale = max(float(np.percentile(onset, 95)), 1e-9)
+    band_scale = max(float(np.percentile(band_peak, 95)), 1e-9)
+    return 0.82 * (onset / onset_scale) + 0.18 * (band_peak / band_scale)
+
+
 def _onset_peaks(features: Features) -> list[tuple[float, float]]:
-    """Return (time, strength) peaks, normalised against their surroundings."""
-    env = features.onset
-    wide = int(4.0 * features.fps)
+    """First pass: detect clear transient peaks against adaptive local levels."""
+    env = _onset_envelope(features)
+    wide = max(1, int(4.0 * features.fps))
     block = max(1, wide // 4)
-    loud = np.percentile(env, 97)
-    # Local reference level so quiet verses still get notes.
+    loud = float(np.percentile(env, 97))
     local = np.array([
-        np.percentile(env[max(0, i - wide):i + wide], 95)
+        np.percentile(env[max(0, i - wide):min(len(env), i + wide)], 95)
         for i in range(0, len(env), block)
     ])
-    reference = np.maximum(np.repeat(local, block)[:len(env)], 0.3 * loud)
+    reference = np.maximum(np.repeat(local, block)[:len(env)], 0.25 * loud)
 
-    silence = 0.04 * np.percentile(features.rms, 95)
+    silence = 0.04 * float(np.percentile(features.rms, 95))
     radius = max(1, int(round(0.04 * features.fps)))
-    # Attacks must stand clear of hiss and numerical noise, not just neighbours.
-    noise_floor = max(0.06, 2.5 * float(np.median(env)))
-    peaks = []
+    noise_floor = max(0.045, 1.8 * float(np.median(env)))
+    peaks: list[tuple[float, float]] = []
     for i in range(1, len(env) - 1):
-        if env[i] < env[max(0, i - radius):i + radius + 1].max() or env[i] <= env[i - 1]:
+        if env[i] < env[max(0, i - radius):i + radius + 1].max():
             continue
-        audible = features.rms[i:i + radius * 2].max() > silence
-        background = env[max(0, i - radius * 4):i + radius * 4].mean()
-        if audible and env[i] > max(background * 1.15, noise_floor):
-            peaks.append((float(features.times[i]), float(env[i] / reference[i])))
+        if env[i] <= env[i - 1] or env[i] <= env[i + 1]:
+            continue
+        audible = features.rms[i:min(len(features.rms), i + radius * 2)].max() > silence
+        background = env[max(0, i - radius * 4):min(len(env), i + radius * 4 + 1)].mean()
+        if not audible or env[i] <= max(background * 1.18, noise_floor):
+            continue
+        if env[i] - np.percentile(
+            env[max(0, i - radius * 3):min(len(env), i + radius * 3 + 1)], 55
+        ) < noise_floor * 0.15:
+            continue
+        peaks.append((float(features.times[i]), float(env[i] / max(reference[i], 1e-9))))
     return peaks
 
 
+def _grid_rescue(
+    features: Features,
+    grid: np.ndarray,
+    existing: list[tuple[float, float]],
+    floor: float,
+    step: float,
+) -> list[tuple[float, float]]:
+    """Second pass: recover quieter attacks close to plausible beat subdivisions.
+
+    Recovery requires both a local novelty peak and corroboration from at least
+    one frequency band, so quiet rhythmic details are added without filling
+    every empty grid position.
+    """
+    env = _onset_envelope(features)
+    fps = features.fps
+    radius = max(1, int(round(min(0.06, max(0.025, step * 0.20)) * fps)))
+    wide = max(1, int(4.0 * fps))
+    loud = float(np.percentile(env, 97))
+    band_scale = np.maximum(np.percentile(features.bands, 95, axis=1), 1e-9)
+    used = [time for time, _ in existing]
+    rescued: list[tuple[float, float]] = []
+
+    for target in grid:
+        if target < 0.03 or target > features.duration - 0.04:
+            continue
+        if any(abs(time - target) < max(0.04, step * 0.28) for time in used):
+            continue
+
+        center = int(np.searchsorted(features.times, target))
+        low = max(1, center - radius)
+        high = min(len(env) - 1, center + radius + 1)
+        if high <= low:
+            continue
+        peak_index = low + int(np.argmax(env[low:high]))
+        peak = float(env[peak_index])
+        if peak < env[peak_index - 1] or peak < env[peak_index + 1]:
+            continue
+
+        local_low = max(0, peak_index - wide)
+        local_high = min(len(env), peak_index + wide + 1)
+        reference = max(
+            float(np.percentile(env[local_low:local_high], 95)),
+            0.25 * loud,
+            1e-9,
+        )
+        strength = peak / reference
+        background = float(
+            env[max(0, peak_index - radius * 4):
+                min(len(env), peak_index + radius * 4 + 1)].mean()
+        )
+        band_support = float(np.max(features.bands[:, peak_index] / band_scale))
+        if strength < floor * 0.70:
+            continue
+        if peak <= max(background * 1.22, 0.045):
+            continue
+        if band_support < max(0.12, floor * 0.40):
+            continue
+
+        event_time = float(features.times[peak_index])
+        if any(abs(time - event_time) < max(0.04, step * 0.24) for time in used):
+            continue
+        rescued.append((event_time, strength))
+        used.append(event_time)
+
+    return rescued
+
 def _candidates(features: Features, beats: np.ndarray, downbeat: int,
                 subdivisions: int, swung: bool, floor: float) -> list[Candidate]:
-    """Snap detected attacks to the beat grid."""
+    """Detect attacks, then refine weak events against the musical grid."""
     if swung and subdivisions > 1:
         fractions = [0.0, 2 / 3] if subdivisions == 2 else [0.0, 1 / 3, 2 / 3]
     else:
         fractions = [k / subdivisions for k in range(subdivisions)]
     intervals = np.diff(beats)
-    grid = np.array([beats[i] + f * intervals[i]
-                     for i in range(len(intervals)) for f in fractions])
-    positions = np.array([i + f for i in range(len(intervals)) for f in fractions])
+    grid = np.array([
+        beats[i] + f * intervals[i]
+        for i in range(len(intervals)) for f in fractions
+    ])
+    positions = np.array([
+        i + f for i in range(len(intervals)) for f in fractions
+    ])
     if grid.size == 0:
         return []
     step = float(np.median(intervals)) / len(fractions)
 
+    first_pass = _onset_peaks(features)
+    second_pass = _grid_rescue(features, grid, first_pass, floor, step)
+    peaks = (
+        [(time, strength, False) for time, strength in first_pass]
+        + [(time, strength, True) for time, strength in second_pass]
+    )
+
     best: dict[tuple[int, int], Candidate] = {}
-    for time, strength in _onset_peaks(features):
-        if strength < floor or time < 0.03 or time > features.duration - 0.04:
+    for time, strength, recovered in peaks:
+        threshold = floor * (0.70 if recovered else 1.0)
+        if strength < threshold or time < 0.03 or time > features.duration - 0.04:
             continue
         index = int(np.argmin(np.abs(grid - time)))
         error = abs(grid[index] - time)
         on_grid = error <= min(0.06, step * 0.34)
         if not on_grid and strength < max(0.7, floor * 2):
-            continue  # weak and off the grid: most likely noise
+            continue
         position = float(positions[index])
         if not on_grid:
             position = float(np.interp(time, beats, np.arange(len(beats))))
@@ -132,20 +224,25 @@ def _candidates(features: Features, beats: np.ndarray, downbeat: int,
 
     for candidate in best.values():
         if candidate.slot == 0:
-            weight = 1.5
+            weight = 1.48
         elif candidate.slot % 24 == 0:
-            weight = 1.35
+            weight = 1.30
         elif candidate.slot % 12 == 0:
-            weight = 1.25
-        elif candidate.slot % 6 == 0 or (swung and candidate.slot % 12 == 8):
-            weight = 1.0
+            weight = 1.18
+        elif candidate.slot % 6 == 0:
+            weight = 1.10
+        elif swung and candidate.slot % 12 in (4, 8):
+            weight = 1.04
         else:
-            weight = 0.8
+            weight = 0.94
         if candidate.grid_time is None:
-            weight = 0.75
-        candidate.score = min(candidate.strength, 1.3) * weight
+            weight *= 0.82
+        # Give clear off-beat attacks a modest lift: they add groove without
+        # allowing weak syncopation to displace the song's main accents.
+        if candidate.slot % 12 in (4, 6, 8) and candidate.strength > 0.65:
+            weight += 0.08
+        candidate.score = min(candidate.strength, 1.35) * weight
     return sorted(best.values(), key=lambda c: c.time)
-
 
 def _bar_groups(features: Features, candidates: list[Candidate]) -> dict[int, int]:
     """Map each bar to the first earlier bar that sounds the same."""
@@ -203,9 +300,17 @@ def _select(features: Features, candidates: list[Candidate], groups: dict[int, i
 
         # A bar that repeats an earlier one reuses that bar's rhythm.
         remembered = patterns.get(groups[bar], set())
-        ranked = sorted(
-            members, key=lambda c: (c.slot in remembered, c.score), reverse=True
-        )
+        def rank_candidate(c: Candidate) -> tuple[float, float]:
+            motif = 0.10 if c.slot in remembered else 0.0
+            syncopation = (
+                0.06 * min(c.strength, 1.0)
+                if c.slot % 12 in (4, 6, 8) else 0.0
+            )
+            return c.score + motif + syncopation, c.strength
+
+        # Repeated sections keep a recognizable motif, but strong new accents
+        # can win; this avoids copying an entire bar mechanically.
+        ranked = sorted(members, key=rank_candidate, reverse=True)
         picked: list[Candidate] = []
         for c in ranked:
             if len(picked) >= max(budget, 1):
@@ -369,6 +474,8 @@ def make_chart(
     y = np.asarray(audio, dtype=np.float32).reshape(-1)
     if y.size == 0 or sr <= 0:
         raise ValueError("Audio data is empty or the sample rate is invalid.")
+    if not np.isfinite(y).all():
+        raise ValueError("Audio contains invalid non-finite samples.")
     if y.size / sr < 2.0:
         raise ValueError("Please upload at least two seconds of audio.")
 
@@ -434,7 +541,9 @@ def make_chart(
             "lane_count": 3,
             "note_count": len(notes),
             "hold_count": sum(1 for n in notes if n["duration"] > 0),
-            "generator": "RhythmGame beat-map v3",
+            "analysis_passes": 2,
+            "onset_method": "multi-resolution SuperFlux + beat-grid recovery",
+            "generator": "RhythmGame beat-aware multi-pass v4",
         },
         "notes": notes,
     }

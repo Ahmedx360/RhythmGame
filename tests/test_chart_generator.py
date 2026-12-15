@@ -42,6 +42,8 @@ def test_generates_versioned_three_lane_chart():
     assert chart["version"] == 3
     assert chart["metadata"]["bpm"] == 120.0
     assert chart["metadata"]["lane_count"] == 3
+    assert chart["metadata"]["analysis_passes"] == 2
+    assert "multi-resolution SuperFlux" in chart["metadata"]["onset_method"]
     assert chart["metadata"]["note_count"] == len(chart["notes"])
     assert chart["notes"]
     assert all(note["lane"] in LANES for note in chart["notes"])

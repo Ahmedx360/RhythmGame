@@ -50,7 +50,7 @@ class LeaderboardRankingTest {
         val topA = LeaderboardRanking.top(entries, "Song A")
         assertEquals(10, topA.size)
         assertEquals(1200, topA.first().score)
-        assertEquals(10, topA.last().score)
+        assertEquals(300, topA.last().score)
         assertEquals(13, LeaderboardRanking.top(entries).size)
     }
 

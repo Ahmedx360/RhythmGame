@@ -936,13 +936,13 @@ class MainActivity : Activity() {
         }
         val spacingValue = arcade.text("%.0f%%".format(currentSpacing * 100f), 13f, ArcadeUi.WHITE, true)
         val spacingSeek = SeekBar(this).apply {
-            max = 150
-            progress = ((currentSpacing - 0.50f) * 100f).toInt().coerceIn(0, 150)
+            max = 200
+            progress = ((currentSpacing - 1.00f) * 100f).toInt().coerceIn(0, 200)
             progressTintList = android.content.res.ColorStateList.valueOf(ArcadeUi.PURPLE)
             thumbTintList = android.content.res.ColorStateList.valueOf(ArcadeUi.WHITE)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
-                    val spacing = 0.50f + value / 100f
+                    val spacing = 1.00f + value / 100f
                     this@MainActivity.progress.setChartBubbleSpacing(spacing)
                     gameView?.setChartBubbleSpacing(spacing)
                     spacingValue.text = "%.0f%%".format(spacing * 100f)

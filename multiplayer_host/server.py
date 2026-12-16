@@ -154,11 +154,15 @@ class MultiplayerRoomServer:
                         "start_seconds": safe_float(raw_song.get("start_seconds"), 0.0, 86_400.0),
                     })
                 song_changed = self.song is None or self.song.get("key") != key
+                next_difficulty = str(message.get("difficulty", "NORMAL")).upper()
+                if next_difficulty not in ("EASY", "NORMAL", "HARD"):
+                    next_difficulty = "NORMAL"
+                difficulty_changed = next_difficulty != self.difficulty
                 self.song = song
-                self.difficulty = str(message.get("difficulty", "NORMAL")).upper()
-                if self.difficulty not in ("EASY", "NORMAL", "HARD"):
-                    self.difficulty = "NORMAL"
-                if song_changed:
+                self.difficulty = next_difficulty
+                # Ready confirms the exact song + difficulty, not merely a room.
+                # Any selection change requires every player to confirm again.
+                if song_changed or difficulty_changed:
                     for participant in self.players.values():
                         participant.ready = False
                         participant.result = None

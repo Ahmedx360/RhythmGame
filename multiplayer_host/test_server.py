@@ -88,7 +88,7 @@ class MultiplayerRoomServerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(["Host", "Guest"], [r["player_name"] for r in host_results["results"]])
 
 
-    async def test_same_song_difficulty_change_keeps_ready_players(self):
+    async def test_same_song_difficulty_change_requires_ready_confirmation(self):
         song = {
             "key": "youtube:abcdefghijk",
             "title": "Test",
@@ -110,8 +110,8 @@ class MultiplayerRoomServerTests(unittest.IsolatedAsyncioTestCase):
         host_state = await self.receive(self.host_reader)
         guest_state = await self.receive(self.guest_reader)
         self.assertEqual("HARD", host_state["difficulty"])
-        self.assertTrue(all(player["ready"] for player in host_state["players"]))
-        self.assertTrue(all(player["ready"] for player in guest_state["players"]))
+        self.assertTrue(all(not player["ready"] for player in host_state["players"]))
+        self.assertTrue(all(not player["ready"] for player in guest_state["players"]))
 
     async def test_joining_during_battle_is_rejected_and_cannot_block_results(self):
         self.state.phase = "playing"

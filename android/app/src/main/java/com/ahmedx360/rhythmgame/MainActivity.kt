@@ -926,11 +926,104 @@ class MainActivity : Activity() {
         }
         AlertDialog.Builder(this)
             .setTitle("ONLINE MULTIPLAYER")
-            .setItems(arrayOf("CREATE ROOM", "JOIN ROOM")) { _, which ->
-                promptMultiplayerConnection(createRoom = which == 0)
+            .setItems(arrayOf("CREATE ROOM", "FIND NEARBY ROOMS", "JOIN MANUALLY")) { _, which ->
+                when (which) {
+                    0 -> promptMultiplayerConnection(createRoom = true)
+                    1 -> showLanRoomBrowser()
+                    else -> promptMultiplayerConnection(createRoom = false)
+                }
             }
             .setNegativeButton("CANCEL", null)
             .show()
+    }
+
+
+    private fun showLanRoomBrowser() {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(8), dp(14), dp(4))
+        }
+        val status = arcade.text(
+            "Searching your Wi-Fi network for open rooms…",
+            11f, ArcadeUi.MUTED, false, gravity = Gravity.CENTER
+        )
+        panel.addView(status)
+        val roomList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        panel.addView(roomList)
+        val scanButton = Button(this).apply { text = "SCAN AGAIN" }
+        panel.addView(scanButton)
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("FIND MULTIPLAYER ROOMS")
+            .setView(panel)
+            .setNegativeButton("CLOSE", null)
+            .setNeutralButton("JOIN MANUALLY", null)
+            .create()
+
+        fun scanRooms() {
+            scanButton.isEnabled = false
+            status.text = "Searching nearby network…"
+            roomList.removeAllViews()
+            Thread({
+                val rooms = LanRoomDiscovery.scan()
+                runOnUiThread {
+                    if (!dialog.isShowing || isFinishing || isDestroyed) return@runOnUiThread
+                    scanButton.isEnabled = true
+                    roomList.removeAllViews()
+                    if (rooms.isEmpty()) {
+                        status.text = "No rooms found. Make sure the host is running and both devices are on the same Wi-Fi."
+                    } else {
+                        status.text = "FOUND " + rooms.size + " ROOM(S) ON YOUR NETWORK"
+                        rooms.forEach { room ->
+                            val state = when {
+                                room.canJoin -> "OPEN  ·  TAP TO JOIN"
+                                room.phase == "playing" -> "IN GAME"
+                                room.playerCount >= room.maxPlayers -> "FULL"
+                                else -> "UNAVAILABLE"
+                            }
+                            val songLine = room.songTitle.ifBlank { "Waiting for song selection" }
+                            val row = TextView(this).apply {
+                                text = room.hostName + "  ·  " + room.playerCount + "/" +
+                                    room.maxPlayers + " PLAYERS\n" + songLine + "\n" + state
+                                textSize = 12f
+                                setTextColor(if (room.canJoin) ArcadeUi.WHITE else ArcadeUi.MUTED)
+                                setPadding(dp(12), dp(10), dp(12), dp(10))
+                                background = GradientDrawable().apply {
+                                    setColor(0xCC17151F.toInt())
+                                    cornerRadius = dp(7).toFloat()
+                                    setStroke(dp(1), if (room.canJoin) ArcadeUi.PURPLE else 0x553A3945)
+                                }
+                                isEnabled = room.canJoin
+                                setOnClickListener {
+                                    if (!room.canJoin) return@setOnClickListener
+                                    dialog.dismiss()
+                                    getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                                        .putString("multiplayer_host_ip", room.hostAddress)
+                                        .apply()
+                                    connectMultiplayer(
+                                        room.hostAddress, room.tcpPort, false, room.roomCode
+                                    )
+                                }
+                            }
+                            roomList.addView(row, LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.WRAP_CONTENT
+                            ).apply { setMargins(0, dp(5), 0, dp(5)) })
+                        }
+                    }
+                }
+            }, "RhythmGame-LAN-Room-Scan").apply { isDaemon = true }.start()
+        }
+
+        scanButton.setOnClickListener { scanRooms() }
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                dialog.dismiss()
+                promptMultiplayerConnection(createRoom = false)
+            }
+            scanRooms()
+        }
+        dialog.show()
     }
 
     private fun promptMultiplayerConnection(createRoom: Boolean) {

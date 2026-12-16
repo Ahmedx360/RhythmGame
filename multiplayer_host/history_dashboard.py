@@ -34,6 +34,9 @@ def start_dashboard(store: HistoryStore, port: int = 8767) -> ThreadingHTTPServe
                     html.escape(str(result.get("score", 0))) + "</td><td>" +
                     html.escape(str(result.get("accuracy", 0))) + "%</td><td>" +
                     html.escape(str(result.get("max_combo", 0))) + "</td><td>" +
+                    html.escape(str(result.get("hits", 0))) + "</td><td>" +
+                    html.escape(str(result.get("misses", 0))) + "</td><td>" +
+                    ("HOST" if result.get("is_host") else "GUEST") + "</td><td>" +
                     html.escape(str(result.get("grade", ""))) + "</td></tr>"
                     for index, result in enumerate(results)
                 )
@@ -42,7 +45,8 @@ def start_dashboard(store: HistoryStore, port: int = 8767) -> ThreadingHTTPServe
                     html.escape(match["played_at"]) + " · " +
                     html.escape(match["difficulty"]) + " · Room " +
                     html.escape(match["room_code"]) + "</p><table><tr><th>#</th><th>Player</th>"
-                    "<th>Score</th><th>Accuracy</th><th>Max combo</th><th>Grade</th></tr>" +
+                    "<th>Score</th><th>Accuracy</th><th>Max combo</th><th>Hits</th><th>Misses</th>"
+                    "<th>Role</th><th>Grade</th></tr>" +
                     player_rows + "</table></section>"
                 )
             body_html = "".join(rows) or "<p>No completed matches have been recorded yet.</p>"

@@ -1,0 +1,56 @@
+name: Build Windows multiplayer host
+
+on:
+  push:
+    branches:
+      - feature/online-multiplayer-p2p
+    paths:
+      - "multiplayer_host/**"
+      - ".github/workflows/build-multiplayer-host.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-host:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run host server tests
+        shell: pwsh
+        run: |
+          python -m unittest discover -s multiplayer_host -p "test_*.py" -v
+      - name: Package Windows host executable
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "pyinstaller>=6.10,<7"
+          python -m PyInstaller --noconfirm --clean --onefile --console --name RhythmGameMultiplayerHost multiplayer_host/server.py
+          New-Item -ItemType Directory -Force "dist/RhythmGameMultiplayerHost" | Out-Null
+          Copy-Item "dist/RhythmGameMultiplayerHost.exe" "dist/RhythmGameMultiplayerHost/"
+          Copy-Item "multiplayer_host/README-Windows.txt" "dist/RhythmGameMultiplayerHost/"
+          Copy-Item "multiplayer_host/Start-RhythmGame-Multiplayer-Host.bat" "dist/RhythmGameMultiplayerHost/"
+          Compress-Archive -Path "dist/RhythmGameMultiplayerHost/*" -DestinationPath "dist/RhythmGame-Multiplayer-Host-Windows-x64.zip" -CompressionLevel Optimal
+      - name: Publish Windows host bundle
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: \${{ github.token }}
+        shell: pwsh
+        run: |
+          $tag = "multiplayer-host-latest"
+          $bundle = "dist/RhythmGame-Multiplayer-Host-Windows-x64.zip"
+          $notes = "Latest Windows player-hosted multiplayer server. Source commit: $env:GITHUB_SHA."
+          gh release view $tag --repo $env:GITHUB_REPOSITORY 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $bundle --clobber --repo $env:GITHUB_REPOSITORY
+            gh release edit $tag --title "RhythmGame Multiplayer Host (Windows)" --notes $notes --repo $env:GITHUB_REPOSITORY
+          } else {
+            gh release create $tag $bundle --target $env:GITHUB_SHA --title "RhythmGame Multiplayer Host (Windows)" --notes $notes --repo $env:GITHUB_REPOSITORY
+          }
+          if ($LASTEXITCODE -ne 0) { throw "Could not publish the Windows host bundle." }
+          "## Windows multiplayer host" | Out-File $env:GITHUB_STEP_SUMMARY -Append
+          "[Download RhythmGame-Multiplayer-Host-Windows-x64.zip](https://github.com/$env:GITHUB_REPOSITORY/releases/download/multiplayer-host-latest/RhythmGame-Multiplayer-Host-Windows-x64.zip)" | Out-File $env:GITHUB_STEP_SUMMARY -Append

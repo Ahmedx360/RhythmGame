@@ -99,6 +99,16 @@ class MultiplayerRoomServer:
                 return
 
             if message_type == "join_room":
+                # A connection may join only once, and only between rounds.
+                # Without these guards, a host could overwrite its own Player
+                # entry and lose host privileges, or a late joiner could enter
+                # an active round without being READY (blocking result publish).
+                if client_id in self.players:
+                    await self._send(writer, {"type": "error", "message": "This connection is already in a room."})
+                    return
+                if self.phase != "lobby":
+                    await self._send(writer, {"type": "error", "message": "A battle is active. Join after the host returns to the room."})
+                    return
                 requested = str(message.get("room_code", "")).strip()
                 if self.room_code is None or requested != self.room_code:
                     await self._send(writer, {"type": "error", "message": "Room not found. Check the room code."})

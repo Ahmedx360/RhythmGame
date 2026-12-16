@@ -402,6 +402,12 @@ class RoomDiscoveryProtocol(asyncio.DatagramProtocol):
             self.transport.sendto(payload, address)
 
 
+async def _directory_heartbeat(room_server: MultiplayerRoomServer) -> None:
+    while True:
+        await asyncio.sleep(15)
+        await room_server._sync_directory()
+
+
 async def run_server(host: str, port: int, delay_ms: int) -> None:
     history_store = HistoryStore()
     room_server = MultiplayerRoomServer(
@@ -416,6 +422,7 @@ async def run_server(host: str, port: int, delay_ms: int) -> None:
         local_addr=("0.0.0.0", DISCOVERY_PORT),
         allow_broadcast=True,
     )
+    heartbeat_task = asyncio.create_task(_directory_heartbeat(room_server))
     print("RhythmGame multiplayer host is running.")
     print(f"Listening on TCP port {port}.")
     print(f"LAN room discovery is listening on UDP port {DISCOVERY_PORT}.")
@@ -430,6 +437,7 @@ async def run_server(host: str, port: int, delay_ms: int) -> None:
         async with server:
             await server.serve_forever()
     finally:
+        heartbeat_task.cancel()
         discovery_transport.close()
         dashboard.shutdown()
 

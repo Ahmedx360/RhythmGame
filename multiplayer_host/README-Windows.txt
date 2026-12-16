@@ -36,17 +36,50 @@ latency can still cause small timing differences.
 
 ## Playing over the internet
 
-Direct hosting over the public internet is not automatic. The host must have a
-publicly reachable address and forward TCP port 8765 from the router to the
-Windows PC, and Windows Firewall must allow the port. CGNAT, carrier NAT, and
-restrictive networks may prevent port forwarding. LAN discovery is local-network only; it does not publish rooms to a public
-internet directory. Guests on other networks still need the host's reachable
-public IP/port and room code, plus router port forwarding. This version does not
-include a TURN relay or NAT traversal service.
+The Android app's FIND ONLINE ROOMS list uses the public matchmaking directory.
+The directory stores temporary room listings only; the Windows PC remains the
+actual game server and stores match history locally.
 
-The protocol is unencrypted and intended for a trusted private LAN. Do not
-expose the port to untrusted networks or the public internet. Internet-ready
-hosting should add authenticated TLS or a relay before public use.
+### One-time directory deployment
+
+1. Open the repository's `render.yaml` deployment blueprint in Render and
+   deploy the service named `rhythmgame-matchmaking` from this branch.
+2. The app and Windows host are configured to use
+   `https://rhythmgame-matchmaking.onrender.com` by default. If Render assigns
+   a different URL, set `RHYTHMGAME_DIRECTORY_URL` on the Windows host and
+   update `DIRECTORY_URL` in Android's `InternetRoomDiscovery.kt`, then rebuild.
+3. Keep the directory service deployed. It only holds short-lived room
+   advertisements and removes rooms when the host disconnects or stops sending
+   heartbeats.
+
+### Host network setup
+
+1. Forward TCP port 8765 on the router to the Windows PC's local IPv4 address.
+2. Allow inbound TCP port 8765 through Windows Defender Firewall.
+3. The host PC must have a public IPv4 address reachable from the internet.
+   CGNAT, carrier NAT, double NAT, and restrictive firewalls can prevent direct
+   connections. This version does not include a traffic relay to bypass CGNAT.
+4. Start the Windows host and create a room from the Android app. It registers
+   itself in the public directory; guests anywhere can open FIND ONLINE ROOMS
+   and tap the room to connect.
+
+LAN discovery remains available on UDP port 8766. Internet room listings use
+HTTPS, while gameplay currently connects directly to the host over TCP.
+
+## Match history
+
+The Windows host records each completed round in a local SQLite database:
+`%APPDATA%\\RhythmGame\\multiplayer_history.sqlite3`. It stores the room,
+song, difficulty, timestamp, player display names, submitted scores, accuracy,
+combo, hits, misses, and grade. Open
+`http://127.0.0.1:8767` on the host PC to view the latest match history, or
+use `/api/matches` for JSON. The dashboard listens on loopback only and is not
+exposed to the internet.
+
+Scores are recorded as reported by each Android client; this is not a
+server-side anti-cheat system. The current direct TCP game connection is not
+end-to-end encrypted. Do not use public hosting with untrusted players until
+transport security and stronger player authentication are added.
 
 ## Controls
 

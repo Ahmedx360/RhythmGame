@@ -132,6 +132,8 @@ class MainActivity : Activity() {
     private var multiplayerRoomState: JSONObject? = null
     private var multiplayerSongJson: JSONObject? = null
     private var multiplayerPreparedTrack: LibraryTrack? = null
+    private var multiplayerPreparedChart: RhythmChart? = null
+    private var multiplayerPreparedYoutubeTitle: String? = null
     private var multiplayerPreparedKey = ""
     private var multiplayerValidatingKey = ""
     private var multiplayerReady = false
@@ -993,6 +995,8 @@ class MainActivity : Activity() {
         multiplayerRoomState = null
         multiplayerSongJson = null
         multiplayerPreparedTrack = null
+        multiplayerPreparedChart = null
+        multiplayerPreparedYoutubeTitle = null
         multiplayerPreparedKey = ""
         multiplayerValidatingKey = ""
         multiplayerReady = false
@@ -1059,6 +1063,8 @@ class MainActivity : Activity() {
                 multiplayerSongJson = incomingSong?.let { JSONObject(it.toString()) }
                 if (incomingKey != oldKey) {
                     multiplayerPreparedTrack = null
+                    multiplayerPreparedChart = null
+                    multiplayerPreparedYoutubeTitle = null
                     multiplayerPreparedKey = ""
                     multiplayerValidatingKey = ""
                     multiplayerReady = false
@@ -1102,6 +1108,8 @@ class MainActivity : Activity() {
         if (track == null) {
             multiplayerReady = false
             multiplayerPreparedTrack = null
+            multiplayerPreparedChart = null
+            multiplayerPreparedYoutubeTitle = null
             multiplayerClient?.send(
                 JSONObject().put("type", "ready").put("ready", false).put("song_key", key)
             )
@@ -1112,20 +1120,25 @@ class MainActivity : Activity() {
         multiplayerValidatingKey = key
         Thread({
             try {
+                var resolvedYoutubeTitle: String? = null
                 val chartText = if (track.youtube != null) {
-                    val title = track.youtube.titleOverride ?: promptForTitle(track.youtube)
-                    readYoutubeChartText(title)
+                    resolvedYoutubeTitle = track.youtube.titleOverride ?: promptForTitle(track.youtube)
+                    readYoutubeChartText(resolvedYoutubeTitle!!)
                 } else {
                     val chartFile = track.chart
                         ?: throw IllegalStateException("The matching chart file is missing.")
                     readDocumentText(chartFile)
                 }
-                ChartLoader.parse(chartText)
+                // Keep the parsed chart and title: battle launch must not repeat
+                // slow Drive/YouTube lookups after the shared countdown begins.
+                val parsedChart = ChartLoader.parse(chartText)
                 runOnUiThread {
                     if (multiplayerSongJson?.optString("key") == key &&
                         multiplayerClient?.isConnected == true
                     ) {
                         multiplayerPreparedTrack = track
+                        multiplayerPreparedChart = parsedChart
+                        multiplayerPreparedYoutubeTitle = resolvedYoutubeTitle
                         multiplayerPreparedKey = key
                         multiplayerReady = true
                         multiplayerClient?.send(
@@ -1139,6 +1152,8 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     if (multiplayerSongJson?.optString("key") == key) {
                         multiplayerPreparedTrack = null
+                        multiplayerPreparedChart = null
+                        multiplayerPreparedYoutubeTitle = null
                         multiplayerPreparedKey = ""
                         multiplayerReady = false
                         multiplayerClient?.send(
@@ -1281,8 +1296,9 @@ class MainActivity : Activity() {
         runResultShown = false
         sessionFinished = false
         val track = multiplayerPreparedTrack
+        val chart = multiplayerPreparedChart
         val songKey = message.optJSONObject("song")?.optString("key").orEmpty()
-        if (track == null || track.key != songKey || !multiplayerReady) {
+        if (track == null || track.key != songKey || chart == null || !multiplayerReady) {
             multiplayerBattleActive = true
             submitMultiplayerFailure()
             return
@@ -1294,7 +1310,19 @@ class MainActivity : Activity() {
         multiplayerResults = null
         multiplayerScheduledStartElapsed = SystemClock.elapsedRealtime() +
             message.optLong("start_delay_ms", 10_000L).coerceIn(4_000L, 30_000L)
-        startTrack(track)
+
+        selectedTrack = track
+        when {
+            track.audio != null && track.chart != null ->
+                openLocalSongWithChart(track.audio, track.chart, chart)
+            track.youtube != null ->
+                openYoutubeEntryWithChart(
+                    track.youtube,
+                    multiplayerPreparedYoutubeTitle ?: track.title,
+                    chart
+                )
+            else -> submitMultiplayerFailure()
+        }
     }
 
 
@@ -1397,6 +1425,8 @@ class MainActivity : Activity() {
         multiplayerRoomState = null
         multiplayerSongJson = null
         multiplayerPreparedTrack = null
+        multiplayerPreparedChart = null
+        multiplayerPreparedYoutubeTitle = null
         multiplayerPreparedKey = ""
         multiplayerValidatingKey = ""
         multiplayerReady = false
@@ -2031,6 +2061,19 @@ class MainActivity : Activity() {
     }
 
     private fun openLocalSong(audio: DocumentFile, chartFile: DocumentFile) {
+        try {
+            openLocalSongWithChart(audio, chartFile, ChartLoader.parse(readDocumentText(chartFile)))
+        } catch (error: Exception) {
+            showToast("Could not load song: " + error.message)
+            submitMultiplayerFailure()
+        }
+    }
+
+    private fun openLocalSongWithChart(
+        audio: DocumentFile,
+        chartFile: DocumentFile,
+        chart: RhythmChart
+    ) {
         releasePlaybackResources()
         currentLocalAudio = audio
         currentLocalChart = chartFile
@@ -2038,7 +2081,6 @@ class MainActivity : Activity() {
         runResultShown = false
         sessionFinished = false
         try {
-            val chart = ChartLoader.parse(readDocumentText(chartFile))
             val player = ExoPlayer.Builder(this).build()
             player.setMediaItem(MediaItem.fromUri(audio.uri))
             player.setPlaybackParameters(PlaybackParameters(playbackSpeed))
@@ -2047,6 +2089,7 @@ class MainActivity : Activity() {
             player.addListener(object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) {
                     showToast("Audio error: " + error.errorCodeName)
+                    submitMultiplayerFailure()
                 }
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     if (playbackState == Player.STATE_ENDED) {
@@ -2224,24 +2267,12 @@ class MainActivity : Activity() {
         Thread {
             try {
                 val title = try {
-                    promptForTitle(entry)
+                    entry.titleOverride ?: promptForTitle(entry)
                 } catch (_: Exception) {
                     entry.titleOverride ?: "YouTube video (${entry.videoId})"
                 }
                 val chart = ChartLoader.parse(readYoutubeChartText(title))
-                runOnUiThread {
-                    youtubeMode = true
-                    youtubeStartSeconds = entry.startSeconds
-                    youtubePosition = entry.startSeconds
-                    youtubePositionReceivedAt = SystemClock.elapsedRealtime()
-                    youtubePlayerState = -1
-                    youtubeErrorCode = -1
-                    sessionFinished = false
-                    timingOffset = getSharedPreferences(PREFS, MODE_PRIVATE)
-                        .getFloat(TIMING_OFFSET, 0f).toDouble()
-                    sessionTitle = title
-                    buildGameScreen(chart, entry)
-                }
+                runOnUiThread { openYoutubeEntryWithChart(entry, title, chart) }
             } catch (error: Exception) {
                 runOnUiThread {
                     showToast(error.message ?: "Could not load the YouTube chart.")
@@ -2249,6 +2280,29 @@ class MainActivity : Activity() {
                 }
             }
         }.start()
+    }
+
+    private fun openYoutubeEntryWithChart(
+        entry: YoutubeEntry,
+        title: String,
+        chart: RhythmChart
+    ) {
+        releasePlaybackResources()
+        currentLocalAudio = null
+        currentLocalChart = null
+        currentYoutubeEntry = entry
+        runResultShown = false
+        sessionFinished = false
+        youtubeMode = true
+        youtubeStartSeconds = entry.startSeconds
+        youtubePosition = entry.startSeconds
+        youtubePositionReceivedAt = SystemClock.elapsedRealtime()
+        youtubePlayerState = -1
+        youtubeErrorCode = -1
+        timingOffset = getSharedPreferences(PREFS, MODE_PRIVATE)
+            .getFloat(TIMING_OFFSET, 0f).toDouble()
+        sessionTitle = title
+        buildGameScreen(chart, entry)
     }
 
     private fun buildGameScreen(chart: RhythmChart, entry: YoutubeEntry?) {

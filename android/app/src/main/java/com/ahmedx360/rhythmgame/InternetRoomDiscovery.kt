@@ -1,0 +1,47 @@
+package com.ahmedx360.rhythmgame
+
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+/** Retrieves active public rooms from the internet rendezvous directory. */
+object InternetRoomDiscovery {
+    const val DIRECTORY_URL = "https://rhythmgame-matchmaking.onrender.com"
+
+    fun scan(): List<LanRoom> {
+        val connection = (URL(DIRECTORY_URL.trimEnd('/') + "/v1/rooms")
+            .openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 10_000
+            readTimeout = 15_000
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Cache-Control", "no-cache")
+        }
+        try {
+            if (connection.responseCode !in 200..299) {
+                throw IllegalStateException("Room directory returned HTTP " + connection.responseCode)
+            }
+            val payload = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val root = JSONObject(payload)
+            val rooms = root.optJSONArray("rooms") ?: return emptyList()
+            return (0 until rooms.length()).mapNotNull { index ->
+                val item = rooms.optJSONObject(index) ?: return@mapNotNull null
+                val code = item.optString("room_code")
+                val host = item.optString("host_address")
+                if (!code.matches(Regex("[0-9]{6}")) || host.isBlank()) return@mapNotNull null
+                LanRoom(
+                    hostAddress = host,
+                    tcpPort = item.optInt("tcp_port", 8765).coerceIn(1, 65535),
+                    roomCode = code,
+                    hostName = item.optString("host_name", "HOST"),
+                    playerCount = item.optInt("player_count").coerceAtLeast(0),
+                    maxPlayers = item.optInt("max_players", 8).coerceAtLeast(1),
+                    phase = item.optString("phase", "lobby"),
+                    songTitle = item.optString("song_title")
+                )
+            }.sortedWith(compareBy<LanRoom> { !it.canJoin }.thenBy { it.hostName.lowercase() })
+        } finally {
+            connection.disconnect()
+        }
+    }
+}

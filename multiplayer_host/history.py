@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -19,7 +20,7 @@ class HistoryStore:
     def __init__(self, path: str | Path | None = None) -> None:
         self.path = Path(path) if path else default_database_path()
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute("""
                 CREATE TABLE IF NOT EXISTS matches (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -31,6 +32,7 @@ class HistoryStore:
                     results_json TEXT NOT NULL
                 )
             """)
+            db.commit()
 
     def _connect(self) -> sqlite3.Connection:
         db = sqlite3.connect(self.path, timeout=10)
@@ -41,7 +43,7 @@ class HistoryStore:
         self, room_code: str, song_title: str, difficulty: str,
         round_id: str, results: list[dict[str, Any]]
     ) -> int:
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             cursor = db.execute(
                 """INSERT INTO matches
                    (played_at, room_code, song_title, difficulty, round_id, results_json)
@@ -52,10 +54,11 @@ class HistoryStore:
                     json.dumps(results, ensure_ascii=False, separators=(",", ":")),
                 ),
             )
+            db.commit()
             return int(cursor.lastrowid)
 
     def recent_matches(self, limit: int = 100) -> list[dict[str, Any]]:
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             rows = db.execute(
                 "SELECT * FROM matches ORDER BY id DESC LIMIT ?", (max(1, min(limit, 500)),)
             ).fetchall()

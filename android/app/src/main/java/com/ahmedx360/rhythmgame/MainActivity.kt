@@ -1281,11 +1281,8 @@ class MainActivity : Activity() {
         val track = multiplayerPreparedTrack
         val songKey = message.optJSONObject("song")?.optString("key").orEmpty()
         if (track == null || track.key != songKey || !multiplayerReady) {
-            multiplayerClient?.send(
-                JSONObject().put("type", "finish_battle").put("score", 0)
-                    .put("accuracy", 0).put("max_combo", 0).put("hits", 0)
-                    .put("misses", 0).put("grade", "D")
-            )
+            multiplayerBattleActive = true
+            submitMultiplayerFailure()
             return
         }
         selectedDifficulty = runCatching {
@@ -1296,6 +1293,20 @@ class MainActivity : Activity() {
         multiplayerScheduledStartElapsed = SystemClock.elapsedRealtime() +
             message.optLong("start_delay_ms", 10_000L).coerceIn(4_000L, 30_000L)
         startTrack(track)
+    }
+
+
+    private fun submitMultiplayerFailure() {
+        if (!multiplayerBattleActive || runResultShown) return
+        runResultShown = true
+        sessionFinished = true
+        multiplayerClient?.send(
+            JSONObject().put("type", "finish_battle").put("score", 0)
+                .put("accuracy", 0).put("max_combo", 0).put("hits", 0)
+                .put("misses", 0).put("grade", "D")
+        )
+        releasePlaybackResources()
+        renderMultiplayerWaiting()
     }
 
     private fun scheduleMultiplayerPlaybackStart() {
@@ -2049,6 +2060,7 @@ class MainActivity : Activity() {
             buildGameScreen(chart, null)
         } catch (error: Exception) {
             showToast("Could not load song: " + error.message)
+            submitMultiplayerFailure()
         }
     }
 
@@ -2231,6 +2243,7 @@ class MainActivity : Activity() {
             } catch (error: Exception) {
                 runOnUiThread {
                     showToast(error.message ?: "Could not load the YouTube chart.")
+                    submitMultiplayerFailure()
                 }
             }
         }.start()

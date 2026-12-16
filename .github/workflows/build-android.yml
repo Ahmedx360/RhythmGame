@@ -74,13 +74,13 @@ jobs:
           NOTES="Latest Android debug APK. Source commit: ${GITHUB_SHA}."
 
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK_PATH#RhythmGame-debug.apk" \
+            gh release upload "$TAG" "$APK_PATH#app-debug.apk" \
               --clobber --repo "$GITHUB_REPOSITORY"
             gh release edit "$TAG" \
               --title "RhythmGame Android Debug (latest)" \
               --notes "$NOTES" --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$TAG" "$APK_PATH#RhythmGame-debug.apk" \
+            gh release create "$TAG" "$APK_PATH#app-debug.apk" \
               --target "$GITHUB_SHA" \
               --title "RhythmGame Android Debug (latest)" \
               --notes "$NOTES" --repo "$GITHUB_REPOSITORY"

@@ -8,6 +8,8 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
@@ -45,6 +47,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -121,6 +124,20 @@ class MainActivity : Activity() {
     private var currentLocalAudio: DocumentFile? = null
     private var currentLocalChart: DocumentFile? = null
     private var currentYoutubeEntry: YoutubeEntry? = null
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var multiplayerClient: MultiplayerClient? = null
+    private var multiplayerIsHost = false
+    private var multiplayerRoomCode = ""
+    private var multiplayerRoomState: JSONObject? = null
+    private var multiplayerSongJson: JSONObject? = null
+    private var multiplayerPreparedTrack: LibraryTrack? = null
+    private var multiplayerPreparedKey = ""
+    private var multiplayerValidatingKey = ""
+    private var multiplayerReady = false
+    private var multiplayerBattleActive = false
+    private var multiplayerScheduledStartElapsed = 0L
+    private var multiplayerResults: JSONArray? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -237,7 +254,8 @@ class MainActivity : Activity() {
             onChallenge = { buildChallenge(true) },
             onLeaderboard = { buildLeaderboard() },
             onAchievements = { buildAchievements(true) },
-            onMessages = { showMessages() }
+            onMessages = { showMessages() },
+            onMultiplayer = { openMultiplayer() }
         )
         setContentView(home)
     }
@@ -270,6 +288,21 @@ class MainActivity : Activity() {
         )
         val (entry, rank) = offlineLeaderboard.recordRun(sessionTitle, summary)
         lastRewards = progress.recordRun(summary, selectedDifficulty)
+        if (multiplayerBattleActive && multiplayerClient?.isConnected == true) {
+            multiplayerClient?.send(
+                JSONObject()
+                    .put("type", "finish_battle")
+                    .put("score", summary.score)
+                    .put("accuracy", summary.accuracy)
+                    .put("max_combo", summary.maxCombo)
+                    .put("hits", summary.hits)
+                    .put("misses", summary.misses)
+                    .put("grade", summary.grade)
+            )
+            releasePlaybackResources()
+            renderMultiplayerWaiting()
+            return
+        }
         releasePlaybackResources()
         showResults(entry, rank, lastRewards)
     }
@@ -877,6 +910,488 @@ class MainActivity : Activity() {
             { startTrack(track) },
             goldSecond = true
         )
+    }
+
+
+    private fun openMultiplayer() {
+        if (multiplayerClient?.isConnected == true) {
+            if (multiplayerRoomState?.optString("phase") == "results") {
+                renderMultiplayerResults()
+            } else {
+                renderMultiplayerLobby()
+            }
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("ONLINE MULTIPLAYER")
+            .setItems(arrayOf("CREATE ROOM", "JOIN ROOM")) { _, which ->
+                promptMultiplayerConnection(createRoom = which == 0)
+            }
+            .setNegativeButton("CANCEL", null)
+            .show()
+    }
+
+    private fun promptMultiplayerConnection(createRoom: Boolean) {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(8), dp(18), dp(4))
+        }
+        val address = EditText(this).apply {
+            hint = "Windows PC IP address"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            setSingleLine(true)
+            setText(getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getString("multiplayer_host_ip", ""))
+        }
+        val port = EditText(this).apply {
+            hint = "TCP port"
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setSingleLine(true)
+            setText("8765")
+        }
+        val code = EditText(this).apply {
+            hint = "Six-digit room code"
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setSingleLine(true)
+            visibility = if (createRoom) View.GONE else View.VISIBLE
+        }
+        panel.addView(arcade.text("WINDOWS HOST ADDRESS", 10f, ArcadeUi.MUTED, true))
+        panel.addView(address)
+        panel.addView(arcade.text("PORT", 10f, ArcadeUi.MUTED, true))
+        panel.addView(port)
+        if (!createRoom) {
+            panel.addView(arcade.text("ROOM CODE", 10f, ArcadeUi.MUTED, true))
+            panel.addView(code)
+        }
+        AlertDialog.Builder(this)
+            .setTitle(if (createRoom) "CREATE A ROOM" else "JOIN A ROOM")
+            .setMessage("Start the RhythmGame Multiplayer Host on your Windows PC first.")
+            .setView(panel)
+            .setNegativeButton("CANCEL", null)
+            .setPositiveButton(if (createRoom) "CREATE" else "JOIN") { _, _ ->
+                val host = address.text.toString().trim()
+                val portNumber = port.text.toString().toIntOrNull()
+                val roomCode = code.text.toString().trim()
+                if (host.isBlank() || portNumber == null || portNumber !in 1..65535 ||
+                    (!createRoom && !roomCode.matches(Regex("[0-9]{6}")))
+                ) {
+                    showToast("Enter a valid host address, port, and room code.")
+                    return@setPositiveButton
+                }
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putString("multiplayer_host_ip", host)
+                    .apply()
+                connectMultiplayer(host, portNumber, createRoom, roomCode)
+            }
+            .show()
+    }
+
+    private fun connectMultiplayer(host: String, port: Int, createRoom: Boolean, roomCode: String) {
+        multiplayerClient?.disconnect()
+        multiplayerIsHost = false
+        multiplayerRoomCode = ""
+        multiplayerRoomState = null
+        multiplayerSongJson = null
+        multiplayerPreparedTrack = null
+        multiplayerPreparedKey = ""
+        multiplayerValidatingKey = ""
+        multiplayerReady = false
+        multiplayerBattleActive = false
+        multiplayerResults = null
+
+        val initial = JSONObject()
+            .put("type", if (createRoom) "create_room" else "join_room")
+            .put("player_name", progress.playerName())
+        if (!createRoom) initial.put("room_code", roomCode)
+
+        lateinit var client: MultiplayerClient
+        client = MultiplayerClient(object : MultiplayerClient.Listener {
+            override fun onConnected() {
+                runOnUiThread { showToast("Connected to multiplayer host.") }
+            }
+
+            override fun onMessage(message: JSONObject) {
+                runOnUiThread {
+                    if (multiplayerClient === client) handleMultiplayerMessage(message)
+                }
+            }
+
+            override fun onDisconnected(reason: String) {
+                runOnUiThread {
+                    if (multiplayerClient === client) {
+                        multiplayerClient = null
+                        multiplayerBattleActive = false
+                        multiplayerPreparedTrack = null
+                        showToast(reason)
+                        if (currentArcadePage.startsWith("MULTIPLAYER")) buildHome()
+                    }
+                }
+            }
+        })
+        multiplayerClient = client
+        openArcadePage("MULTIPLAYER") { leaveMultiplayer() }
+        pageBody.addView(arcade.text(
+            "CONNECTING TO " + host + ":" + port,
+            15f, ArcadeUi.WHITE, true, gravity = Gravity.CENTER
+        ))
+        pageBody.addView(arcade.text(
+            "The room will appear here when the Windows host accepts the connection.",
+            10f, ArcadeUi.MUTED, false, gravity = Gravity.CENTER
+        ))
+        client.connect(host, port, initial)
+    }
+
+    private fun handleMultiplayerMessage(message: JSONObject) {
+        when (message.optString("type")) {
+            "room_created" -> {
+                multiplayerIsHost = true
+                multiplayerRoomCode = message.optString("room_code")
+                showToast("Room created. Share code " + multiplayerRoomCode)
+                renderMultiplayerLobby()
+            }
+            "room_state" -> {
+                val previousPhase = multiplayerRoomState?.optString("phase").orEmpty()
+                multiplayerRoomState = JSONObject(message.toString())
+                multiplayerRoomCode = message.optString("room_code", multiplayerRoomCode)
+                val incomingSong = message.optJSONObject("song")
+                val incomingKey = incomingSong?.optString("key").orEmpty()
+                val oldKey = multiplayerSongJson?.optString("key").orEmpty()
+                multiplayerSongJson = incomingSong?.let { JSONObject(it.toString()) }
+                if (incomingKey != oldKey) {
+                    multiplayerPreparedTrack = null
+                    multiplayerPreparedKey = ""
+                    multiplayerValidatingKey = ""
+                    multiplayerReady = false
+                    if (incomingSong != null) validateMultiplayerSong(incomingSong)
+                } else if (message.optString("phase") == "lobby" &&
+                    previousPhase == "results" && multiplayerReady && incomingKey.isNotBlank()
+                ) {
+                    multiplayerClient?.send(
+                        JSONObject().put("type", "ready").put("ready", true)
+                            .put("song_key", incomingKey)
+                    )
+                }
+                if (message.optString("phase") == "lobby" &&
+                    currentArcadePage.startsWith("MULTIPLAYER")
+                ) renderMultiplayerLobby()
+            }
+            "battle_start" -> startMultiplayerBattle(message)
+            "battle_results" -> {
+                multiplayerBattleActive = false
+                multiplayerRoomState?.put("phase", "results")
+                multiplayerResults = message.optJSONArray("results")
+                renderMultiplayerResults()
+            }
+            "room_closed" -> {
+                multiplayerClient?.disconnect()
+                multiplayerClient = null
+                multiplayerBattleActive = false
+                multiplayerRoomState = null
+                showToast(message.optString("message", "The room was closed."))
+                buildHome()
+            }
+            "error" -> showToast(message.optString("message", "Multiplayer error."))
+            "pong" -> Unit
+        }
+    }
+
+    private fun validateMultiplayerSong(song: JSONObject) {
+        val key = song.optString("key")
+        if (key.isBlank() || multiplayerValidatingKey == key || multiplayerPreparedKey == key) return
+        val track = loadLibraryTracks().firstOrNull { it.key == key }
+        if (track == null) {
+            multiplayerReady = false
+            multiplayerPreparedTrack = null
+            multiplayerClient?.send(
+                JSONObject().put("type", "ready").put("ready", false).put("song_key", key)
+            )
+            if (currentArcadePage.startsWith("MULTIPLAYER")) renderMultiplayerLobby()
+            return
+        }
+
+        multiplayerValidatingKey = key
+        Thread({
+            try {
+                val chartText = if (track.youtube != null) {
+                    val title = track.youtube.titleOverride ?: promptForTitle(track.youtube)
+                    readYoutubeChartText(title)
+                } else {
+                    val chartFile = track.chart
+                        ?: throw IllegalStateException("The matching chart file is missing.")
+                    readDocumentText(chartFile)
+                }
+                ChartLoader.parse(chartText)
+                runOnUiThread {
+                    if (multiplayerSongJson?.optString("key") == key &&
+                        multiplayerClient?.isConnected == true
+                    ) {
+                        multiplayerPreparedTrack = track
+                        multiplayerPreparedKey = key
+                        multiplayerReady = true
+                        multiplayerClient?.send(
+                            JSONObject().put("type", "ready").put("ready", true)
+                                .put("song_key", key)
+                        )
+                        if (currentArcadePage.startsWith("MULTIPLAYER")) renderMultiplayerLobby()
+                    }
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    if (multiplayerSongJson?.optString("key") == key) {
+                        multiplayerPreparedTrack = null
+                        multiplayerPreparedKey = ""
+                        multiplayerReady = false
+                        multiplayerClient?.send(
+                            JSONObject().put("type", "ready").put("ready", false)
+                                .put("song_key", key)
+                        )
+                        showToast("This song is not ready: " + (error.message ?: "chart unavailable"))
+                        if (currentArcadePage.startsWith("MULTIPLAYER")) renderMultiplayerLobby()
+                    }
+                }
+            } finally {
+                multiplayerValidatingKey = ""
+            }
+        }, "RhythmGame-Multiplayer-ChartCheck").apply { isDaemon = true }.start()
+    }
+
+    private fun renderMultiplayerLobby() {
+        if (multiplayerClient?.isConnected != true) return
+        openArcadePage("MULTIPLAYER ROOM") { leaveMultiplayer() }
+        val state = multiplayerRoomState
+        pageBody.addView(arcade.text(
+            if (multiplayerIsHost) "ROOM HOST" else "ROOM PLAYER",
+            11f, ArcadeUi.GOLD, true, gravity = Gravity.CENTER
+        ))
+        pageBody.addView(arcade.text(
+            "ROOM CODE  " + multiplayerRoomCode,
+            25f, ArcadeUi.WHITE, true, gravity = Gravity.CENTER
+        ))
+        val hostAddress = getSharedPreferences(PREFS, MODE_PRIVATE)
+            .getString("multiplayer_host_ip", "").orEmpty()
+        pageBody.addView(arcade.text(
+            "HOST PC: " + hostAddress + ":8765",
+            9f, ArcadeUi.MUTED, false, gravity = Gravity.CENTER
+        ))
+        val song = multiplayerSongJson
+        val songTitle = song?.optString("title").orEmpty()
+        val songPanel = arcade.card(pageBody, 10, true)
+        songPanel.addView(arcade.text("SELECTED BATTLE SONG", 10f, ArcadeUi.MUTED, true))
+        songPanel.addView(arcade.text(
+            songTitle.ifBlank { "NO SONG SELECTED" },
+            15f, ArcadeUi.WHITE, true, gravity = Gravity.CENTER
+        ))
+        val readiness = when {
+            song == null -> "Waiting for host to select a song."
+            multiplayerValidatingKey == song.optString("key") -> "CHECKING LOCAL SONG + CHART…"
+            multiplayerReady -> "YOUR DEVICE IS READY"
+            else -> "NOT READY — ADD THE MATCHING SONG AND CHART TO YOUR LIBRARY."
+        }
+        songPanel.addView(arcade.text(
+            readiness, 10f,
+            if (multiplayerReady) ArcadeUi.GOLD else ArcadeUi.MUTED,
+            true, gravity = Gravity.CENTER
+        ))
+
+        val players = state?.optJSONArray("players") ?: JSONArray()
+        arcade.addSectionTitle(pageBody, "PLAYERS  " + players.length() + "/8")
+        for (index in 0 until players.length()) {
+            val player = players.optJSONObject(index) ?: continue
+            val suffix = when {
+                player.optBoolean("host") -> "HOST"
+                player.optBoolean("ready") -> "READY"
+                else -> "NOT READY"
+            }
+            val card = arcade.card(pageBody, 6, true)
+            card.addView(arcade.text(
+                player.optString("name") + "   ·   " + suffix,
+                12f,
+                if (player.optBoolean("ready")) ArcadeUi.GOLD else ArcadeUi.WHITE,
+                true
+            ))
+        }
+
+        if (multiplayerIsHost) {
+            addWideButton("SELECT SONG", { chooseMultiplayerSong() }, gold = true)
+            addWideButton("DIFFICULTY: " + selectedDifficulty.name, { chooseMultiplayerDifficulty() })
+            addWideButton("START BATTLE", {
+                multiplayerClient?.send(JSONObject().put("type", "start_battle"))
+            })
+            pageBody.addView(arcade.text(
+                "All players must have the selected song and chart. The battle begins after a shared countdown.",
+                9f, ArcadeUi.MUTED
+            ))
+        }
+        addWideButton("LEAVE ROOM", { leaveMultiplayer() })
+    }
+
+    private fun chooseMultiplayerSong() {
+        if (!multiplayerIsHost) return
+        val tracks = loadLibraryTracks().filter {
+            (it.audio != null && it.chart != null) || it.youtube != null
+        }
+        if (tracks.isEmpty()) {
+            showToast("Add playable songs and matching charts to your Collection first.")
+            return
+        }
+        val labels = tracks.map {
+            it.title + if (it.youtube != null) "  ·  YOUTUBE" else "  ·  MP3"
+        }
+        AlertDialog.Builder(this)
+            .setTitle("CHOOSE BATTLE SONG")
+            .setItems(labels.toTypedArray()) { _, which ->
+                val track = tracks[which]
+                val song = JSONObject()
+                    .put("key", track.key)
+                    .put("title", track.title)
+                    .put("kind", if (track.youtube != null) "youtube" else "local")
+                track.youtube?.let { entry ->
+                    song.put("video_id", entry.videoId)
+                        .put("url", entry.url)
+                        .put("start_seconds", entry.startSeconds)
+                }
+                multiplayerClient?.send(
+                    JSONObject().put("type", "select_song")
+                        .put("song", song)
+                        .put("difficulty", selectedDifficulty.name)
+                )
+            }
+            .setNegativeButton("CANCEL", null)
+            .show()
+    }
+
+    private fun chooseMultiplayerDifficulty() {
+        val options = GameDifficulty.entries.map { it.displayName }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("BATTLE DIFFICULTY")
+            .setItems(options) { _, which ->
+                selectedDifficulty = GameDifficulty.entries[which]
+                val song = multiplayerSongJson ?: return@setItems
+                val payload = JSONObject()
+                    .put("type", "select_song")
+                    .put("song", JSONObject(song.toString()))
+                    .put("difficulty", selectedDifficulty.name)
+                multiplayerClient?.send(payload)
+            }
+            .setNegativeButton("CANCEL", null)
+            .show()
+    }
+
+    private fun startMultiplayerBattle(message: JSONObject) {
+        val track = multiplayerPreparedTrack
+        val songKey = message.optJSONObject("song")?.optString("key").orEmpty()
+        if (track == null || track.key != songKey || !multiplayerReady) {
+            multiplayerClient?.send(
+                JSONObject().put("type", "finish_battle").put("score", 0)
+                    .put("accuracy", 0).put("max_combo", 0).put("hits", 0)
+                    .put("misses", 0).put("grade", "D")
+            )
+            return
+        }
+        selectedDifficulty = runCatching {
+            GameDifficulty.valueOf(message.optString("difficulty", "NORMAL"))
+        }.getOrDefault(GameDifficulty.NORMAL)
+        multiplayerBattleActive = true
+        multiplayerResults = null
+        multiplayerScheduledStartElapsed = SystemClock.elapsedRealtime() +
+            message.optLong("start_delay_ms", 10_000L).coerceIn(4_000L, 30_000L)
+        startTrack(track)
+    }
+
+    private fun scheduleMultiplayerPlaybackStart() {
+        val delay = (multiplayerScheduledStartElapsed - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+        mainHandler.postDelayed({
+            if (!multiplayerBattleActive || isFinishing || isDestroyed) return@postDelayed
+            gameView?.onPlaybackResumed()
+            if (youtubeMode) {
+                youtubeView?.evaluateJavascript(
+                    "window.rhythmBattleStartRequested = true; if (window.rhythmPlayer) window.rhythmPlayer.playVideo();",
+                    null
+                )
+            } else {
+                exoPlayer?.play()
+            }
+            refreshPlaybackButton()
+        }, delay)
+    }
+
+    private fun renderMultiplayerWaiting() {
+        openArcadePage("BATTLE COMPLETE") { leaveMultiplayer() }
+        pageBody.addView(arcade.text(
+            "SCORE SUBMITTED", 18f, ArcadeUi.WHITE, true, gravity = Gravity.CENTER
+        ))
+        pageBody.addView(arcade.text(
+            "Waiting for the other players to finish. The ranking board appears when everyone has submitted a result.",
+            11f, ArcadeUi.MUTED, false, gravity = Gravity.CENTER
+        ))
+        addWideButton("LEAVE ROOM", { leaveMultiplayer() })
+    }
+
+    private fun renderMultiplayerResults() {
+        openArcadePage("BATTLE RANKING") { leaveMultiplayer() }
+        pageBody.addView(arcade.text(
+            multiplayerSongJson?.optString("title").orEmpty(),
+            14f, ArcadeUi.WHITE, true, gravity = Gravity.CENTER
+        ))
+        val results = multiplayerResults ?: JSONArray()
+        for (index in 0 until results.length()) {
+            val result = results.optJSONObject(index) ?: continue
+            val card = arcade.card(pageBody, 9, true)
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            row.addView(arcade.text(
+                "#" + (index + 1), 18f,
+                if (index < 3) ArcadeUi.GOLD else ArcadeUi.MUTED, true
+            ), LinearLayout.LayoutParams(dp(42), dp(42)))
+            val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            details.addView(arcade.text(
+                result.optString("player_name"), 13f, ArcadeUi.WHITE, true
+            ))
+            details.addView(arcade.text(
+                result.optString("grade") + "  ·  " +
+                    "%.1f".format(result.optDouble("accuracy")) +
+                    "%  ·  COMBO " + result.optInt("max_combo"),
+                9f, ArcadeUi.MUTED
+            ))
+            row.addView(details, LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+            ))
+            row.addView(arcade.text(
+                "%,d".format(result.optInt("score")), 17f, ArcadeUi.WHITE, true
+            ))
+            card.addView(row)
+        }
+        if (multiplayerIsHost) {
+            addWideButton("RETURN TO ROOM", {
+                multiplayerClient?.send(JSONObject().put("type", "return_lobby"))
+            }, gold = true)
+        } else {
+            pageBody.addView(arcade.text(
+                "The room host will return everyone to the lobby.",
+                10f, ArcadeUi.MUTED, false, gravity = Gravity.CENTER
+            ))
+        }
+        addWideButton("LEAVE ROOM", { leaveMultiplayer() })
+    }
+
+    private fun leaveMultiplayer() {
+        multiplayerBattleActive = false
+        mainHandler.removeCallbacksAndMessages(null)
+        multiplayerClient?.disconnect()
+        multiplayerClient = null
+        multiplayerRoomState = null
+        multiplayerSongJson = null
+        multiplayerPreparedTrack = null
+        multiplayerPreparedKey = ""
+        multiplayerValidatingKey = ""
+        multiplayerReady = false
+        multiplayerIsHost = false
+        multiplayerRoomCode = ""
+        multiplayerResults = null
+        releasePlaybackResources()
+        buildHome()
     }
 
     private fun startTrack(track: LibraryTrack) {
@@ -1850,7 +2365,7 @@ class MainActivity : Activity() {
             cabinetFrame.bringToFront()
             web.loadDataWithBaseURL(
                 "https://rhythmgame.app/",
-                youtubeHtml(entry.videoId, entry.startSeconds),
+                youtubeHtml(entry.videoId, entry.startSeconds, autoStart = !multiplayerBattleActive),
                 "text/html",
                 "UTF-8",
                 null
@@ -1860,7 +2375,9 @@ class MainActivity : Activity() {
         setContentView(stage)
         applyImmersiveMode()
         updateYoutubePopupPlacement?.invoke()
-        if (entry == null) {
+        if (multiplayerBattleActive) {
+            scheduleMultiplayerPlaybackStart()
+        } else if (entry == null) {
             gameView?.onPlaybackResumed()
             exoPlayer?.play()
         }
@@ -1868,6 +2385,10 @@ class MainActivity : Activity() {
     }
 
     private fun showGameMenu() {
+        if (multiplayerBattleActive) {
+            showToast("Pausing is disabled during an online battle.")
+            return
+        }
         if (currentPlaybackIsPlaying()) togglePlayback()
 
         var dialog: AlertDialog? = null
@@ -2034,11 +2555,16 @@ class MainActivity : Activity() {
         gameView?.invalidate()
     }
 
-    private fun youtubeHtml(videoId: String, startSeconds: Double): String {
+    private fun youtubeHtml(
+        videoId: String,
+        startSeconds: Double,
+        autoStart: Boolean = true
+    ): String {
         val idJson = JSONObject.quote(videoId)
         val startJson = startSeconds.toString()
         val speedJson = playbackSpeed.toString()
         val volumeJson = progress.volume().toString()
+        val autoStartJson = autoStart.toString()
         return """
             <!doctype html>
             <html>
@@ -2056,6 +2582,7 @@ class MainActivity : Activity() {
                 const START_SECONDS = __START_SECONDS__;
                 const PLAYBACK_SPEED = __PLAYBACK_SPEED__;
                 const INITIAL_VOLUME = __INITIAL_VOLUME__;
+                const AUTO_START = __AUTO_START__;
                 window.rhythmPlayer = null;
                 function sendState() {
                   try {
@@ -2069,7 +2596,7 @@ class MainActivity : Activity() {
                   window.rhythmPlayer = new YT.Player('player', {
                     width: '100%', height: '100%', videoId: VIDEO_ID,
                     playerVars: {
-                      autoplay: 1, controls: 0, disablekb: 1, fs: 0,
+                      autoplay: AUTO_START ? 1 : 0, controls: 0, disablekb: 1, fs: 0,
                       playsinline: 1, rel: 0, iv_load_policy: 3,
                       enablejsapi: 1, origin: window.location.origin,
                       start: Math.floor(START_SECONDS)
@@ -2079,7 +2606,7 @@ class MainActivity : Activity() {
                         event.target.setVolume(INITIAL_VOLUME);
                         event.target.setPlaybackRate(PLAYBACK_SPEED);
                         event.target.seekTo(START_SECONDS, true);
-                        event.target.playVideo();
+                        if (AUTO_START || window.rhythmBattleStartRequested) event.target.playVideo();
                         sendState();
                       },
                       onStateChange: function() { sendState(); },
@@ -2105,6 +2632,7 @@ class MainActivity : Activity() {
             .replace("__START_SECONDS__", startJson)
             .replace("__PLAYBACK_SPEED__", speedJson)
             .replace("__INITIAL_VOLUME__", volumeJson)
+            .replace("__AUTO_START__", autoStartJson)
     }
 
     private inner class YoutubeBridge {
@@ -2169,6 +2697,9 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacksAndMessages(null)
+        multiplayerClient?.disconnect()
+        multiplayerClient = null
         youtubeView?.let {
             it.stopLoading()
             it.removeJavascriptInterface("AndroidRhythmGame")

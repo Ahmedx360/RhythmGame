@@ -59,13 +59,17 @@ jobs:
           echo "Gradle build failed after 3 attempts."
           exit 1
       - name: Publish standalone APK
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/feature/android-port'
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/feature/android-port' || github.ref == 'refs/heads/feature/online-multiplayer-p2p')
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          TAG="android-debug-latest"
+          if [[ "${GITHUB_REF}" == "refs/heads/feature/online-multiplayer-p2p" ]]; then
+            TAG="android-multiplayer-latest"
+          else
+            TAG="android-debug-latest"
+          fi
           APK_PATH="android/app/build/outputs/apk/debug/app-debug.apk"
           NOTES="Latest Android debug APK. Source commit: ${GITHUB_SHA}."
 
@@ -83,10 +87,15 @@ jobs:
           fi
 
       - name: Add APK download link to build summary
-        if: success() && github.event_name != 'pull_request' && github.ref == 'refs/heads/feature/android-port'
+        if: success() && github.event_name != 'pull_request' && (github.ref == 'refs/heads/feature/android-port' || github.ref == 'refs/heads/feature/online-multiplayer-p2p')
         shell: bash
         run: |
+          if [[ "${GITHUB_REF}" == "refs/heads/feature/online-multiplayer-p2p" ]]; then
+            TAG="android-multiplayer-latest"
+          else
+            TAG="android-debug-latest"
+          fi
           echo "## Android APK" >> "$GITHUB_STEP_SUMMARY"
-          echo "[Download RhythmGame-debug.apk](https://github.com/${GITHUB_REPOSITORY}/releases/download/android-debug-latest/app-debug.apk)" >> "$GITHUB_STEP_SUMMARY"
+          echo "[Download RhythmGame-debug.apk](https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/app-debug.apk)" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "The APK includes the files committed under android/app/src/main/assets/default_library/." >> "$GITHUB_STEP_SUMMARY"

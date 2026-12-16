@@ -20,8 +20,10 @@ It deliberately does **not** include chart generation.
   favorites and local leaderboards.
 - Combo score multipliers: x2 at 15 combo, x4 at 30, and x8 at 90. A miss
   or an unmatched tap in an empty lane resets the combo and multiplier.
-- Multiplayer, online rankings, messaging, paid song packs and online purchases
-  are intentionally not included. Their menu destinations use local/offline views.
+- Player-hosted multiplayer room mode (this feature branch): connect directly
+  to a Windows PC room host, choose a shared library song, prepare matching
+  charts, play a synchronized battle, and view the score ranking before
+  returning to the room. Every player must have the track and chart locally.
 - Main menu, song select, results, player settings and a device-local leaderboard.
 - Local top-ten per song and an all-song high-score table. Each player keeps
   their best score for each song. Scores never leave the device.
@@ -175,3 +177,20 @@ accounts, online rankings, or multiplayer.
 
 The Android player has no A/S/D or arrow-key gameplay bindings. Bluetooth/Xbox
 controller remapping is not included in this first port.
+
+
+## Player-hosted multiplayer (feature/online-multiplayer-p2p)
+
+Start the separate Windows multiplayer host from the bundle published with this
+branch. Open MULTIPLAYER from the Android home menu. The first phone creates
+the room; the host selects a song and shares the six-digit room code. Other
+players join with the Windows PC's LAN IP, TCP port 8765, and room code.
+Up to eight players can join.
+
+Each player must have the selected track and matching chart in their own
+Collection. Local MP3 filenames/charts must match on every phone; YouTube
+tracks must be in each player's playlist and their matching chart must be
+cached or bundled. The Windows host coordinates room state and ranking only;
+it does not transfer audio/video. Internet play requires manual TCP port
+forwarding and a reachable public address. No NAT traversal or relay is
+included yet.

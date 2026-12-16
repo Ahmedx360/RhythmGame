@@ -276,7 +276,8 @@ class ArcadeUi(
         onChallenge: () -> Unit,
         onLeaderboard: () -> Unit,
         onAchievements: () -> Unit,
-        onMessages: () -> Unit
+        onMessages: () -> Unit,
+        onMultiplayer: () -> Unit
     ): View {
         val frame = FrameLayout(activity)
         val background = ImageView(activity).apply {
@@ -409,6 +410,7 @@ class ArcadeUi(
         }
         menu("SHOP") { onShop() }
         menu("CHALLENGE") { onChallenge() }
+        menu("MULTIPLAYER") { onMultiplayer() }
         menu("LEADERBOARD") { onLeaderboard() }
 
         // Keep the two shortcuts as a compact group at the horizontal center.

@@ -24,7 +24,7 @@ class MultiplayerRoomServerTests(unittest.IsolatedAsyncioTestCase):
         await self.receive(self.guest_reader)
 
     async def asyncTearDown(self):
-        for writer in (getattr(self, "host_writer", None), getattr(self, "guest_writer", None)):
+        for writer in (getattr(self, "host_writer", None), getattr(self, "guest_writer", None), getattr(self, "late_writer", None)):
             if writer:
                 writer.close()
                 try:
@@ -112,6 +112,35 @@ class MultiplayerRoomServerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual("HARD", host_state["difficulty"])
         self.assertTrue(all(player["ready"] for player in host_state["players"]))
         self.assertTrue(all(player["ready"] for player in guest_state["players"]))
+
+    async def test_joining_during_battle_is_rejected_and_cannot_block_results(self):
+        self.state.phase = "playing"
+        self.state.song = {"key": "local:test", "title": "Test", "kind": "local"}
+
+        self.late_reader, self.late_writer = await asyncio.open_connection("127.0.0.1", self.port)
+        await self.send(self.late_writer, {
+            "type": "join_room", "player_name": "Late", "room_code": self.room_code
+        })
+        denied = await self.receive(self.late_reader)
+        self.assertEqual("error", denied["type"])
+        self.assertIn("battle is active", denied["message"].lower())
+        self.assertEqual(2, len(self.state.players))
+
+        await self.send(self.host_writer, {"type": "finish_battle", "score": 100})
+        await self.send(self.guest_writer, {"type": "finish_battle", "score": 200})
+        results = await self.receive(self.host_reader)
+        self.assertEqual("battle_results", results["type"])
+        self.assertEqual(["Guest", "Host"], [r["player_name"] for r in results["results"]])
+
+    async def test_existing_host_connection_cannot_join_and_demote_itself(self):
+        await self.send(self.host_writer, {
+            "type": "join_room", "player_name": "Imposter", "room_code": self.room_code
+        })
+        denied = await self.receive(self.host_reader)
+        self.assertEqual("error", denied["type"])
+        self.assertIn("already in a room", denied["message"].lower())
+        self.assertTrue(self.state.players[self.state.host_id].host)
+        self.assertEqual("Host", self.state.players[self.state.host_id].name)
 
     async def test_non_host_cannot_select_song_or_start(self):
         await self.send(self.guest_writer, {

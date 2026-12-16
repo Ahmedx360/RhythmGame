@@ -133,8 +133,23 @@ class GameJudge(
             }
             .minByOrNull { notes[it].time } ?: -1
         if (index < 0) {
-            // A real tap with no hittable note in this lane is an over-tap:
-            // count it as a miss immediately so it breaks combo and accuracy.
+            // If the player taps after a note in this lane has already passed
+            // its miss deadline, consume that note here. The late tap is the
+            // miss for that note; leaving it pending would count it twice when
+            // update() next processes the deadline.
+            val expiredIndex = notes.indices
+                .asSequence()
+                .filter { candidate ->
+                    val note = notes[candidate]
+                    !judged[candidate] && note.lane == lane &&
+                        now > note.time + missWindow
+                }
+                .minByOrNull { notes[it].time }
+            if (expiredIndex != null) {
+                judged[expiredIndex] = true
+            }
+
+            // Otherwise this was an unmatched extra tap, so penalize it now.
             fail()
             return
         }

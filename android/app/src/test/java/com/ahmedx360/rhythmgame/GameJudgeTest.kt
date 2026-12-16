@@ -121,6 +121,9 @@ class GameJudgeTest {
         assertEquals(1, easy.hits)
         assertEquals(0, easy.misses)
         assertEquals(0, hard.hits)
+        // The late press counts as the expired note's miss immediately, and
+        // the next update must not count that same note a second time.
+        assertEquals(true, hard.isJudged(0))
         assertEquals(1, hard.misses)
     }
 

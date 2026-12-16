@@ -926,7 +926,7 @@ class MainActivity : Activity() {
         }
         AlertDialog.Builder(this)
             .setTitle("ONLINE MULTIPLAYER")
-            .setItems(arrayOf("CREATE ROOM", "FIND NEARBY ROOMS", "JOIN MANUALLY")) { _, which ->
+            .setItems(arrayOf("CREATE ROOM", "FIND ONLINE ROOMS", "JOIN MANUALLY")) { _, which ->
                 when (which) {
                     0 -> promptMultiplayerConnection(createRoom = true)
                     1 -> showLanRoomBrowser()
@@ -944,7 +944,7 @@ class MainActivity : Activity() {
             setPadding(dp(14), dp(8), dp(14), dp(4))
         }
         val status = arcade.text(
-            "Searching your Wi-Fi network for open rooms…",
+            "Loading active rooms from the internet…",
             11f, ArcadeUi.MUTED, false, gravity = Gravity.CENTER
         )
         panel.addView(status)
@@ -954,7 +954,7 @@ class MainActivity : Activity() {
         panel.addView(scanButton)
 
         val dialog = AlertDialog.Builder(this)
-            .setTitle("FIND MULTIPLAYER ROOMS")
+            .setTitle("FIND ONLINE ROOMS")
             .setView(panel)
             .setNegativeButton("CLOSE", null)
             .setNeutralButton("JOIN MANUALLY", null)
@@ -962,19 +962,23 @@ class MainActivity : Activity() {
 
         fun scanRooms() {
             scanButton.isEnabled = false
-            status.text = "Searching nearby network…"
+            status.text = "Contacting room directory…"
             roomList.removeAllViews()
             Thread({
-                val rooms = LanRoomDiscovery.scan()
+                val result = runCatching { InternetRoomDiscovery.scan() }
                 runOnUiThread {
                     if (!dialog.isShowing || isFinishing || isDestroyed) return@runOnUiThread
                     scanButton.isEnabled = true
                     roomList.removeAllViews()
-                    if (rooms.isEmpty()) {
-                        status.text = "No rooms found. Make sure the host is running and both devices are on the same Wi-Fi."
+                    if (result.isFailure) {
+                        status.text = "Room directory unavailable. Check your internet connection and try again."
                     } else {
-                        status.text = "FOUND " + rooms.size + " ROOM(S) ON YOUR NETWORK"
-                        rooms.forEach { room ->
+                        val rooms = result.getOrDefault(emptyList())
+                        if (rooms.isEmpty()) {
+                            status.text = "No public rooms are available right now."
+                        } else {
+                            status.text = "FOUND " + rooms.size + " ONLINE ROOM(S)"
+                            rooms.forEach { room ->
                             val state = when {
                                 room.canJoin -> "OPEN  ·  TAP TO JOIN"
                                 room.phase == "playing" -> "IN GAME"
@@ -1005,14 +1009,15 @@ class MainActivity : Activity() {
                                     )
                                 }
                             }
-                            roomList.addView(row, LinearLayout.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                ViewGroup.LayoutParams.WRAP_CONTENT
-                            ).apply { setMargins(0, dp(5), 0, dp(5)) })
+                                roomList.addView(row, LinearLayout.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.WRAP_CONTENT
+                                ).apply { setMargins(0, dp(5), 0, dp(5)) })
+                            }
                         }
                     }
                 }
-            }, "RhythmGame-LAN-Room-Scan").apply { isDaemon = true }.start()
+            }, "RhythmGame-Internet-Room-Scan").apply { isDaemon = true }.start()
         }
 
         scanButton.setOnClickListener { scanRooms() }

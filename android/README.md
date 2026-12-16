@@ -175,3 +175,11 @@ accounts, online rankings, or multiplayer.
 
 The Android player has no A/S/D or arrow-key gameplay bindings. Bluetooth/Xbox
 controller remapping is not included in this first port.
+
+
+## Multiplayer development
+
+The player-hosted online multiplayer mode is being developed separately on
+the `feature/online-multiplayer-p2p` branch. It is intentionally not included
+in this stable Android build. Use that branch's Android APK together with its
+Windows multiplayer-host bundle to test multiplayer rooms.

@@ -76,9 +76,17 @@ jobs:
           fi
           APK_PATH="android/app/build/outputs/apk/debug/app-debug.apk"
           NOTES="Latest Android debug APK. Source commit: ${GITHUB_SHA}."
+          if [[ "$ASSET_NAME" == "app-multiplayer.apk" ]]; then
+            UPLOAD_PATH="$RUNNER_TEMP/app-multiplayer.apk"
+            cp "$APK_PATH" "$UPLOAD_PATH"
+          else
+            UPLOAD_PATH="$APK_PATH"
+          fi
 
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK_PATH#$ASSET_NAME" \
+            # The basename of the file becomes the release asset name. Do not
+            # use gh's #label syntax here; that only sets a label.
+            gh release upload "$TAG" "$UPLOAD_PATH" \
               --clobber --repo "$GITHUB_REPOSITORY"
             if [[ "$ASSET_NAME" == "app-debug.apk" ]]; then
               gh release edit "$TAG" \

@@ -232,6 +232,7 @@ class MultiplayerRoomServer:
                     "hits": safe_int(message.get("hits")),
                     "misses": safe_int(message.get("misses")),
                     "grade": str(message.get("grade", "D"))[:2],
+                    "is_host": player.host,
                 }
                 if all(p.result is not None for p in self.players.values()):
                     await self._publish_results()
@@ -414,7 +415,11 @@ async def run_server(host: str, port: int, delay_ms: int) -> None:
         delay_ms, tcp_port=port, history_store=history_store,
         directory_client=DirectoryClient(),
     )
-    dashboard = start_dashboard(history_store)
+    try:
+        dashboard = start_dashboard(history_store)
+    except OSError as error:
+        dashboard = None
+        print(f"Match history dashboard could not start: {error}")
     server = await asyncio.start_server(room_server.handle_connection, host, port, limit=MAX_LINE_BYTES + 1)
     loop = asyncio.get_running_loop()
     discovery_transport, _ = await loop.create_datagram_endpoint(
@@ -439,7 +444,8 @@ async def run_server(host: str, port: int, delay_ms: int) -> None:
     finally:
         heartbeat_task.cancel()
         discovery_transport.close()
-        dashboard.shutdown()
+        if dashboard is not None:
+            dashboard.shutdown()
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="RhythmGame player-hosted multiplayer room server")

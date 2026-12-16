@@ -66,21 +66,27 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "${GITHUB_REF}" == "refs/heads/feature/online-multiplayer-p2p" ]]; then
-            TAG="android-multiplayer-latest"
+            # Reuse the existing Android release but publish a separate asset,
+            # leaving the stable app-debug.apk untouched.
+            TAG="android-debug-latest"
+            ASSET_NAME="app-multiplayer.apk"
           else
             TAG="android-debug-latest"
+            ASSET_NAME="app-debug.apk"
           fi
           APK_PATH="android/app/build/outputs/apk/debug/app-debug.apk"
           NOTES="Latest Android debug APK. Source commit: ${GITHUB_SHA}."
 
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK_PATH#app-debug.apk" \
+            gh release upload "$TAG" "$APK_PATH#$ASSET_NAME" \
               --clobber --repo "$GITHUB_REPOSITORY"
-            gh release edit "$TAG" \
-              --title "RhythmGame Android Debug (latest)" \
-              --notes "$NOTES" --repo "$GITHUB_REPOSITORY"
+            if [[ "$ASSET_NAME" == "app-debug.apk" ]]; then
+              gh release edit "$TAG" \
+                --title "RhythmGame Android Debug (latest)" \
+                --notes "$NOTES" --repo "$GITHUB_REPOSITORY"
+            fi
           else
-            gh release create "$TAG" "$APK_PATH#app-debug.apk" \
+            gh release create "$TAG" "$APK_PATH#$ASSET_NAME" \
               --target "$GITHUB_SHA" \
               --title "RhythmGame Android Debug (latest)" \
               --notes "$NOTES" --repo "$GITHUB_REPOSITORY"
@@ -91,11 +97,11 @@ jobs:
         shell: bash
         run: |
           if [[ "${GITHUB_REF}" == "refs/heads/feature/online-multiplayer-p2p" ]]; then
-            TAG="android-multiplayer-latest"
+            ASSET_NAME="app-multiplayer.apk"
           else
-            TAG="android-debug-latest"
+            ASSET_NAME="app-debug.apk"
           fi
           echo "## Android APK" >> "$GITHUB_STEP_SUMMARY"
-          echo "[Download RhythmGame-debug.apk](https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/app-debug.apk)" >> "$GITHUB_STEP_SUMMARY"
+          echo "[Download RhythmGame-debug.apk](https://github.com/${GITHUB_REPOSITORY}/releases/download/android-debug-latest/${ASSET_NAME})" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "The APK includes the files committed under android/app/src/main/assets/default_library/." >> "$GITHUB_STEP_SUMMARY"

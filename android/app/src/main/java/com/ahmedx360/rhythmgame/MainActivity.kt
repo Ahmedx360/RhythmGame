@@ -1278,6 +1278,8 @@ class MainActivity : Activity() {
     }
 
     private fun startMultiplayerBattle(message: JSONObject) {
+        runResultShown = false
+        sessionFinished = false
         val track = multiplayerPreparedTrack
         val songKey = message.optJSONObject("song")?.optString("key").orEmpty()
         if (track == null || track.key != songKey || !multiplayerReady) {

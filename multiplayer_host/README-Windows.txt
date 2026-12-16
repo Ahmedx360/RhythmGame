@@ -1,7 +1,7 @@
 # RhythmGame multiplayer host (Windows)
 
-This program runs the player-hosted room coordinator on your Windows PC. It
-does not need a dedicated online service or central game server.
+This program runs the player-hosted room coordinator on your Windows PC. The
+public directory only helps guests discover rooms; it does not host matches.
 
 ## Start the host
 
@@ -10,15 +10,12 @@ does not need a dedicated online service or central game server.
 3. Approve the Windows Defender Firewall prompt for Private networks.
 4. Keep the console window open while players are in your room.
 5. In the Android app open MULTIPLAYER → CREATE ROOM on one phone.
-6. Guests open MULTIPLAYER → FIND NEARBY ROOMS. The room should appear in
-   their list; they tap it to join. No IP, port, or room-code typing is needed.
-7. If discovery is blocked by the Wi-Fi/router, guests can still choose
-   JOIN MANUALLY and enter the Windows PC address, TCP port 8765, and room code.
+6. Guests open MULTIPLAYER → FIND ONLINE ROOMS and tap your room. No IP,
+   port, or room-code typing is needed after the public directory is deployed.
+7. JOIN MANUALLY remains available for troubleshooting.
 
-Nearby discovery uses UDP port 8766; actual gameplay coordination uses TCP
-port 8765. Allow both ports through Windows Defender Firewall on Private
-networks. All phones must be on the same Wi-Fi/LAN for automatic discovery.
-Some guest Wi-Fi networks enable client isolation and block device discovery.
+Nearby LAN discovery still uses UDP port 8766. Internet gameplay uses TCP
+port 8765 and requires router port forwarding as described below.
 
 ## Song compatibility
 

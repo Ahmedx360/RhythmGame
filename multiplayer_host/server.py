@@ -10,6 +10,10 @@ import uuid
 from dataclasses import dataclass
 from typing import Any
 
+from directory_client import DirectoryClient
+from history import HistoryStore
+from history_dashboard import start_dashboard
+
 MAX_CLIENTS = 8
 MAX_LINE_BYTES = 1_048_576
 DEFAULT_PORT = 8765
@@ -46,8 +50,17 @@ class Player:
 
 class MultiplayerRoomServer:
     """Single-room coordinator. First successful create_room client is host."""
-    def __init__(self, start_delay_ms: int = 10_000) -> None:
+    def __init__(
+        self, start_delay_ms: int = 10_000, tcp_port: int = DEFAULT_PORT,
+        history_store: HistoryStore | None = None,
+        directory_client: DirectoryClient | None = None,
+    ) -> None:
         self.players: dict[str, Player] = {}
+        self.tcp_port = tcp_port
+        self.history_store = history_store
+        self.directory_client = directory_client
+        self.directory_token: str | None = None
+        self.directory_published = False
         self.room_code: str | None = None
         self.host_id: str | None = None
         self.phase = "empty"
@@ -93,6 +106,8 @@ class MultiplayerRoomServer:
                     await self._send(writer, {"type": "error", "message": "Room is full."})
                     return
                 self.room_code = f"{secrets.randbelow(1_000_000):06d}"
+                self.directory_token = secrets.token_urlsafe(32)
+                self.directory_published = False
                 self.host_id = client_id
                 self.phase = "lobby"
                 self.players[client_id] = Player(client_id, clean_name(message.get("player_name")), writer, host=True)
@@ -254,8 +269,17 @@ class MultiplayerRoomServer:
                 self.room_code = None
                 self.host_id = None
                 self.phase = "empty"
+                if self.directory_client and self.directory_token and self.room_code:
+                    try:
+                        await asyncio.to_thread(
+                            self.directory_client.remove, self.room_code, self.directory_token
+                        )
+                    except Exception as error:
+                        print(f"Could not remove room from public directory: {error}")
                 self.song = None
                 self.round_id = None
+                self.directory_token = None
+                self.directory_published = False
                 return
             if self.room_code is not None:
                 await self._broadcast_state()
@@ -266,6 +290,18 @@ class MultiplayerRoomServer:
         results = [p.result for p in self.players.values() if p.result is not None]
         results.sort(key=lambda r: (-r["score"], -r["accuracy"], -r["max_combo"], r["player_name"].lower()))
         self.phase = "results"
+        if self.history_store is not None:
+            try:
+                self.history_store.record_match(
+                    self.room_code or "",
+                    (self.song or {}).get("title", ""),
+                    self.difficulty,
+                    self.round_id or "",
+                    results,
+                )
+            except Exception as error:
+                print(f"Could not save match history: {error}")
+        await self._sync_directory()
         await self._broadcast({"type": "battle_results", "results": results})
 
     def discovery_info(self) -> dict[str, Any] | None:
@@ -281,7 +317,7 @@ class MultiplayerRoomServer:
             "max_players": MAX_CLIENTS,
             "phase": self.phase,
             "song_title": (self.song or {}).get("title", ""),
-            "tcp_port": DEFAULT_PORT,
+            "tcp_port": self.tcp_port,
         }
 
     async def _room_state(self) -> dict[str, Any]:
@@ -299,7 +335,27 @@ class MultiplayerRoomServer:
             ],
         }
 
+    async def _sync_directory(self) -> None:
+        if not self.directory_client or not self.directory_token or not self.room_code:
+            return
+        room = self.discovery_info() or {}
+        room["tcp_port"] = self.tcp_port
+        try:
+            if not self.directory_published:
+                await asyncio.to_thread(
+                    self.directory_client.publish, room, self.directory_token
+                )
+                self.directory_published = True
+                print("Room registered in the public internet room browser.")
+            else:
+                await asyncio.to_thread(
+                    self.directory_client.update, self.room_code, room, self.directory_token
+                )
+        except Exception as error:
+            print(f"Public room directory is unavailable: {error}")
+
     async def _broadcast_state(self) -> None:
+        await self._sync_directory()
         await self._broadcast(await self._room_state())
 
     async def _broadcast(self, message: dict[str, Any]) -> None:
@@ -347,7 +403,12 @@ class RoomDiscoveryProtocol(asyncio.DatagramProtocol):
 
 
 async def run_server(host: str, port: int, delay_ms: int) -> None:
-    room_server = MultiplayerRoomServer(delay_ms)
+    history_store = HistoryStore()
+    room_server = MultiplayerRoomServer(
+        delay_ms, tcp_port=port, history_store=history_store,
+        directory_client=DirectoryClient(),
+    )
+    dashboard = start_dashboard(history_store)
     server = await asyncio.start_server(room_server.handle_connection, host, port, limit=MAX_LINE_BYTES + 1)
     loop = asyncio.get_running_loop()
     discovery_transport, _ = await loop.create_datagram_endpoint(
@@ -358,6 +419,8 @@ async def run_server(host: str, port: int, delay_ms: int) -> None:
     print("RhythmGame multiplayer host is running.")
     print(f"Listening on TCP port {port}.")
     print(f"LAN room discovery is listening on UDP port {DISCOVERY_PORT}.")
+    print("Match history dashboard: http://127.0.0.1:8767")
+    print(f"Match history database: {history_store.path}")
     print("Connect phones to one of these Windows PC addresses:")
     for address in local_ipv4_addresses():
         print(f"  {address}:{port}")
@@ -368,6 +431,7 @@ async def run_server(host: str, port: int, delay_ms: int) -> None:
             await server.serve_forever()
     finally:
         discovery_transport.close()
+        dashboard.shutdown()
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="RhythmGame player-hosted multiplayer room server")

@@ -143,13 +143,15 @@ class MultiplayerRoomServer:
                         "url": str(raw_song.get("url", ""))[:500],
                         "start_seconds": safe_float(raw_song.get("start_seconds"), 0.0, 86_400.0),
                     })
+                song_changed = self.song is None or self.song.get("key") != key
                 self.song = song
                 self.difficulty = str(message.get("difficulty", "NORMAL")).upper()
                 if self.difficulty not in ("EASY", "NORMAL", "HARD"):
                     self.difficulty = "NORMAL"
-                for participant in self.players.values():
-                    participant.ready = False
-                    participant.result = None
+                if song_changed:
+                    for participant in self.players.values():
+                        participant.ready = False
+                        participant.result = None
                 await self._broadcast_state()
                 return
 

@@ -14,6 +14,8 @@ class MultiplayerRoomServerTests(unittest.IsolatedAsyncioTestCase):
         await self.send(self.host_writer, {"type": "create_room", "player_name": "Host"})
         created = await self.receive(self.host_reader)
         self.room_code = created["room_code"]
+        # Creating the room also queues an initial room_state for the host.
+        await self.receive(self.host_reader)
         self.guest_reader, self.guest_writer = await asyncio.open_connection("127.0.0.1", self.port)
         await self.send(self.guest_writer, {
             "type": "join_room", "player_name": "Guest", "room_code": self.room_code
@@ -84,6 +86,32 @@ class MultiplayerRoomServerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual("battle_results", host_results["type"])
         self.assertEqual(guest_results["results"], host_results["results"])
         self.assertEqual(["Host", "Guest"], [r["player_name"] for r in host_results["results"]])
+
+
+    async def test_same_song_difficulty_change_keeps_ready_players(self):
+        song = {
+            "key": "youtube:abcdefghijk",
+            "title": "Test",
+            "kind": "youtube",
+            "video_id": "abcdefghijk",
+        }
+        await self.send(self.host_writer, {
+            "type": "select_song", "song": song, "difficulty": "NORMAL"
+        })
+        await self.receive(self.host_reader)
+        await self.receive(self.guest_reader)
+        for writer in (self.host_writer, self.guest_writer):
+            await self.send(writer, {"type": "ready", "ready": True, "song_key": song["key"]})
+            await self.receive(self.host_reader)
+            await self.receive(self.guest_reader)
+        await self.send(self.host_writer, {
+            "type": "select_song", "song": song, "difficulty": "HARD"
+        })
+        host_state = await self.receive(self.host_reader)
+        guest_state = await self.receive(self.guest_reader)
+        self.assertEqual("HARD", host_state["difficulty"])
+        self.assertTrue(all(player["ready"] for player in host_state["players"]))
+        self.assertTrue(all(player["ready"] for player in guest_state["players"]))
 
     async def test_non_host_cannot_select_song_or_start(self):
         await self.send(self.guest_writer, {

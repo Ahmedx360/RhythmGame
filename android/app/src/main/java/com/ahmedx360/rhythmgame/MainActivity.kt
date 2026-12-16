@@ -1055,6 +1055,7 @@ class MainActivity : Activity() {
             }
             "room_state" -> {
                 val previousPhase = multiplayerRoomState?.optString("phase").orEmpty()
+                val previousDifficulty = multiplayerRoomState?.optString("difficulty").orEmpty()
                 multiplayerRoomState = JSONObject(message.toString())
                 multiplayerRoomCode = message.optString("room_code", multiplayerRoomCode)
                 val incomingSong = message.optJSONObject("song")
@@ -1083,9 +1084,21 @@ class MainActivity : Activity() {
                         )
                     }
                 }
+                val incomingDifficulty = message.optString("difficulty", selectedDifficulty.name)
                 selectedDifficulty = runCatching {
-                    GameDifficulty.valueOf(message.optString("difficulty", selectedDifficulty.name))
+                    GameDifficulty.valueOf(incomingDifficulty)
                 }.getOrDefault(selectedDifficulty)
+                if (previousDifficulty.isNotBlank() && previousDifficulty != incomingDifficulty &&
+                    message.optString("phase") == "lobby" && incomingKey.isNotBlank()
+                ) {
+                    multiplayerReady = multiplayerIsHost && multiplayerPreparedKey == incomingKey
+                    if (multiplayerReady) {
+                        multiplayerClient?.send(
+                            JSONObject().put("type", "ready").put("ready", true)
+                                .put("song_key", incomingKey)
+                        )
+                    }
+                }
                 if (message.optString("phase") == "lobby" &&
                     currentArcadePage.startsWith("MULTIPLAYER")
                 ) renderMultiplayerLobby()
@@ -1320,6 +1333,7 @@ class MainActivity : Activity() {
                 multiplayerValidatingKey = ""
                 multiplayerReady = false
                 renderMultiplayerLobby()
+                validateMultiplayerSong(song)
                 val sent = multiplayerClient?.send(
                     JSONObject().put("type", "select_song")
                         .put("song", song)

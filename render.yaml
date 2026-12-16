@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: rhythmgame-matchmaking
+    runtime: python
+    plan: free
+    buildCommand: pip install -r matchmaking/requirements.txt
+    startCommand: python matchmaking/directory.py
+    healthCheckPath: /health
+    autoDeploy: false

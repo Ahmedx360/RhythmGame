@@ -328,8 +328,9 @@ def local_ipv4_addresses() -> list[str]:
 class RoomDiscoveryProtocol(asyncio.DatagramProtocol):
     """Answers LAN broadcast probes without exposing room details to the internet."""
 
-    def __init__(self, room_server: MultiplayerRoomServer) -> None:
+    def __init__(self, room_server: MultiplayerRoomServer, tcp_port: int) -> None:
         self.room_server = room_server
+        self.tcp_port = tcp_port
         self.transport: asyncio.DatagramTransport | None = None
 
     def connection_made(self, transport: asyncio.BaseTransport) -> None:
@@ -340,6 +341,7 @@ class RoomDiscoveryProtocol(asyncio.DatagramProtocol):
             return
         info = self.room_server.discovery_info()
         if info is not None:
+            info["tcp_port"] = self.tcp_port
             payload = json.dumps(info, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
             self.transport.sendto(payload, address)
 
@@ -349,7 +351,7 @@ async def run_server(host: str, port: int, delay_ms: int) -> None:
     server = await asyncio.start_server(room_server.handle_connection, host, port, limit=MAX_LINE_BYTES + 1)
     loop = asyncio.get_running_loop()
     discovery_transport, _ = await loop.create_datagram_endpoint(
-        lambda: RoomDiscoveryProtocol(room_server),
+        lambda: RoomDiscoveryProtocol(room_server, port),
         local_addr=("0.0.0.0", DISCOVERY_PORT),
         allow_broadcast=True,
     )

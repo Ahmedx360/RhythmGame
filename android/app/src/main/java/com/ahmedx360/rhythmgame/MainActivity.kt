@@ -2728,6 +2728,7 @@ class MainActivity : Activity() {
                         153 -> "YouTube could not verify the player origin."
                         else -> "YouTube player error $errorCode."
                     })
+                    if (multiplayerBattleActive) submitMultiplayerFailure()
                 }
                 refreshPlaybackButton()
                 gameView?.invalidate()

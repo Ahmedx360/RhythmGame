@@ -105,7 +105,8 @@ class Handler(BaseHTTPRequestHandler):
             "room_code": code,
             "host_token": token,
             "host_name": " ".join(str(data.get("host_name", "HOST")).split())[:16] or "HOST",
-            "host_address": self.client_address[0],
+            "host_address": (self.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+                             or self.client_address[0]),
             "tcp_port": port,
             "player_count": count,
             "max_players": maximum,
@@ -151,7 +152,8 @@ class Handler(BaseHTTPRequestHandler):
                 room["phase"] = str(data.get("phase", room["phase"]))[:16]
                 room["song_title"] = str(data.get("song_title", room["song_title"]))[:160]
                 room["tcp_port"] = max(1, min(int(data.get("tcp_port", room["tcp_port"])), 65535))
-                room["host_address"] = self.client_address[0]
+                room["host_address"] = (self.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+                                        or self.client_address[0])
                 room["updated_at"] = time.time()
             except Exception:
                 self._send(400, {"error": "invalid_room"})

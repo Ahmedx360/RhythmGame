@@ -13,6 +13,8 @@ from typing import Any
 MAX_CLIENTS = 8
 MAX_LINE_BYTES = 1_048_576
 DEFAULT_PORT = 8765
+DISCOVERY_PORT = 8766
+DISCOVERY_REQUEST = b"RHYTHMGAME_DISCOVER_V1"
 
 def clean_name(value: Any) -> str:
     value = " ".join(str(value or "PLAYER").split())
@@ -266,6 +268,22 @@ class MultiplayerRoomServer:
         self.phase = "results"
         await self._broadcast({"type": "battle_results", "results": results})
 
+    def discovery_info(self) -> dict[str, Any] | None:
+        """Small LAN-only room advertisement; clients connect over the existing TCP port."""
+        if self.room_code is None:
+            return None
+        host = next((p for p in self.players.values() if p.host), None)
+        return {
+            "type": "room_found",
+            "room_code": self.room_code,
+            "host_name": host.name if host else "HOST",
+            "player_count": len(self.players),
+            "max_players": MAX_CLIENTS,
+            "phase": self.phase,
+            "song_title": (self.song or {}).get("title", ""),
+            "tcp_port": DEFAULT_PORT,
+        }
+
     async def _room_state(self) -> dict[str, Any]:
         return {
             "type": "room_state",
@@ -307,18 +325,47 @@ def local_ipv4_addresses() -> list[str]:
         pass
     return sorted(addresses)
 
+class RoomDiscoveryProtocol(asyncio.DatagramProtocol):
+    """Answers LAN broadcast probes without exposing room details to the internet."""
+
+    def __init__(self, room_server: MultiplayerRoomServer) -> None:
+        self.room_server = room_server
+        self.transport: asyncio.DatagramTransport | None = None
+
+    def connection_made(self, transport: asyncio.BaseTransport) -> None:
+        self.transport = transport  # type: ignore[assignment]
+
+    def datagram_received(self, data: bytes, address: tuple[str, int]) -> None:
+        if data.strip() != DISCOVERY_REQUEST or self.transport is None:
+            return
+        info = self.room_server.discovery_info()
+        if info is not None:
+            payload = json.dumps(info, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+            self.transport.sendto(payload, address)
+
+
 async def run_server(host: str, port: int, delay_ms: int) -> None:
     room_server = MultiplayerRoomServer(delay_ms)
     server = await asyncio.start_server(room_server.handle_connection, host, port, limit=MAX_LINE_BYTES + 1)
+    loop = asyncio.get_running_loop()
+    discovery_transport, _ = await loop.create_datagram_endpoint(
+        lambda: RoomDiscoveryProtocol(room_server),
+        local_addr=("0.0.0.0", DISCOVERY_PORT),
+        allow_broadcast=True,
+    )
     print("RhythmGame multiplayer host is running.")
     print(f"Listening on TCP port {port}.")
+    print(f"LAN room discovery is listening on UDP port {DISCOVERY_PORT}.")
     print("Connect phones to one of these Windows PC addresses:")
     for address in local_ipv4_addresses():
         print(f"  {address}:{port}")
     print("Create a room from the Multiplayer menu in the Android app.")
     print("Keep this window open while the room is active. Press Ctrl+C to stop.")
-    async with server:
-        await server.serve_forever()
+    try:
+        async with server:
+            await server.serve_forever()
+    finally:
+        discovery_transport.close()
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="RhythmGame player-hosted multiplayer room server")

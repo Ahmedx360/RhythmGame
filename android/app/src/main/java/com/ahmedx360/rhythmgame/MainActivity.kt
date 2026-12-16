@@ -1070,13 +1070,22 @@ class MainActivity : Activity() {
                     multiplayerReady = false
                     if (incomingSong != null) validateMultiplayerSong(incomingSong)
                 } else if (message.optString("phase") == "lobby" &&
-                    previousPhase == "results" && multiplayerReady && incomingKey.isNotBlank()
+                    previousPhase == "results" && incomingKey.isNotBlank()
                 ) {
-                    multiplayerClient?.send(
-                        JSONObject().put("type", "ready").put("ready", true)
-                            .put("song_key", incomingKey)
-                    )
+                    // Readiness is per round: the host may prepare automatically,
+                    // but guests must explicitly confirm with the Ready button.
+                    multiplayerReady = false
+                    if (multiplayerIsHost && multiplayerPreparedKey == incomingKey) {
+                        multiplayerReady = true
+                        multiplayerClient?.send(
+                            JSONObject().put("type", "ready").put("ready", true)
+                                .put("song_key", incomingKey)
+                        )
+                    }
                 }
+                selectedDifficulty = runCatching {
+                    GameDifficulty.valueOf(message.optString("difficulty", selectedDifficulty.name))
+                }.getOrDefault(selectedDifficulty)
                 if (message.optString("phase") == "lobby" &&
                     currentArcadePage.startsWith("MULTIPLAYER")
                 ) renderMultiplayerLobby()
@@ -1140,11 +1149,15 @@ class MainActivity : Activity() {
                         multiplayerPreparedChart = parsedChart
                         multiplayerPreparedYoutubeTitle = resolvedYoutubeTitle
                         multiplayerPreparedKey = key
-                        multiplayerReady = true
-                        multiplayerClient?.send(
-                            JSONObject().put("type", "ready").put("ready", true)
-                                .put("song_key", key)
-                        )
+                        // Host readiness is automatic after local validation.
+                        // Guests explicitly opt in using the lobby Ready button.
+                        multiplayerReady = multiplayerIsHost
+                        if (multiplayerIsHost) {
+                            multiplayerClient?.send(
+                                JSONObject().put("type", "ready").put("ready", true)
+                                    .put("song_key", key)
+                            )
+                        }
                         if (currentArcadePage.startsWith("MULTIPLAYER")) renderMultiplayerLobby()
                     }
                 }
@@ -1196,11 +1209,15 @@ class MainActivity : Activity() {
             songTitle.ifBlank { "NO SONG SELECTED" },
             15f, ArcadeUi.WHITE, true, gravity = Gravity.CENTER
         ))
+        val songKey = song?.optString("key").orEmpty()
+        val chartPrepared = songKey.isNotBlank() && multiplayerPreparedKey == songKey
         val readiness = when {
             song == null -> "Waiting for host to select a song."
-            multiplayerValidatingKey == song.optString("key") -> "CHECKING LOCAL SONG + CHART…"
+            multiplayerValidatingKey == songKey -> "CHECKING LOCAL SONG + CHART…"
+            !chartPrepared -> "MATCHING SONG OR CHART NOT FOUND — CHECK YOUR LIBRARY."
             multiplayerReady -> "YOUR DEVICE IS READY"
-            else -> "NOT READY — ADD THE MATCHING SONG AND CHART TO YOUR LIBRARY."
+            multiplayerIsHost -> "HOST READY"
+            else -> "SONG + CHART FOUND — PRESS READY WHEN YOU ARE SET."
         }
         songPanel.addView(arcade.text(
             readiness, 10f,
@@ -1236,8 +1253,36 @@ class MainActivity : Activity() {
                 "All players must have the selected song and chart. The battle begins after a shared countdown.",
                 9f, ArcadeUi.MUTED
             ))
+        } else if (chartPrepared) {
+            addWideButton(
+                if (multiplayerReady) "NOT READY" else "READY",
+                { setMultiplayerReady(!multiplayerReady) },
+                gold = !multiplayerReady
+            )
+        } else if (song != null) {
+            pageBody.addView(arcade.text(
+                "The Ready button appears after this device finds and checks the matching song and chart.",
+                9f, ArcadeUi.MUTED, false, gravity = Gravity.CENTER
+            ))
         }
         addWideButton("LEAVE ROOM", { leaveMultiplayer() })
+    }
+
+    private fun setMultiplayerReady(ready: Boolean) {
+        val key = multiplayerSongJson?.optString("key").orEmpty()
+        if (key.isBlank() || multiplayerPreparedKey != key || multiplayerPreparedChart == null) {
+            showToast("The selected song and chart are not ready on this device yet.")
+            return
+        }
+        multiplayerReady = ready
+        val sent = multiplayerClient?.send(
+            JSONObject().put("type", "ready").put("ready", ready).put("song_key", key)
+        ) == true
+        if (!sent) {
+            multiplayerReady = false
+            showToast("Could not update readiness. Check the room connection.")
+        }
+        renderMultiplayerLobby()
     }
 
     private fun chooseMultiplayerSong() {
@@ -1265,11 +1310,22 @@ class MainActivity : Activity() {
                         .put("url", entry.url)
                         .put("start_seconds", entry.startSeconds)
                 }
-                multiplayerClient?.send(
+                // Update the host lobby immediately; the authoritative room_state
+                // from the server will confirm or replace this optimistic selection.
+                multiplayerSongJson = JSONObject(song.toString())
+                multiplayerPreparedTrack = null
+                multiplayerPreparedChart = null
+                multiplayerPreparedYoutubeTitle = null
+                multiplayerPreparedKey = ""
+                multiplayerValidatingKey = ""
+                multiplayerReady = false
+                renderMultiplayerLobby()
+                val sent = multiplayerClient?.send(
                     JSONObject().put("type", "select_song")
                         .put("song", song)
                         .put("difficulty", selectedDifficulty.name)
-                )
+                ) == true
+                if (!sent) showToast("Could not send song selection. Check the room connection.")
             }
             .setNegativeButton("CANCEL", null)
             .show()

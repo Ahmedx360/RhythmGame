@@ -106,12 +106,12 @@ class MultiplayerRoomServer:
                 if client_id in self.players:
                     await self._send(writer, {"type": "error", "message": "This connection is already in a room."})
                     return
-                if self.phase != "lobby":
-                    await self._send(writer, {"type": "error", "message": "A battle is active. Join after the host returns to the room."})
-                    return
                 requested = str(message.get("room_code", "")).strip()
                 if self.room_code is None or requested != self.room_code:
                     await self._send(writer, {"type": "error", "message": "Room not found. Check the room code."})
+                    return
+                if self.phase != "lobby":
+                    await self._send(writer, {"type": "error", "message": "A battle is active. Join after the host returns to the room."})
                     return
                 if len(self.players) >= MAX_CLIENTS:
                     await self._send(writer, {"type": "error", "message": f"Room is full (maximum {MAX_CLIENTS})."})

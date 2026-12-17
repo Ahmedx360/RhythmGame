@@ -28,7 +28,7 @@ class Level:
 LEVELS = {
     "Easy": Level(1.4, 0.34, 2, 0.60, 0.0),
     "Normal": Level(2.6, 0.22, 2, 0.34, 0.25),
-    "Hard": Level(5.0, 0.11, 4, 0.20, 1.60),
+    "Hard": Level(5.6, 0.10, 4, 0.18, 1.60),
 }
 
 
@@ -48,6 +48,8 @@ class Candidate:
     hold_end: float | None = None  # where the sound stops, if it sustains
     hold: float = 0.0              # seconds the player keeps the lane pressed
     harmonic_bands: np.ndarray | None = None
+    percussive_bands: np.ndarray | None = None
+    chroma: np.ndarray | None = None
 
 
 def _window_max(features: Features, values: np.ndarray, time: float,
@@ -56,6 +58,14 @@ def _window_max(features: Features, values: np.ndarray, time: float,
     high = max(low + 1, np.searchsorted(features.times, time + radius, side="right"))
     low = min(low, len(features.times) - 1)
     return values[..., low:high].max(axis=-1)
+
+
+def _window_mean(features: Features, values: np.ndarray, time: float,
+                 radius: float) -> np.ndarray:
+    low = max(0, np.searchsorted(features.times, time - radius))
+    high = max(low + 1, np.searchsorted(features.times, time + radius, side="right"))
+    high = min(high, len(features.times))
+    return values[..., low:high].mean(axis=-1)
 
 
 def _onset_envelope(features: Features) -> np.ndarray:
@@ -235,6 +245,13 @@ def _candidates(features: Features, beats: np.ndarray, downbeat: int,
                 time,
                 0.02,
             ),
+            percussive_bands=_window_max(
+                features,
+                features.percussive_bands if features.percussive_bands is not None else features.bands,
+                time,
+                0.02,
+            ),
+            chroma=_window_mean(features, features.chroma, time, 0.035),
         )
         key = (bar, slot)
         if key not in best or strength > best[key].strength:
@@ -367,18 +384,27 @@ def _select(features: Features, candidates: list[Candidate], groups: dict[int, i
 
 
 def _lane_preferences(notes: list[Candidate]) -> np.ndarray:
-    """Combine transient instrument roles with harmonic/melodic evidence."""
+    """Map transient, percussive and harmonic roles into stable lane identities."""
     raw = np.stack([c.bands for c in notes])
     harmonic = np.stack([
         c.harmonic_bands if c.harmonic_bands is not None else c.bands
         for c in notes
     ])
-    # Normalize each frequency band against its own typical song-level activity.
-    attack_scale = np.maximum(np.percentile(raw, 80, axis=0), 1e-6)
-    harmonic_scale = np.maximum(np.percentile(harmonic, 80, axis=0), 1e-6)
-    attack_roles = (raw / attack_scale) ** 2
-    harmonic_roles = (harmonic / harmonic_scale) ** 2
-    relative = 0.72 * attack_roles + 0.28 * harmonic_roles
+    percussive = np.stack([
+        c.percussive_bands if c.percussive_bands is not None else c.bands
+        for c in notes
+    ])
+
+    def normalize_roles(values: np.ndarray) -> np.ndarray:
+        scale = np.maximum(np.percentile(values, 80, axis=0), 1e-6)
+        return np.clip(values / scale, 0.0, 4.0) ** 2
+
+    attack_roles = normalize_roles(raw)
+    harmonic_roles = normalize_roles(harmonic)
+    percussive_roles = normalize_roles(percussive)
+    # Percussion establishes the attack's rhythmic role, the blended spectrum
+    # keeps broad attack context, and harmonic energy adds melodic identity.
+    relative = 0.46 * percussive_roles + 0.32 * attack_roles + 0.22 * harmonic_roles
     preference = relative / np.maximum(relative.sum(axis=1, keepdims=True), 1e-9)
 
     previous_pitch = notes[0].pitch
@@ -394,7 +420,6 @@ def _lane_preferences(notes: list[Candidate]) -> np.ndarray:
             preference[i] *= 0.4
             preference[i, melodic_lane] += 0.6
     return preference
-
 
 def _pattern_preferences(
     notes: list[Candidate],
@@ -581,6 +606,53 @@ def _pattern_preferences(
                     row = result[start + offset]
                     row *= 1.0 - bonus
                     row[lane] += bonus
+
+    # A recurring three-note contour repeated twice is a guitar arpeggio
+    # cycle, not a generic same-lane stream. Harmonic-only chroma confirms
+    # that the second triplet repeats the first despite changes in distortion
+    # and percussion level.
+    for start in range(len(notes) - 5):
+        group = notes[start:start + 6]
+        gaps = np.diff([note.time for note in group])
+        if (
+            np.any(gaps <= 0)
+            or float(gaps.max()) > (0.42 if level is LEVELS["Hard"] else 0.68)
+            or float(np.std(gaps) / max(np.mean(gaps), 1e-9)) > 0.32
+        ):
+            continue
+        if not all(note.chroma is not None for note in group):
+            continue
+
+        chroma = np.stack([np.asarray(note.chroma, dtype=np.float64) for note in group])
+        norms = np.maximum(np.linalg.norm(chroma, axis=1), 1e-9)
+        repeated_chroma = float(np.mean([
+            np.dot(chroma[i], chroma[i + 3]) / (norms[i] * norms[i + 3])
+            for i in range(3)
+        ]))
+        pitches = np.asarray([note.pitch for note in group], dtype=np.float64)
+        first_moves = np.diff(pitches[:3])
+        second_moves = np.diff(pitches[3:])
+        rising_cycle = (
+            np.all(first_moves > 0.045)
+            and np.all(second_moves > 0.045)
+            and min(float(np.ptp(pitches[:3])), float(np.ptp(pitches[3:]))) >= 0.10
+        )
+        falling_cycle = (
+            np.all(first_moves < -0.045)
+            and np.all(second_moves < -0.045)
+            and min(float(np.ptp(pitches[:3])), float(np.ptp(pitches[3:]))) >= 0.10
+        )
+        if repeated_chroma < 0.58 or not (rising_cycle or falling_cycle):
+            continue
+
+        targets = (
+            [0, 1, 2, 0, 1, 2]
+            if rising_cycle else [2, 1, 0, 2, 1, 0]
+        )
+        for offset, lane in enumerate(targets):
+            row = result[start + offset]
+            row *= 0.34
+            row[lane] += 0.66
 
     return result / np.maximum(result.sum(axis=1, keepdims=True), 1e-9)
 
@@ -884,11 +956,12 @@ def make_chart(
             "hold_count": sum(1 for n in notes if n["duration"] > 0),
             "analysis_passes": 3,
             "onset_method": "HPSS harmonic/percussive + multi-resolution SuperFlux + beat-grid recovery",
-            "lane_patterning": "4/6/8-note streams, alternating rolls, melodic staircases and timbre responses",
+            "lane_patterning": "4/6/8-note streams, repeated three-note arpeggio cycles, alternating rolls and melodic staircases",
             "chord_method": "multi-band doubles with rare evidence-gated full-lane accents",
+            "lane_evidence": "percussive and harmonic spectral roles with harmonic chroma cycle matching",
             "harmonic_percussive_separation": True,
             "section_activity": "local RMS and percussive attack density",
-            "generator": "RhythmGame music-phrase pattern v7",
+            "generator": "RhythmGame music-phrase pattern v8",
         },
         "notes": notes,
     }

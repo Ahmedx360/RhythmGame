@@ -230,7 +230,21 @@ def _candidates(features: Features, beats: np.ndarray, downbeat: int,
         relative = position - downbeat
         twelfth = int(round(relative * 12))
         bar, slot = divmod(twelfth, 48)
-        note_time = float(grid[index]) if on_grid and error <= 0.035 else time
+
+        # Sixteenths are useful in fast metal riffs, but weak separation
+        # artifacts can create ghost notes between real eighth-note attacks.
+        is_sixteenth = slot % 6 == 3
+        if (
+            not swung
+            and subdivisions >= 4
+            and is_sixteenth
+            and strength < max(0.25, floor * 1.25)
+        ):
+            continue
+
+        # Once an onset is accepted as belonging to the musical grid, use
+        # that grid time consistently instead of retaining small detector jitter.
+        note_time = float(grid[index]) if on_grid else time
         candidate = Candidate(
             time=note_time,
             grid_time=float(grid[index]) if on_grid else None,
@@ -414,7 +428,7 @@ def _lane_preferences(notes: list[Candidate]) -> np.ndarray:
     percussive_roles = normalize_roles(percussive)
     # Percussion establishes the attack's rhythmic role, the blended spectrum
     # keeps broad attack context, and harmonic energy adds melodic identity.
-    relative = 0.25 * percussive_roles + 0.50 * attack_roles + 0.25 * harmonic_roles
+    relative = 0.10 * percussive_roles + 0.62 * attack_roles + 0.28 * harmonic_roles
     preference = relative / np.maximum(relative.sum(axis=1, keepdims=True), 1e-9)
 
     previous_pitch = notes[0].pitch

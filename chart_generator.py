@@ -834,7 +834,10 @@ def _assign_lanes(notes: list[Candidate], groups: dict[int, int], level: Level) 
     for note, lane in zip(notes, best[1]):
         note.lane = lane
 
-def _add_chords(notes: list[Candidate], preference: np.ndarray, level: Level) -> list[Candidate]:
+def _add_chords(
+    notes: list[Candidate], preference: np.ndarray, level: Level,
+    allow_three_note_chords: bool = False,
+) -> list[Candidate]:
     """Add layered doubles and rare full-lane accents when the spectrum agrees.
 
     Two-lane chords need a strong accent or a second active band. A three-lane
@@ -874,7 +877,8 @@ def _add_chords(notes: list[Candidate], preference: np.ndarray, level: Level) ->
         # mirrors the rare broad accents in the reference gameplay, not a
         # blanket conversion of every loud note into a triple.
         full_lane_accent = (
-            on_downbeat
+            allow_three_note_chords
+            and on_downbeat
             and note.strength >= 0.78
             and weakest >= max(0.42, 0.46 * strongest)
             and second >= max(0.50, 0.58 * strongest)
@@ -930,6 +934,7 @@ def make_chart(
     downbeat_times: np.ndarray | None = None,
     stem_evidence: dict[str, StemEvidence] | None = None,
     analysis_backends: dict[str, str] | None = None,
+    allow_three_note_chords: bool = False,
 ) -> dict[str, Any]:
     """Generate a three-lane chart from an audio waveform.
 
@@ -1037,7 +1042,10 @@ def make_chart(
         if holds:
             apply_holds(selected, difficulty)
         if chords:
-            selected = _add_chords(selected, _lane_preferences(selected), level)
+            selected = _add_chords(
+                selected, _lane_preferences(selected), level,
+                allow_three_note_chords=allow_three_note_chords,
+            )
 
     duration = features.duration
     offset_seconds = float(offset_ms) / 1000.0
@@ -1074,7 +1082,11 @@ def make_chart(
             "analysis_passes": 3,
             "onset_method": "HPSS harmonic/percussive + multi-resolution SuperFlux + beat-grid recovery",
             "lane_patterning": "4/6/8-note streams, repeated three-note arpeggio cycles, alternating rolls and melodic staircases",
-            "chord_method": "multi-band doubles with rare evidence-gated full-lane accents",
+            "chord_method": (
+                "multi-band doubles with optional evidence-gated full-lane accents"
+                if allow_three_note_chords else "multi-band doubles; full-lane accents disabled"
+            ),
+            "three_note_chords_enabled": bool(allow_three_note_chords),
             "lane_evidence": "percussive and harmonic spectral roles with harmonic chroma cycle matching",
             "harmonic_percussive_separation": True,
             "section_activity": "local RMS and percussive attack density",

@@ -2,7 +2,7 @@ name: Python checks
 
 on:
   push:
-    branches: [main, "feature/**"]
+    branches: [main, "feature/**", "experiment/beat-this-demucs-6s"]
   pull_request:
     branches: [main]
 

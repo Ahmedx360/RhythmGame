@@ -13,13 +13,14 @@ from chart_generator import LANES, make_chart
 st.set_page_config(page_title="RhythmGame Chart Lab", page_icon="🎵", layout="wide")
 st.title("🎵 RhythmGame — MP3 Chart Lab")
 st.write(
-    "Turn a song into a multi-pass, beat-aware three-lane tapping chart. "
+    "Turn a song into a harmonic/percussive-aware, beat-aligned three-lane chart. "
     "The result is editable/exportable data, not a final hand-authored chart."
 )
 st.info(
-    "Best results: clear drums and a steady pulse. Automatic beat/onset "
-    "detection is an assistive draft; listen and adjust the chart before "
-    "using it in a game."
+    "The analyzer separates transient percussion from sustained guitar and "
+    "melodic energy, then tracks local rhythmic activity and longer note "
+    "phrases. It is still an assistive draft: listen and adjust the chart "
+    "before using it in a game."
 )
 
 uploaded = st.file_uploader(
@@ -73,7 +74,7 @@ if uploaded:
 
     if st.button("Analyze song and generate chart", type="primary"):
         try:
-            with st.spinner("Analyzing multi-resolution attacks, tempo, groove and song sections…"):
+            with st.spinner("Separating percussion and sustained instruments, then analyzing attacks, tempo, groove and phrases…"):
                 audio, sample_rate = load_uploaded_audio(uploaded)
                 bpm_override = (
                     float(bpm_override_text) if bpm_override_text.strip() else None

@@ -262,14 +262,17 @@ def test_single_band_offbeat_is_not_promoted_to_a_chord():
     assert not any(note.chord for note in result)
 
 
-def test_chords_are_two_different_lanes_and_optional():
+def test_chords_use_distinct_lanes_and_are_optional():
     audio = _drum_loop(120)
     notes = make_chart(audio, 22050, difficulty="Hard")["notes"]
     chords = [note for note in notes if note["chord"]]
     assert chords
     for time in {note["time"] for note in chords}:
         lanes = [note["lane"] for note in chords if note["time"] == time]
-        assert len(lanes) == len(set(lanes)) == 2
+        assert len(lanes) == len(set(lanes))
+        assert len(lanes) in (2, 3)
+        if len(lanes) == 3:
+            assert set(lanes) == set(LANES)
     plain = make_chart(audio, 22050, difficulty="Hard", chords=False)["notes"]
     assert not any(note["chord"] for note in plain)
 

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import datetime
 import os
 import subprocess
 import sys
@@ -20,6 +21,23 @@ from rhythm_analysis import StemEvidence, analyze_stem
 
 MODEL_ID = "demucs-htdemucs_6s-beat-this-final0-v1"
 STEM_ROLES = ("bass", "guitar", "drums")
+
+
+def _log_path() -> Path:
+    root = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / ".cache"))
+    return root / "RhythmGame" / "logs" / "ai-analysis.log"
+
+
+def _log(message: str) -> None:
+    """Append diagnostics without interrupting chart generation if logging fails."""
+    try:
+        path = _log_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+        with path.open("a", encoding="utf-8") as stream:
+            stream.write(f"[{stamp}] {message.rstrip()}\\n")
+    except OSError:
+        pass
 
 
 @dataclass
@@ -109,6 +127,7 @@ def _worker_path() -> Path:
 
 def _run_sidecar(source_path: Path, report: Callable[[str], None]) -> AdvancedAnalysis:
     python, worker = _sidecar_python(), _worker_path()
+    _log(f"AI sidecar requested; source={source_path}")
     if python is None or not worker.is_file():
         return AdvancedAnalysis.empty("optional AI runtime not installed; using original analyzer")
     with tempfile.TemporaryDirectory(prefix="rhythmgame-ai-") as folder:
@@ -120,6 +139,11 @@ def _run_sidecar(source_path: Path, report: Callable[[str], None]) -> AdvancedAn
             text=True,
             check=False,
         )
+        _log(f"AI worker exit_code={completed.returncode}; output_exists={output.is_file()}")
+        if completed.stdout.strip():
+            _log("AI worker stdout:\\n" + completed.stdout.strip())
+        if completed.stderr.strip():
+            _log("AI worker stderr:\\n" + completed.stderr.strip())
         if completed.returncode != 0 or not output.is_file():
             detail = (completed.stderr or completed.stdout or "AI worker failed").strip()
             return AdvancedAnalysis.empty(
@@ -157,22 +181,31 @@ def run_advanced_analysis_local(
 ) -> AdvancedAnalysis:
     """Run Demucs and Beat This sequentially, then cache successful results."""
     y = np.asarray(audio, dtype=np.float32).reshape(-1)
+    _log(f"Analysis started; source={source_path}; sample_rate={sr}; samples={len(y)}; duration={len(y)/sr:.2f}s")
     cache_file = _cache_path(y, sr)
     if cache_file.is_file():
         try:
             cached = load_analysis(cache_file)
             if cached.stem_evidence or cached.beat_times is not None:
                 report("Loaded cached Demucs/Beat This! analysis.")
+                _log(f"Cache hit; beat_count={0 if cached.beat_times is None else len(cached.beat_times)}; stems={sorted(cached.stem_evidence)}; backends={cached.backends}")
                 return cached
         except Exception:
             cache_file.unlink(missing_ok=True)
 
     try:
         import torch
-    except Exception:
+    except Exception as exc:
+        _log(f"PyTorch import failed: {type(exc).__name__}: {exc}")
         return AdvancedAnalysis.empty("PyTorch not installed; using original analyzer")
 
     initial_device = "cuda" if torch.cuda.is_available() else "cpu"
+    _log(f"PyTorch={getattr(torch, '__version__', 'unknown')}; CUDA available={torch.cuda.is_available()}; device={initial_device}")
+    if initial_device == "cuda":
+        try:
+            _log(f"CUDA device={torch.cuda.get_device_name(0)}; CUDA runtime={torch.version.cuda}")
+        except Exception as exc:
+            _log(f"CUDA device query failed: {type(exc).__name__}: {exc}")
     backends = {
         "beat_tracker": "built-in tempo and phase tracker",
         "source_separation": "built-in HPSS",
@@ -212,9 +245,15 @@ def run_advanced_analysis_local(
                     "--overlap", "0.10", "--float32",
                     "-o", str(attempt_root), str(Path(source_path)),
                 ]
+                _log(f"Demucs command device={attempt_device}; segment={segment}; command={command}")
                 completed = subprocess.run(
                     command, capture_output=True, text=True, check=False
                 )
+                _log(f"Demucs device={attempt_device} exit_code={completed.returncode}")
+                if completed.stdout.strip():
+                    _log(f"Demucs {attempt_device} stdout:\\n{completed.stdout.strip()}")
+                if completed.stderr.strip():
+                    _log(f"Demucs {attempt_device} stderr:\\n{completed.stderr.strip()}")
                 if completed.returncode == 0:
                     output_root = attempt_root
                     demucs_device = attempt_device.upper()
@@ -245,8 +284,10 @@ def run_advanced_analysis_local(
                     backends["source_separation"] = "Demucs htdemucs_6s"
                     backends["device"] = demucs_device
             if not stems:
+                _log("Demucs produced no usable stems; retaining built-in HPSS.")
                 report("Demucs stems unavailable; retaining original HPSS evidence.")
     except Exception as exc:
+        _log(f"Demucs exception: {type(exc).__name__}: {exc}")
         report(f"Demucs unavailable ({exc}); retaining original HPSS evidence.")
 
     # Beat This runs only after Demucs exits, so their GPU allocations do not overlap.
@@ -276,6 +317,7 @@ def run_advanced_analysis_local(
         beat_times = beat_times[np.isfinite(beat_times)]
         downbeat_times = downbeat_times[np.isfinite(downbeat_times)]
         if len(beat_times) >= 8:
+            _log(f"Beat This succeeded on {beat_device}; beats={len(beat_times)}; downbeats={len(downbeat_times)}")
             backends["beat_tracker"] = f"Beat This! ({beat_device.upper()})"
             if beat_device == "cpu":
                 backends["device"] = "CPU"
@@ -286,6 +328,7 @@ def run_advanced_analysis_local(
     except Exception as exc:
         beat_times = None
         downbeat_times = None
+        _log(f"Beat This exception: {type(exc).__name__}: {exc}")
         report(f"Beat This! unavailable ({exc}); using original tempo/phase tracker.")
 
     backends["status"] = (
@@ -293,6 +336,7 @@ def run_advanced_analysis_local(
         if stems or beat_times is not None
         else "AI models unavailable; original analyzer used."
     )
+    _log(f"Analysis finished; stems={sorted(stems)}; beat_count={0 if beat_times is None else len(beat_times)}; downbeat_count={0 if downbeat_times is None else len(downbeat_times)}; backends={backends}")
     result = AdvancedAnalysis(
         beat_times=beat_times,
         downbeat_times=downbeat_times,

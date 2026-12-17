@@ -200,8 +200,11 @@ def test_full_lane_chord_requires_three_band_evidence():
     assert {entry.lane for entry in default_result} == {0, 1}
     assert all(entry.chord for entry in default_result)
 
+    # _add_chords marks the input candidate as part of a chord; use a fresh
+    # candidate for the independent three-finger-mode check.
+    three_finger_note = Candidate(**{**note.__dict__, "chord": False})
     three_finger_result = _add_chords(
-        [note], np.full((1, 3), 1.0 / 3.0), LEVELS["Hard"],
+        [three_finger_note], np.full((1, 3), 1.0 / 3.0), LEVELS["Hard"],
         allow_three_note_chords=True,
     )
     assert len(three_finger_result) == 3

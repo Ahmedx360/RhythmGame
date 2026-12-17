@@ -755,7 +755,7 @@ def _assign_lanes(notes: list[Candidate], groups: dict[int, int], level: Level) 
     best: tuple[float, list[int]] | None = None
     indices = np.arange(len(notes))
 
-    for attempt in range(32):
+    for attempt in range(24):
         lanes = _repeat_patterns(
             notes,
             _best_path(times, preference, level, bias),
@@ -774,7 +774,7 @@ def _assign_lanes(notes: list[Candidate], groups: dict[int, int], level: Level) 
             best = (objective, lanes)
         if spread <= 0.18:
             break
-        bias += 2.0 / (attempt + 4) * (share - 1 / 3)
+        bias += 1.8 / (attempt + 4) * (share - 1 / 3)
 
     for note, lane in zip(notes, best[1]):
         note.lane = lane

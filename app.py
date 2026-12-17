@@ -71,7 +71,12 @@ if uploaded:
         chords = c6.checkbox(
             "Two-note chords on big accents",
             value=True,
-            help="Normal and above.",
+            help="Playable with two thumbs.",
+        )
+        three_note_chords = c6.checkbox(
+            "Allow 3-note chords (3-finger mode)",
+            value=False,
+            help="Off by default for two-thumb play; enable for simultaneous three-lane hits.",
         )
 
     if st.button("Analyze song and generate chart", type="primary"):
@@ -93,6 +98,7 @@ if uploaded:
                         downbeat_times=advanced.downbeat_times,
                         stem_evidence=advanced.stem_evidence,
                         analysis_backends=advanced.backends,
+                        allow_three_note_chords=three_note_chords,
                     )
                     st.session_state["chart"] = chart
                     st.session_state["audio_name"] = uploaded.name

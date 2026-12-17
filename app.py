@@ -31,7 +31,7 @@ if uploaded:
     st.audio(uploaded)
     with st.expander("Chart generation settings", expanded=True):
         c1, c2, c3 = st.columns(3)
-        difficulty = c1.selectbox("Difficulty", ["Easy", "Normal", "Hard"], index=1)
+        difficulty = c1.selectbox("Difficulty", ["Easy", "Normal", "Hard", "Very Hard"], index=1)
         subdivisions = c2.selectbox(
             "Finest grid per beat",
             [1, 2, 4],
@@ -69,7 +69,7 @@ if uploaded:
         chords = c6.checkbox(
             "Two-note chords on big accents",
             value=True,
-            help="Normal and Hard only.",
+            help="Normal and above.",
         )
 
     if st.button("Analyze song and generate chart", type="primary"):

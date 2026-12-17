@@ -21,7 +21,7 @@ from gamepad import Gamepads
 from visuals import Visuals
 
 AUDIO_TYPES = (".mp3", ".wav", ".ogg", ".flac")
-DIFFICULTIES = ("Easy", "Normal", "Hard")
+DIFFICULTIES = ("Easy", "Normal", "Hard", "Very Hard")
 NOTE_AMOUNTS = (("Fewer", 0.75), ("Normal", 0.52), ("More", 0.30))
 
 

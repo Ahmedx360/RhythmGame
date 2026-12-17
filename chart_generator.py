@@ -28,7 +28,8 @@ class Level:
 LEVELS = {
     "Easy": Level(1.4, 0.34, 2, 0.60, 0.0),
     "Normal": Level(2.6, 0.22, 2, 0.34, 0.25),
-    "Hard": Level(6.2, 0.09, 4, 0.17, 1.60),
+    "Hard": Level(5.0, 0.09, 4, 0.17, 1.60),
+    "Very Hard": Level(6.2, 0.09, 4, 0.17, 1.60),
 }
 
 
@@ -460,7 +461,7 @@ def _pattern_preferences(
     if len(notes) < 4:
         return result
 
-    max_gap = 0.34 if level is LEVELS["Hard"] else 0.58
+    max_gap = 0.34 if level.steps_per_beat >= 4 else 0.58
     for start in range(len(notes) - 3):
         group = notes[start:start + 4]
         gaps = np.diff([note.time for note in group])
@@ -540,7 +541,7 @@ def _pattern_preferences(
                 bonus = 0.78
 
         # Fallback for rapid, evenly spaced figures with unreliable timbre/pitch.
-        if targets is None and level is LEVELS["Hard"] and float(np.mean(gaps)) <= 0.17:
+        if targets is None and level.steps_per_beat >= 4 and float(np.mean(gaps)) <= 0.17:
             other_lane = 2 if dominant_role == 0 else 0
             targets = [dominant_role, other_lane, dominant_role, other_lane]
             bonus = 0.52
@@ -557,7 +558,7 @@ def _pattern_preferences(
     for width in (6, 8):
         if len(notes) < width:
             continue
-        max_gap = 0.42 if level is LEVELS["Hard"] else 0.68
+        max_gap = 0.42 if level.steps_per_beat >= 4 else 0.68
         for start in range(len(notes) - width + 1):
             group = notes[start:start + width]
             gaps = np.diff([note.time for note in group])
@@ -642,7 +643,7 @@ def _pattern_preferences(
         gaps = np.diff([note.time for note in group])
         if (
             np.any(gaps <= 0)
-            or float(gaps.max()) > (0.42 if level is LEVELS["Hard"] else 0.68)
+            or float(gaps.max()) > (0.42 if level.steps_per_beat >= 4 else 0.68)
             or float(np.std(gaps) / max(np.mean(gaps), 1e-9)) > 0.32
         ):
             continue

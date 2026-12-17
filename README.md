@@ -79,16 +79,17 @@ The Python checks workflow compiles the Python files and runs the automated test
 4. Estimate tempo from low/mid periodicity, then build a beat map that follows slow tempo drift. Detect swing and, assuming 4/4, the first beat of the bar.
 5. First detect clear audio attacks; then make a second, beat-informed pass to recover quieter attacks near plausible subdivisions. Require local novelty and frequency-band confirmation to avoid filling empty beats with noise.
 6. Select notes using local intensity, beat accents and syncopation. Similar bars retain a recognizable motif, but stronger new accents can change the pattern instead of forcing exact repetition.
-7. For swung Hard sections, analyze a mixed grid containing both sixteenths and triplets rather than switching the entire bar to triplets.
+7. For swung Hard and Very Hard sections, analyze a mixed grid containing both sixteenths and triplets rather than switching the entire bar to triplets.
 8. Choose lanes using separate percussive and harmonic roles. Phrase logic recognizes same-lane rolls, alternating streams, melodic staircases, six/eight-note runs and repeated three-note arpeggio cycles confirmed by harmonic chroma.
 9. Add two-note chords on strong downbeats and syncopated offbeats when multiple frequency bands support a layered accent. Rare three-lane chords require strong evidence across all three bands on a downbeat.
-10. Turn sustained harmonic sounds into hold notes (duration in seconds, 0 for a tap). Easy plays nothing else during a hold; Normal and Hard allow a few notes in the other lanes.
+10. Turn sustained harmonic sounds into hold notes (duration in seconds, 0 for a tap). Easy plays nothing else during a hold; Normal, Hard and Very Hard allow a few notes in the other lanes.
 
 | Difficulty | Target notes/second | Finest rhythm |
 |---|---:|---|
 | Easy | about 1.4 | eighths |
 | Normal | about 2.6 | eighths |
-| Hard | about 6.2 | sixteenths |
+| Hard | about 5.0 | sixteenths |
+| Very Hard | about 6.2 | sixteenths |
 
 Sparse music yields fewer notes than the target. The analyzer separates harmonic and percussive energy, but it does not identify instruments semantically; dense distorted mixes can still confuse melodic-pitch estimates. Tempo can come out at half or double speed, so use the BPM override when needed. Deep analysis runs locally on the PC and takes longer than a basic onset pass.
 

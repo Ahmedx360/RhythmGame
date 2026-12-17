@@ -39,6 +39,9 @@ def test_settings_change_the_generator_options(app, tmp_path):
     app.command("down")
     app.command("select")
     assert app.options()["difficulty"] == "Hard"
+    app.command("up")
+    app.command("right")
+    assert app.options()["difficulty"] == "Very Hard"
     assert app.options()["holds"] is False
     app.bpm = "900"
     with pytest.raises(ValueError):

@@ -9,6 +9,14 @@ from chart_generator import (
 )
 
 
+def test_hard_and_very_hard_have_separate_note_rate_targets():
+    assert LEVELS["Hard"].notes_per_second == pytest.approx(5.0)
+    assert LEVELS["Very Hard"].notes_per_second == pytest.approx(6.2)
+    assert LEVELS["Hard"].min_gap == LEVELS["Very Hard"].min_gap
+    assert LEVELS["Hard"].steps_per_beat == LEVELS["Very Hard"].steps_per_beat == 4
+
+
+
 def _rhythmic_audio(sample_rate: int = 22050, duration: float = 8.0) -> np.ndarray:
     """Build short pitched transients on a steady half-second pulse."""
     audio = np.zeros(int(sample_rate * duration), dtype=np.float32)
@@ -51,6 +59,21 @@ def test_rising_melody_gets_a_staircase_lane_shape_even_with_midrange_bias():
     preference = np.tile([0.01, 0.98, 0.01], (4, 1))
     shaped = _pattern_preferences(notes, preference, LEVELS["Hard"])
     assert np.argmax(shaped, axis=1).tolist() == [0, 1, 2, 1]
+
+
+def test_very_hard_keeps_hard_phrase_timing_rules():
+    notes = [_pattern_note(i, 0.5, band=1) for i in range(4)]
+    for i, note in enumerate(notes):
+        note.time = i * 0.40
+    preference = np.tile([0.80, 0.10, 0.10], (4, 1))
+
+    hard = _pattern_preferences(notes, preference, LEVELS["Hard"])
+    very_hard = _pattern_preferences(notes, preference, LEVELS["Very Hard"])
+    normal = _pattern_preferences(notes, preference, LEVELS["Normal"])
+
+    assert np.argmax(hard, axis=1).tolist() == [0, 0, 0, 0]
+    assert np.argmax(very_hard, axis=1).tolist() == [0, 0, 0, 0]
+    assert np.argmax(normal, axis=1).tolist() == [1, 1, 1, 1]
 
 
 def test_alternating_melody_gets_an_edge_trill_shape():
@@ -197,6 +220,12 @@ def test_generates_versioned_three_lane_chart():
     )
 
 
+def test_very_hard_is_an_available_generator_difficulty():
+    chart = make_chart(_rhythmic_audio(duration=4.0), 22050, difficulty="Very Hard")
+    assert chart["metadata"]["difficulty"] == "Very Hard"
+    assert chart["metadata"]["note_count"] == len(chart["notes"])
+
+
 def test_rejects_unsupported_subdivision():
     with pytest.raises(ValueError, match="Subdivisions"):
         make_chart(_rhythmic_audio(), 22050, subdivisions=3)
@@ -243,7 +272,7 @@ def test_difficulties_are_clearly_different():
     audio = _drum_loop(120)
     counts = {
         level: make_chart(audio, 22050, difficulty=level, chords=False)["metadata"]["note_count"]
-        for level in ("Easy", "Normal", "Hard")
+        for level in ("Easy", "Normal", "Hard", "Very Hard")
     }
     assert counts["Easy"] < 0.8 * counts["Normal"]
     # The hard chart cannot exceed the number of real candidate attacks;

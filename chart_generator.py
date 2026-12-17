@@ -28,7 +28,7 @@ class Level:
 LEVELS = {
     "Easy": Level(1.4, 0.34, 2, 0.60, 0.0),
     "Normal": Level(2.6, 0.22, 2, 0.34, 0.25),
-    "Hard": Level(4.6, 0.11, 4, 0.22, 1.35),
+    "Hard": Level(5.0, 0.11, 4, 0.20, 1.60),
 }
 
 
@@ -47,6 +47,7 @@ class Candidate:
     chord: bool = field(default=False)
     hold_end: float | None = None  # where the sound stops, if it sustains
     hold: float = 0.0              # seconds the player keeps the lane pressed
+    harmonic_bands: np.ndarray | None = None
 
 
 def _window_max(features: Features, values: np.ndarray, time: float,
@@ -228,6 +229,12 @@ def _candidates(features: Features, beats: np.ndarray, downbeat: int,
             strength=strength,
             bands=_window_max(features, features.bands, time, 0.02),
             pitch=float(_window_max(features, features.pitch, time + 0.05, 0.02)),
+            harmonic_bands=_window_max(
+                features,
+                features.harmonic_bands if features.harmonic_bands is not None else features.bands,
+                time,
+                0.02,
+            ),
         )
         key = (bar, slot)
         if key not in best or strength > best[key].strength:
@@ -291,6 +298,12 @@ def _select(features: Features, candidates: list[Candidate], groups: dict[int, i
     if not candidates:
         return []
     typical_loudness = float(np.percentile(features.rms, 70)) or 1.0
+    activity_curve = (
+        features.percussive_onset
+        if features.percussive_onset is not None
+        else features.onset
+    )
+    typical_activity = max(float(np.percentile(activity_curve, 75)), 1e-6)
     by_bar: dict[int, list[Candidate]] = {}
     for c in candidates:
         by_bar.setdefault(c.bar, []).append(c)
@@ -305,7 +318,20 @@ def _select(features: Features, candidates: list[Candidate], groups: dict[int, i
         span = max((end - start) * (len(members) + 1) / len(members), 0.5)
         inside = (features.times >= start) & (features.times <= start + span)
         loudness = float(features.rms[inside].mean()) if inside.any() else 0.0
-        intensity = float(np.clip((loudness / typical_loudness) ** 0.5, 0.6, 1.2))
+        attack_activity = (
+            float(np.percentile(activity_curve[inside], 80))
+            if inside.any() else 0.0
+        )
+        loudness_factor = max(loudness / typical_loudness, 0.05) ** 0.5
+        attack_factor = max(attack_activity / typical_activity, 0.05) ** 0.5
+        # Heavy, compressed mixes may have nearly constant RMS even when the
+        # drums/riff become much busier. Let transient activity raise the note
+        # budget locally instead of relying on loudness alone.
+        intensity = float(np.clip(
+            0.68 * loudness_factor + 0.32 * attack_factor,
+            0.55,
+            1.30,
+        ))
         carry += level.notes_per_second * rate_scale * intensity * span
         budget = int(round(carry))
 
@@ -341,11 +367,18 @@ def _select(features: Features, candidates: list[Candidate], groups: dict[int, i
 
 
 def _lane_preferences(notes: list[Candidate]) -> np.ndarray:
-    """How well each lane suits each note, from drum band and melodic movement."""
+    """Combine transient instrument roles with harmonic/melodic evidence."""
     raw = np.stack([c.bands for c in notes])
-    # Compare each band with its own typical level, not with the other bands.
-    scale = np.maximum(np.percentile(raw, 80, axis=0), 1e-6)
-    relative = (raw / scale) ** 2
+    harmonic = np.stack([
+        c.harmonic_bands if c.harmonic_bands is not None else c.bands
+        for c in notes
+    ])
+    # Normalize each frequency band against its own typical song-level activity.
+    attack_scale = np.maximum(np.percentile(raw, 80, axis=0), 1e-6)
+    harmonic_scale = np.maximum(np.percentile(harmonic, 80, axis=0), 1e-6)
+    attack_roles = (raw / attack_scale) ** 2
+    harmonic_roles = (harmonic / harmonic_scale) ** 2
+    relative = 0.72 * attack_roles + 0.28 * harmonic_roles
     preference = relative / np.maximum(relative.sum(axis=1, keepdims=True), 1e-9)
 
     previous_pitch = notes[0].pitch
@@ -390,7 +423,15 @@ def _pattern_preferences(
             continue
 
         bands = np.maximum(
-            np.stack([np.asarray(note.bands, dtype=np.float64) for note in group]),
+            np.stack([
+                0.68 * np.asarray(note.bands, dtype=np.float64)
+                + 0.32 * np.asarray(
+                    note.harmonic_bands
+                    if note.harmonic_bands is not None else note.bands,
+                    dtype=np.float64,
+                )
+                for note in group
+            ]),
             1e-7,
         )
         profiles = bands / np.maximum(np.linalg.norm(bands, axis=1, keepdims=True), 1e-9)
@@ -458,6 +499,88 @@ def _pattern_preferences(
                 row = result[start + offset]
                 row *= 1.0 - bonus
                 row[lane] += bonus
+
+    # Longer 6/8-note phrases catch guitar runs and drum rolls that do not
+    # fit neatly into a single four-note window. Only coherent, nearly even
+    # runs receive this phrase-level bias.
+    for width in (6, 8):
+        if len(notes) < width:
+            continue
+        max_gap = 0.42 if level is LEVELS["Hard"] else 0.68
+        for start in range(len(notes) - width + 1):
+            group = notes[start:start + width]
+            gaps = np.diff([note.time for note in group])
+            if (
+                np.any(gaps <= 0)
+                or float(gaps.max()) > max_gap
+                or float(np.std(gaps) / max(np.mean(gaps), 1e-9)) > 0.32
+            ):
+                continue
+
+            bands = np.maximum(
+                np.stack([
+                    0.68 * np.asarray(note.bands, dtype=np.float64)
+                    + 0.32 * np.asarray(
+                        note.harmonic_bands
+                        if note.harmonic_bands is not None else note.bands,
+                        dtype=np.float64,
+                    )
+                    for note in group
+                ]),
+                1e-7,
+            )
+            profiles = bands / np.maximum(
+                np.linalg.norm(bands, axis=1, keepdims=True), 1e-9
+            )
+            profile_consistency = float(np.mean([
+                profiles[i] @ profiles[i + 1] for i in range(width - 1)
+            ]))
+            roles = [int(np.argmax(row)) for row in bands]
+            role_counts = np.bincount(roles, minlength=3)
+            dominant_role = int(np.argmax(role_counts))
+            pitches = np.asarray([note.pitch for note in group], dtype=np.float64)
+            movement = np.diff(pitches)
+            pitch_range = float(np.ptp(pitches))
+
+            targets: list[int] | None = None
+            bonus = 0.0
+            stable_stream = (
+                role_counts[dominant_role] >= int(np.ceil(width * 0.75))
+                and profile_consistency >= 0.68
+                and pitch_range <= 0.72
+            )
+            monotonic_run = (
+                (np.all(movement > 0.08) or np.all(movement < -0.08))
+                and pitch_range >= 0.32
+            )
+            alternating_run = (
+                np.all(movement[:-1] * movement[1:] < 0)
+                and float(np.min(np.abs(movement))) >= 0.06
+                and pitch_range >= 0.14
+            )
+            alternating_roles = (
+                len(set(roles[:2])) == 2
+                and all(roles[i] == roles[i % 2] for i in range(width))
+            )
+
+            if stable_stream and not monotonic_run and not alternating_run:
+                targets, bonus = [dominant_role] * width, 0.48
+            elif monotonic_run:
+                contour = [0, 1, 2, 1] if np.all(movement > 0) else [2, 1, 0, 1]
+                targets, bonus = [contour[i % 4] for i in range(width)], 0.44
+            elif alternating_run:
+                start_lane = 0 if movement[0] > 0 else 2
+                targets = [start_lane if i % 2 == 0 else 2 - start_lane
+                           for i in range(width)]
+                bonus = 0.44
+            elif alternating_roles and profile_consistency >= 0.58:
+                targets, bonus = roles, 0.42
+
+            if targets is not None:
+                for offset, lane in enumerate(targets):
+                    row = result[start + offset]
+                    row *= 1.0 - bonus
+                    row[lane] += bonus
 
     return result / np.maximum(result.sum(axis=1, keepdims=True), 1e-9)
 
@@ -559,11 +682,11 @@ def _assign_lanes(notes: list[Candidate], groups: dict[int, int], level: Level) 
         note.lane = lane
 
 def _add_chords(notes: list[Candidate], preference: np.ndarray, level: Level) -> list[Candidate]:
-    """Add doubles on strong accents and layered offbeats.
+    """Add layered doubles and rare full-lane accents when the spectrum agrees.
 
-    Downbeat accents can stand alone as chord evidence. Offbeat chords require
-    a corroborating second frequency band, so the generator follows stacked
-    instruments and syncopated accents rather than blindly doubling notes.
+    Two-lane chords need a strong accent or a second active band. A three-lane
+    chord is reserved for a strong downbeat with evidence across all three
+    frequency bands, avoiding arbitrary triples on ordinary notes.
     """
     if not notes or level.chords_per_bar <= 0:
         return notes
@@ -578,19 +701,31 @@ def _add_chords(notes: list[Candidate], preference: np.ndarray, level: Level) ->
     )
 
     extra: list[Candidate] = []
+    used_budget = 0
     for i in order:
-        if len(extra) >= budget:
+        if used_budget >= budget:
             break
         note = notes[i]
         if note.chord:
             continue
+
         band_levels = np.sort(raw[i])
         strongest = float(band_levels[-1])
         second = float(band_levels[-2])
+        weakest = float(band_levels[0])
         layered = strongest > 0.0 and second >= max(0.24, 0.38 * strongest)
         on_downbeat = note.slot % 12 == 0
         rhythmic_subdivision = note.slot % 6 == 0 or note.slot % 12 in (4, 8)
 
+        # All three instrument bands must contribute to a full chord. This
+        # mirrors the rare broad accents in the reference gameplay, not a
+        # blanket conversion of every loud note into a triple.
+        full_lane_accent = (
+            on_downbeat
+            and note.strength >= 0.78
+            and weakest >= max(0.42, 0.46 * strongest)
+            and second >= max(0.50, 0.58 * strongest)
+        )
         if on_downbeat:
             if note.strength < 0.62:
                 continue
@@ -608,10 +743,20 @@ def _add_chords(notes: list[Candidate], preference: np.ndarray, level: Level) ->
         ):
             continue
 
+        needed = 2 if full_lane_accent else 1
+        if used_budget + needed > budget:
+            full_lane_accent = False
+            needed = 1
+
         free = [lane for lane in range(3) if lane != note.lane]
         partner = max(free, key=lambda lane: preference[i, lane])
         extra.append(Candidate(**{**note.__dict__, "lane": partner, "chord": True}))
         note.chord = True
+
+        if full_lane_accent and needed == 2:
+            third = next(lane for lane in free if lane != partner)
+            extra.append(Candidate(**{**note.__dict__, "lane": third, "chord": True}))
+        used_budget += needed
 
     return sorted(
         notes + extra,
@@ -737,11 +882,13 @@ def make_chart(
             "lane_count": 3,
             "note_count": len(notes),
             "hold_count": sum(1 for n in notes if n["duration"] > 0),
-            "analysis_passes": 2,
-            "onset_method": "multi-resolution SuperFlux + beat-grid recovery",
-            "lane_patterning": "same-lane streams, alternating fills, melodic contours and timbre responses",
-            "chord_method": "multi-band evidence with syncopated chord support",
-            "generator": "RhythmGame music-phrase pattern v6",
+            "analysis_passes": 3,
+            "onset_method": "HPSS harmonic/percussive + multi-resolution SuperFlux + beat-grid recovery",
+            "lane_patterning": "4/6/8-note streams, alternating rolls, melodic staircases and timbre responses",
+            "chord_method": "multi-band doubles with rare evidence-gated full-lane accents",
+            "harmonic_percussive_separation": True,
+            "section_activity": "local RMS and percussive attack density",
+            "generator": "RhythmGame music-phrase pattern v7",
         },
         "notes": notes,
     }

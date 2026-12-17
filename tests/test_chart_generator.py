@@ -193,12 +193,19 @@ def test_full_lane_chord_requires_three_band_evidence():
     note.strength = 1.0
     note.lane = 1
     note.bands = np.array([1.0, 1.0, 1.0], dtype=np.float32)
-    result = _add_chords(
+    default_result = _add_chords(
         [note], np.full((1, 3), 1.0 / 3.0), LEVELS["Hard"]
     )
-    assert len(result) == 3
-    assert {entry.lane for entry in result} == {0, 1, 2}
-    assert all(entry.chord for entry in result)
+    assert len(default_result) == 2
+    assert {entry.lane for entry in default_result} == {0, 1}
+    assert all(entry.chord for entry in default_result)
+
+    three_finger_result = _add_chords(
+        [note], np.full((1, 3), 1.0 / 3.0), LEVELS["Hard"],
+        allow_three_note_chords=True,
+    )
+    assert len(three_finger_result) == 3
+    assert {entry.lane for entry in three_finger_result} == {0, 1, 2}
 
 
 def test_rejects_audio_shorter_than_two_seconds():
@@ -377,10 +384,16 @@ def test_chords_use_distinct_lanes_and_are_optional():
     assert chords
     for time in {note["time"] for note in chords}:
         lanes = [note["lane"] for note in chords if note["time"] == time]
-        assert len(lanes) == len(set(lanes))
-        assert len(lanes) in (2, 3)
-        if len(lanes) == 3:
-            assert set(lanes) == set(LANES)
+        assert len(lanes) == len(set(lanes)) == 2
+
+    three_finger_notes = make_chart(
+        audio, 22050, difficulty="Hard", allow_three_note_chords=True
+    )["notes"]
+    three_finger_chords = [note for note in three_finger_notes if note["chord"]]
+    assert any(
+        len([note for note in three_finger_chords if note["time"] == time]) == 3
+        for time in {note["time"] for note in three_finger_chords}
+    )
     plain = make_chart(audio, 22050, difficulty="Hard", chords=False)["notes"]
     assert not any(note["chord"] for note in plain)
 

@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/mp3-chart-generator
+      - feature/youtube-video-streaming
   workflow_dispatch:
 
 permissions:

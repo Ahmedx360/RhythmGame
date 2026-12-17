@@ -24,7 +24,7 @@ if ($LASTEXITCODE -ne 0) { throw "Could not update pip." }
 # multi-gigabyte CUDA wheels again when repairing/updating the AI sidecar.
 $TorchReady = $false
 try {
-    & $Python -c "import torch, torchaudio; assert torch.cuda.is_available(); print(torch.__version__, torchaudio.__version__)" | Out-Host
+    & $Python -c "import torch; assert torch.cuda.is_available(); print(torch.__version__)" | Out-Host
     if ($LASTEXITCODE -eq 0) { $TorchReady = $true }
 } catch {
     $TorchReady = $false
@@ -42,7 +42,7 @@ if (-not $TorchReady) {
 & $Python -m pip install -r (Join-Path $Root "requirements-ai.txt")
 if ($LASTEXITCODE -ne 0) { throw "Could not install Demucs, TorchCodec and Beat This!." }
 
-& $Python -c "import torch, torchcodec, torchcodec_ffmpeg; torchcodec_ffmpeg.install(); import torchaudio; print('PyTorch:', torch.__version__); print('TorchCodec:', torchcodec.__version__); print('CUDA available:', torch.cuda.is_available()); print('GPU:', torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU fallback')"
+& $Python -c "import torch; import torchcodec_ffmpeg; torchcodec_ffmpeg.install(); import torchcodec; import torchaudio; print('PyTorch:', torch.__version__); print('TorchCodec:', torchcodec.__version__); print('CUDA available:', torch.cuda.is_available()); print('GPU:', torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU fallback')"
 if ($LASTEXITCODE -ne 0) { throw "Optional AI runtime did not pass its import check." }
 
 Write-Host ""

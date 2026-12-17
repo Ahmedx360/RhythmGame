@@ -370,6 +370,15 @@ def _select(features: Features, candidates: list[Candidate], groups: dict[int, i
         for c in ranked:
             if len(picked) >= max(budget, 1):
                 break
+            # Sixteenth-only positions between eighth-note anchors must have
+            # clear transient evidence. This suppresses low-confidence HPSS
+            # residue at empty subdivisions while preserving strong fast riffs.
+            if (
+                level.steps_per_beat >= 4
+                and c.slot % 6 == 3
+                and c.strength < 0.42
+            ):
+                continue
             # Off-level subdivisions (e.g. 16ths on Normal) are never charted.
             swing_slot = c.slot % 12 in (4, 8)
             if c.grid_time is not None and c.slot % finest and not swing_slot:
@@ -511,7 +520,9 @@ def _pattern_preferences(
         # Alternating spectral roles create a readable two-lane response stream.
         if targets is None:
             if roles[0] == roles[2] and roles[1] == roles[3] and roles[0] != roles[1]:
-                targets = [0 if role == roles[0] else 2 for role in roles]
+                # The three frequency roles already correspond to the three
+                # pads; do not force every two-role figure onto the outer pads.
+                targets = list(roles)
                 bonus = 0.78
 
         # Fallback for rapid, evenly spaced figures with unreliable timbre/pitch.

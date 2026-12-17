@@ -769,12 +769,12 @@ def _assign_lanes(notes: list[Candidate], groups: dict[int, int], level: Level) 
         # Musical phrase fit dominates; a small balance penalty prevents
         # unmotivated lane collapse without flattening real streams.
         underrepresented = float(np.maximum(0.16 - share, 0.0).sum())
-        objective = acoustic_cost + 0.55 * spread + 2.2 * underrepresented
+        objective = acoustic_cost + 0.55 * spread + 4.0 * underrepresented
         if best is None or objective < best[0]:
             best = (objective, lanes)
         if spread <= 0.18:
             break
-        bias += 0.85 / (attempt + 4) * (share - 1 / 3)
+        bias += 1.8 / (attempt + 4) * (share - 1 / 3)
 
     for note, lane in zip(notes, best[1]):
         note.lane = lane

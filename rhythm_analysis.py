@@ -26,12 +26,8 @@ class Features:
     rms: np.ndarray        # loudness per frame
     chroma: np.ndarray     # (12, frames)
     pitch: np.ndarray      # spectral centroid of the mid band, in octaves
-    spectrum: np.ndarray   # original magnitude up to 3 kHz, used to follow sustains
+    spectrum: np.ndarray   # harmonic magnitude up to 3 kHz, used to follow sustains
     tone_level: float      # typical loudest bin, to ignore faint ringing
-    percussive_onset: np.ndarray | None = None
-    harmonic_onset: np.ndarray | None = None
-    percussive_bands: np.ndarray | None = None
-    harmonic_bands: np.ndarray | None = None
     percussive_onset: np.ndarray | None = None
     harmonic_onset: np.ndarray | None = None
     percussive_bands: np.ndarray | None = None

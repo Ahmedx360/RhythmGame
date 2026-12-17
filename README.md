@@ -88,7 +88,7 @@ The Python checks workflow compiles the Python files and runs the automated test
 |---|---:|---|
 | Easy | about 1.4 | eighths |
 | Normal | about 2.6 | eighths |
-| Hard | about 5.6 | sixteenths |
+| Hard | about 6.2 | sixteenths |
 
 Sparse music yields fewer notes than the target. The analyzer separates harmonic and percussive energy, but it does not identify instruments semantically; dense distorted mixes can still confuse melodic-pitch estimates. Tempo can come out at half or double speed, so use the BPM override when needed. Deep analysis runs locally on the PC and takes longer than a basic onset pass.
 

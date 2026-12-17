@@ -230,10 +230,10 @@ def run_advanced_analysis_local(
         import librosa
         import soundfile as sf
 
-        # Hybrid Transformer Demucs supports up to 7.8s. GPU failure retries on CPU.
+        # Demucs' CLI parses --segment as an integer; 7s stays below the model's 7.8s limit.
         attempts = (
-            [("cuda", "7.8"), ("cpu", "7.8")]
-            if initial_device == "cuda" else [("cpu", "7.8")]
+            [("cuda", "7"), ("cpu", "7")]
+            if initial_device == "cuda" else [("cpu", "7")]
         )
         with tempfile.TemporaryDirectory(prefix="rhythmgame-demucs-") as folder:
             output_root: Path | None = None

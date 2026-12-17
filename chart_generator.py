@@ -62,7 +62,8 @@ def _window_max(features: Features, values: np.ndarray, time: float,
 
 def _window_mean(features: Features, values: np.ndarray, time: float,
                  radius: float) -> np.ndarray:
-    low = max(0, np.searchsorted(features.times, time - radius))
+    low = min(max(0, np.searchsorted(features.times, time - radius)),
+              len(features.times) - 1)
     high = max(low + 1, np.searchsorted(features.times, time + radius, side="right"))
     high = min(high, len(features.times))
     return values[..., low:high].mean(axis=-1)

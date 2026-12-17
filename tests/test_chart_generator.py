@@ -65,6 +65,39 @@ def test_alternating_instrument_bands_get_a_response_pattern():
 
 
 
+def test_harmonic_percussive_features_are_exposed_and_finite():
+    features = analyze(_rhythmic_audio(duration=3.0), 22050)
+    assert features.percussive_onset is not None
+    assert features.harmonic_onset is not None
+    assert features.percussive_bands.shape == (3, len(features.times))
+    assert features.harmonic_bands.shape == (3, len(features.times))
+    assert np.isfinite(features.percussive_onset).all()
+    assert np.isfinite(features.harmonic_onset).all()
+
+
+def test_long_stable_guitar_or_drum_roll_keeps_a_lane_stream():
+    notes = [_pattern_note(i, 0.50 + (i % 2) * 0.01, band=2) for i in range(8)]
+    shaped = _pattern_preferences(
+        notes, np.full((8, 3), 1.0 / 3.0), LEVELS["Hard"]
+    )
+    assert np.argmax(shaped, axis=1).tolist() == [2] * 8
+
+
+def test_full_lane_chord_requires_three_band_evidence():
+    note = _pattern_note(0, 0.5, band=1)
+    note.time = 0.0
+    note.slot = 0
+    note.strength = 1.0
+    note.lane = 1
+    note.bands = np.array([1.0, 1.0, 1.0], dtype=np.float32)
+    result = _add_chords(
+        [note], np.full((1, 3), 1.0 / 3.0), LEVELS["Hard"]
+    )
+    assert len(result) == 3
+    assert {entry.lane for entry in result} == {0, 1, 2}
+    assert all(entry.chord for entry in result)
+
+
 def test_rejects_audio_shorter_than_two_seconds():
     with pytest.raises(ValueError, match="two seconds"):
         make_chart(np.zeros(1000, dtype=np.float32), 22050)
@@ -89,7 +122,8 @@ def test_generates_versioned_three_lane_chart():
     assert chart["version"] == 3
     assert chart["metadata"]["bpm"] == 120.0
     assert chart["metadata"]["lane_count"] == 3
-    assert chart["metadata"]["analysis_passes"] == 2
+    assert chart["metadata"]["analysis_passes"] == 3
+    assert chart["metadata"]["harmonic_percussive_separation"] is True
     assert "multi-resolution SuperFlux" in chart["metadata"]["onset_method"]
     assert chart["metadata"]["note_count"] == len(chart["notes"])
     assert chart["notes"]

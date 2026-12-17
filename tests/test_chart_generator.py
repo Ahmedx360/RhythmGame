@@ -1,11 +1,11 @@
 import numpy as np
 import pytest
 
-from rhythm_analysis import analyze
+from rhythm_analysis import Features, analyze
 
 from chart_generator import (
     LANES, Candidate, LEVELS, _add_chords, _best_path, _grid_fractions,
-    _lane_preferences, _pattern_preferences, make_chart,
+    _lane_preferences, _pattern_preferences, _select, make_chart,
 )
 
 
@@ -65,6 +65,40 @@ def test_alternating_instrument_bands_get_a_response_pattern():
     assert np.argmax(shaped, axis=1).tolist() == [0, 2, 0, 2]
 
 
+
+
+def test_alternating_low_mid_instrument_roles_use_their_actual_lanes():
+    notes = [_pattern_note(i, 0.5, role) for i, role in enumerate([0, 1, 0, 1])]
+    shaped = _pattern_preferences(
+        notes, np.full((4, 3), 1.0 / 3.0), LEVELS["Hard"]
+    )
+    assert np.argmax(shaped, axis=1).tolist() == [0, 1, 0, 1]
+
+
+def test_weak_sixteenth_between_eighths_is_rejected_but_strong_one_survives():
+    sr = 22050
+    times = np.arange(0, 2.0, 256 / sr)
+    frames = len(times)
+    features = Features(
+        sr=sr,
+        duration=2.0,
+        times=times,
+        onset=np.ones(frames, dtype=np.float32),
+        bands=np.ones((3, frames), dtype=np.float32),
+        rms=np.ones(frames, dtype=np.float32),
+        chroma=np.ones((12, frames), dtype=np.float32),
+        pitch=np.ones(frames, dtype=np.float32),
+        spectrum=np.ones((279, frames), dtype=np.float32),
+        tone_level=1.0,
+    )
+
+    weak = _pattern_note(0, 0.5)
+    weak.time, weak.grid_time, weak.slot, weak.strength = 0.25, 0.25, 3, 0.207
+    strong = _pattern_note(0, 0.5)
+    strong.time, strong.grid_time, strong.slot, strong.strength = 0.25, 0.25, 3, 0.60
+
+    assert _select(features, [weak], {0: 0}, LEVELS["Hard"], 1.0) == []
+    assert _select(features, [strong], {0: 0}, LEVELS["Hard"], 1.0) == [strong]
 
 
 def test_harmonic_percussive_features_are_exposed_and_finite():

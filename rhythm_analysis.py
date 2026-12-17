@@ -26,8 +26,12 @@ class Features:
     rms: np.ndarray        # loudness per frame
     chroma: np.ndarray     # (12, frames)
     pitch: np.ndarray      # spectral centroid of the mid band, in octaves
-    spectrum: np.ndarray   # magnitude up to 3 kHz, used to follow sustains
+    spectrum: np.ndarray   # original magnitude up to 3 kHz, used to follow sustains
     tone_level: float      # typical loudest bin, to ignore faint ringing
+    percussive_onset: np.ndarray | None = None
+    harmonic_onset: np.ndarray | None = None
+    percussive_bands: np.ndarray | None = None
+    harmonic_bands: np.ndarray | None = None
 
     @property
     def fps(self) -> float:
@@ -69,62 +73,112 @@ def _unit_scale(values: np.ndarray) -> np.ndarray:
 
 
 def analyze(audio: np.ndarray, sr: int) -> Features:
-    """Extract multi-resolution onset, timbre and sustain features.
+    """Extract attack, harmonic, percussive, timbre and sustain features.
 
-    Pass one uses a long FFT to resolve bass and tonal changes. Pass two uses
-    a short FFT to preserve sharp attacks. Their normalized novelty curves are
-    fused, while the long-resolution spectrum remains available for pitch,
-    chroma and sustain analysis.
+    The long-resolution magnitude spectrum is decomposed with HPSS. Percussive
+    novelty emphasizes drum and pick attacks; harmonic novelty follows riff and
+    chord changes. A short FFT still preserves sharp cymbal-like transients.
+    The streams are fused rather than choosing one source, since rock/metal
+    recordings often contain attacks in both the harmonic and percussive masks.
     """
     y = np.asarray(audio, dtype=np.float32).reshape(-1)
+    if y.size == 0 or sr <= 0:
+        raise ValueError("Audio data is empty or the sample rate is invalid.")
+
     magnitude = np.abs(
         librosa.stft(y, n_fft=N_FFT, hop_length=HOP)
     ).astype(np.float32)
+
+    # Harmonic/percussive separation is performed once on the shared long FFT.
+    # It costs additional CPU and memory but is useful for dense, distorted
+    # guitar arrangements where raw broadband novelty can hide individual hits.
+    harmonic_magnitude, percussive_magnitude = librosa.decompose.hpss(
+        magnitude,
+        kernel_size=(31, 31),
+        margin=(1.0, 1.0),
+    )
+
+    long_onset, long_bands = _superflux(magnitude, sr, N_FFT)
+    harmonic_onset, harmonic_bands = _superflux(
+        harmonic_magnitude, sr, N_FFT
+    )
+    percussive_onset, percussive_bands = _superflux(
+        percussive_magnitude, sr, N_FFT
+    )
+
     short_magnitude = np.abs(
         librosa.stft(y, n_fft=SHORT_N_FFT, hop_length=HOP)
     ).astype(np.float32)
-
-    long_onset, long_bands = _superflux(magnitude, sr, N_FFT)
     short_onset, short_bands = _superflux(short_magnitude, sr, SHORT_N_FFT)
 
-    # The short window is excellent for cymbal-like attacks but can exaggerate
-    # phase/window fluctuations in steady pitched tones. Gate its contribution
-    # with actual high-band novelty; bass and midrange attacks remain anchored
-    # by the longer, more frequency-selective analysis.
     long_unit = _unit_scale(long_onset)
+    harmonic_unit = _unit_scale(harmonic_onset)
+    percussive_unit = _unit_scale(percussive_onset)
     short_unit = _unit_scale(short_onset)
+
     short_high_scale = max(float(np.percentile(short_bands[2], 95)), 1e-9)
     short_high = short_bands[2] / short_high_scale
     short_gate = np.clip(short_high, 0.0, 1.2)
-    onset = 0.82 * long_unit + 0.18 * short_unit * short_gate
 
-    long_scale = np.maximum(np.percentile(long_bands, 95, axis=1), 1e-9)
-    bands = (long_bands / long_scale[:, None]).astype(np.float32)
+    # Weight transient evidence most strongly, while retaining full-band and
+    # harmonic changes so picked guitar attacks and melodic riff changes survive.
+    onset = (
+        0.56 * percussive_unit
+        + 0.24 * long_unit
+        + 0.14 * harmonic_unit
+        + 0.06 * short_unit * short_gate
+    ).astype(np.float32)
+
+    def normalize_bands(values: np.ndarray) -> np.ndarray:
+        scale = np.maximum(np.percentile(values, 95, axis=1), 1e-9)
+        return (values / scale[:, None]).astype(np.float32)
+
+    long_normalized = normalize_bands(long_bands)
+    percussive_normalized = normalize_bands(percussive_bands)
+    harmonic_normalized = normalize_bands(harmonic_bands)
+    bands = (
+        0.58 * percussive_normalized
+        + 0.24 * long_normalized
+        + 0.18 * harmonic_normalized
+    ).astype(np.float32)
     bands[2] = (
-        0.70 * bands[2] + 0.30 * short_high
+        0.92 * bands[2] + 0.08 * short_high
     ).astype(np.float32)
 
     frequencies = librosa.fft_frequencies(sr=sr, n_fft=N_FFT)
     mid = (frequencies >= 180) & (frequencies < 2500)
-    power = magnitude[mid] ** 2
-    centroid = (frequencies[mid] @ power) / np.maximum(power.sum(axis=0), 1e-9)
+
+    # Estimate melodic movement from the harmonic mask to reduce cymbal and
+    # pick-noise influence on the lane-contour recognizer.
+    harmonic_power = harmonic_magnitude[mid] ** 2
+    centroid = (
+        frequencies[mid] @ harmonic_power
+    ) / np.maximum(harmonic_power.sum(axis=0), 1e-9)
+
     frames = magnitude.shape[1]
     spectrum = magnitude[frequencies <= 3000].copy()
+    harmonic_chroma = librosa.feature.chroma_stft(
+        S=harmonic_magnitude ** 2,
+        sr=sr,
+        n_fft=N_FFT,
+    )
     return Features(
         spectrum=spectrum,
         tone_level=float(np.percentile(spectrum.max(axis=0), 90)),
         sr=sr,
         duration=len(y) / sr,
         times=np.arange(frames) * HOP / sr - ONSET_LATENCY,
-        onset=onset.astype(np.float32),
+        onset=onset,
         bands=bands,
         rms=librosa.feature.rms(
             S=magnitude, frame_length=N_FFT, hop_length=HOP
         )[0],
-        chroma=librosa.feature.chroma_stft(
-            S=magnitude ** 2, sr=sr, n_fft=N_FFT
-        ),
+        chroma=harmonic_chroma,
         pitch=np.log2(np.maximum(centroid, 50.0)),
+        percussive_onset=percussive_unit.astype(np.float32),
+        harmonic_onset=harmonic_unit.astype(np.float32),
+        percussive_bands=percussive_normalized,
+        harmonic_bands=harmonic_normalized,
     )
 
 def _pulse(env: np.ndarray, times: np.ndarray, bpm: float) -> complex:

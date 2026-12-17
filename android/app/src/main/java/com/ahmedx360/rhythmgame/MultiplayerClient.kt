@@ -7,6 +7,8 @@ import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** Direct TCP connection from an Android player to the room creator's Windows PC. */
@@ -18,7 +20,12 @@ class MultiplayerClient(private val listener: Listener) {
     }
 
     private val closed = AtomicBoolean(false)
-    private val sendLock = Any()
+
+    // Android forbids socket writes on the UI thread, so every write is queued here.
+    // One thread also keeps messages in the order they were sent.
+    private val sender = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "RhythmGame-Multiplayer-Send").apply { isDaemon = true }
+    }
 
     @Volatile private var socket: Socket? = null
     @Volatile private var writer: BufferedWriter? = null
@@ -50,37 +57,48 @@ class MultiplayerClient(private val listener: Listener) {
             } catch (error: Exception) {
                 if (!closed.get()) listener.onDisconnected(error.message ?: "Could not connect to the room.")
             } finally {
-                closed.set(true)
-                runCatching { socket?.close() }
-                writer = null
+                disconnect()
             }
         }, "RhythmGame-Multiplayer").apply { isDaemon = true }.start()
     }
 
+    /** Queues [message]. Returns false when there is no open connection. */
     fun send(message: JSONObject): Boolean {
         val target = writer ?: return false
+        if (closed.get()) return false
+        val line = message.toString()
         return try {
-            synchronized(sendLock) {
-                target.write(message.toString())
-                target.newLine()
-                target.flush()
+            sender.execute {
+                try {
+                    target.write(line)
+                    target.newLine()
+                    target.flush()
+                } catch (_: Exception) {
+                    // Closing the socket makes the read loop report the disconnect.
+                    runCatching { socket?.close() }
+                }
             }
             true
-        } catch (_: Exception) {
+        } catch (_: RejectedExecutionException) {
             false
         }
     }
 
     fun disconnect() {
-        if (closed.compareAndSet(false, true)) {
-            runCatching {
-                synchronized(sendLock) {
-                    writer?.write(JSONObject().put("type", "leave_room").toString())
-                    writer?.newLine()
-                    writer?.flush()
+        if (!closed.compareAndSet(false, true)) return
+        val target = writer
+        if (target == null) {
+            runCatching { socket?.close() }
+        } else {
+            sender.execute {
+                runCatching {
+                    target.write(JSONObject().put("type", "leave_room").toString())
+                    target.newLine()
+                    target.flush()
                 }
+                runCatching { socket?.close() }
             }
         }
-        runCatching { socket?.close() }
+        sender.shutdown()
     }
 }

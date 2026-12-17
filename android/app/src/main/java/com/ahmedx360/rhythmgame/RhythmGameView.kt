@@ -10,6 +10,7 @@ import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.Typeface
 import android.os.SystemClock
 import android.util.Log
 import android.view.MotionEvent
@@ -56,6 +57,8 @@ class RhythmGameView(
 ) : View(context) {
     companion object {
         private const val TOUCH_TRACE_TAG = "RhythmTouch"
+        private val BOLD_FACE: Typeface by lazy { Typeface.create("sans-serif-medium", Typeface.NORMAL) }
+        private val REGULAR_FACE: Typeface by lazy { Typeface.create("sans-serif", Typeface.NORMAL) }
     }
 
     private val session = GameplaySession(chart.notes, difficulty)
@@ -72,6 +75,25 @@ class RhythmGameView(
     private var laneColors = intArrayOf(
         0xFF8DADFF.toInt(), 0xFFCE8CFF.toInt(), 0xFFF28CFF.toInt()
     )
+    // Enable with: adb shell setprop log.tag.RhythmTouch DEBUG
+    private val traceTouches = Log.isLoggable(TOUCH_TRACE_TAG, Log.DEBUG)
+
+    // Drawing objects are reused so that a frame allocates next to nothing.
+    private val scratchPath = Path()
+    private val scratchRect = RectF()
+    private val shaders = HashMap<String, Shader>()
+    private var shaderStamp = 0L
+
+    // chart.notes is sorted by start time; latestEnd[i] is the last moment any of
+    // notes 0..i is still on screen, so finished notes can be skipped by search.
+    private val latestEnd = DoubleArray(chart.notes.size).also { ends ->
+        var latest = 0.0
+        chart.notes.forEachIndexed { index, note ->
+            latest = max(latest, note.time + note.duration)
+            ends[index] = latest
+        }
+    }
+
     private var effectsEnabled = true
     private var hdGraphicsEnabled = true
     private var vibrationEnabled = false
@@ -140,7 +162,6 @@ class RhythmGameView(
         isFocusable = true
         isClickable = true
         keepScreenOn = true
-        setLayerType(View.LAYER_TYPE_HARDWARE, null)
         rebuildOrbSprite()
         Log.i(
             TOUCH_TRACE_TAG,
@@ -190,7 +211,7 @@ class RhythmGameView(
         bubbleSpacing: Float = 1.0f,
         bubbleSize: Float = 1.0f
     ) {
-        chartBubbleSpacing = bubbleSpacing.coerceIn(0.50f, 2.00f)
+        chartBubbleSpacing = bubbleSpacing.coerceIn(1.00f, 3.00f)
         this.bubbleSize = bubbleSize.coerceIn(0.50f, 1.00f)
         activeTheme = theme
         effectsEnabled = effects
@@ -319,7 +340,7 @@ class RhythmGameView(
         val accepted = session.pointerDown(
             pointerId, lane, current, playing, eventTimeMillis = event.eventTime
         )
-        Log.i(
+        if (traceTouches) Log.d(
             TOUCH_TRACE_TAG,
             "DOWN action=${event.actionMasked} actionIndex=$pointerIndex pointers=${event.pointerCount} " +
                 "id=$pointerId lane=$lane xy=(${"%.1f".format(Locale.US, x)},${"%.1f".format(Locale.US, y)}) " +
@@ -358,7 +379,7 @@ class RhythmGameView(
         val released = session.pointerUp(pointerId, current)
         val activeAfterRelease = session.activeNoteIndices()
         (activeBeforeRelease - activeAfterRelease).forEach { holdTouchCutoffs.remove(it) }
-        Log.i(
+        if (traceTouches) Log.d(
             TOUCH_TRACE_TAG,
             "UP action=${event.actionMasked} actionIndex=$pointerIndex pointers=${event.pointerCount} " +
                 "id=$pointerId eventTimeMs=${event.eventTime} " +
@@ -371,23 +392,13 @@ class RhythmGameView(
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
-                Log.i(
-                    TOUCH_TRACE_TAG,
-                    "EVENT action=${event.actionMasked} pointers=${event.pointerCount} " +
-                        "actionIndex=${event.actionIndex} eventTimeMs=${event.eventTime}"
-                )
                 handlePointerDown(event, event.actionIndex)
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
-                Log.i(
-                    TOUCH_TRACE_TAG,
-                    "EVENT action=${event.actionMasked} pointers=${event.pointerCount} " +
-                        "actionIndex=${event.actionIndex} eventTimeMs=${event.eventTime}"
-                )
                 handlePointerUp(event, event.actionIndex)
             }
             MotionEvent.ACTION_CANCEL -> {
-                Log.i(
+                if (traceTouches) Log.d(
                     TOUCH_TRACE_TAG,
                     "CANCEL pointers=${event.pointerCount} eventTimeMs=${event.eventTime} " +
                         "chartTime=${"%.4f".format(Locale.US, chartTime())}"
@@ -413,13 +424,7 @@ class RhythmGameView(
         paint.alpha = 255
         paint.textSize = size
         paint.textAlign = align
-        paint.typeface = if (bold) android.graphics.Typeface.create(
-            "sans-serif-condensed",
-            android.graphics.Typeface.BOLD
-        ) else android.graphics.Typeface.create(
-            "sans-serif",
-            android.graphics.Typeface.NORMAL
-        )
+        paint.typeface = if (bold) BOLD_FACE else REGULAR_FACE
         canvas.drawText(value, x, y, paint)
     }
 
@@ -428,33 +433,37 @@ class RhythmGameView(
         val backgroundTop = if (fire) 0xFF4A1609.toInt() else activeTheme.backgroundTop
         val backgroundBottom = if (fire) 0xFF090407.toInt() else activeTheme.backgroundBottom
         canvas.drawColor(Color.rgb(12, 5, 24))
-        paint.shader = RadialGradient(
-            w * 0.50f,
-            h * 0.12f,
-            w * 0.95f,
-            intArrayOf(
-                backgroundTop,
-                blendColor(backgroundTop, backgroundBottom, 0.5f),
-                backgroundBottom
-            ),
-            null,
-            Shader.TileMode.CLAMP
-        )
+        paint.shader = shader("sky") {
+            RadialGradient(
+                w * 0.50f,
+                h * 0.12f,
+                w * 0.95f,
+                intArrayOf(
+                    backgroundTop,
+                    blendColor(backgroundTop, backgroundBottom, 0.5f),
+                    backgroundBottom
+                ),
+                null,
+                Shader.TileMode.CLAMP
+            )
+        }
         canvas.drawRect(0f, 0f, w, h, paint)
         paint.shader = null
 
-        paint.shader = RadialGradient(
-            if (fire) w * 0.50f else w * 0.08f,
-            h * 0.68f,
-            w * if (fire) 0.75f else 0.55f,
-            if (fire) {
-                intArrayOf(0x665A1408, 0x333B0A08, Color.TRANSPARENT)
-            } else {
-                intArrayOf(0x553D42FF, 0x11372A88, Color.TRANSPARENT)
-            },
-            null,
-            Shader.TileMode.CLAMP
-        )
+        paint.shader = shader("glow") {
+            RadialGradient(
+                if (fire) w * 0.50f else w * 0.08f,
+                h * 0.68f,
+                w * if (fire) 0.75f else 0.55f,
+                if (fire) {
+                    intArrayOf(0x665A1408, 0x333B0A08, Color.TRANSPARENT)
+                } else {
+                    intArrayOf(0x553D42FF, 0x11372A88, Color.TRANSPARENT)
+                },
+                null,
+                Shader.TileMode.CLAMP
+            )
+        }
         canvas.drawRect(0f, h * 0.36f, w, h, paint)
         paint.shader = null
 
@@ -483,7 +492,8 @@ class RhythmGameView(
                 val flameHeight = h * (0.026f + flicker * 0.027f)
                 val spread = w * (0.014f + flicker * 0.010f)
                 val sway = sin(phase * 0.73).toFloat() * spread * 0.18f
-                val flame = Path().apply {
+                val flame = scratchPath.apply {
+                    reset()
                     moveTo(baseX - spread * 0.55f, y)
                     cubicTo(
                         baseX - spread * 0.52f, y - flameHeight * 0.32f,
@@ -545,7 +555,8 @@ class RhythmGameView(
         val bottom = h * 0.955f
         val (topLeft, topRight) = roadEdges(top, w, h)
         val (bottomLeft, bottomRight) = roadEdges(bottom, w, h)
-        val road = Path().apply {
+        val road = scratchPath.apply {
+            reset()
             moveTo(topLeft, top)
             lineTo(topRight, top)
             lineTo(bottomRight, bottom)
@@ -555,16 +566,18 @@ class RhythmGameView(
 
         val roadTop = if (isFireMode) 0xFF38100A.toInt() else activeTheme.roadTop
         val roadBottom = if (isFireMode) 0xFF110608.toInt() else activeTheme.roadBottom
-        paint.shader = LinearGradient(
-            0f, top, 0f, bottom,
-            intArrayOf(
-                roadTop,
-                blendColor(roadTop, roadBottom, 0.55f),
-                roadBottom
-            ),
-            null,
-            Shader.TileMode.CLAMP
-        )
+        paint.shader = shader("road") {
+            LinearGradient(
+                0f, top, 0f, bottom,
+                intArrayOf(
+                    roadTop,
+                    blendColor(roadTop, roadBottom, 0.55f),
+                    roadBottom
+                ),
+                null,
+                Shader.TileMode.CLAMP
+            )
+        }
         canvas.drawPath(road, paint)
         paint.shader = null
 
@@ -659,7 +672,8 @@ class RhythmGameView(
         // Keep the fiery orange orb itself; remove its separate orange halo.
         paint.alpha = alpha
         val scaledRadius = radius * 1.16f
-        canvas.drawBitmap(sprite, null, RectF(x - scaledRadius, y - scaledRadius, x + scaledRadius, y + scaledRadius), paint)
+        scratchRect.set(x - scaledRadius, y - scaledRadius, x + scaledRadius, y + scaledRadius)
+        canvas.drawBitmap(sprite, null, scratchRect, paint)
         paint.alpha = 255
     }
 
@@ -675,11 +689,13 @@ class RhythmGameView(
         // Holds can also end automatically at their chart endpoint or after
         // the pause-resume grace period, so discard stale touch anchors here.
         holdTouchCutoffs.keys.removeAll { it !in active }
-        for (index in chart.notes.indices) {
+        val first = firstLiveNote(current - 0.35)
+        var last = first
+        while (last < chart.notes.size && chart.notes[last].time - current <= visibleSeconds) last++
+        for (index in first until last) {
             val note = chart.notes[index]
-            val headDelta = note.time - current
             val tailDelta = note.time + note.duration - current
-            if (headDelta > visibleSeconds || tailDelta < -0.35) continue
+            if (tailDelta < -0.35) continue
             if (note.duration > 0.0 && (!judge.isJudged(index) || active.contains(index))) {
                 val headY = noteY(note.time)
                 val tailY = noteY(note.time + note.duration)
@@ -710,7 +726,7 @@ class RhythmGameView(
             canvas.drawLine(xs.minOrNull() ?: 0f, y, xs.maxOrNull() ?: 0f, y, paint)
         }
 
-        for (index in chart.notes.indices) {
+        for (index in first until last) {
             val note = chart.notes[index]
             if (!session.isNoteSpriteVisible(index, current, visibleSeconds)) continue
             val y = noteY(note.time)
@@ -739,16 +755,18 @@ class RhythmGameView(
             paint.color = 0x66000000
             canvas.drawCircle(x, y + radius * 0.18f, radius * 1.18f, paint)
 
-            paint.shader = RadialGradient(
-                x, y, radius * 1.55f,
-                if (isFireMode) {
-                    intArrayOf(0x66FFB15C, 0x33E94A18, Color.TRANSPARENT)
-                } else {
-                    intArrayOf(0x55F9D8FF, 0x224E37C8, Color.TRANSPARENT)
-                },
-                null,
-                Shader.TileMode.CLAMP
-            )
+            paint.shader = shader("halo$lane") {
+                RadialGradient(
+                    x, y, radius * 1.55f,
+                    if (isFireMode) {
+                        intArrayOf(0x66FFB15C, 0x33E94A18, Color.TRANSPARENT)
+                    } else {
+                        intArrayOf(0x55F9D8FF, 0x224E37C8, Color.TRANSPARENT)
+                    },
+                    null,
+                    Shader.TileMode.CLAMP
+                )
+            }
             canvas.drawCircle(x, y, radius * 1.9f, paint)
             paint.shader = null
 
@@ -760,7 +778,7 @@ class RhythmGameView(
             canvas.drawCircle(x, y, radius * 1.02f, paint)
             paint.style = Paint.Style.FILL
 
-            paint.shader = RadialGradient(
+            paint.shader = shader("button$lane") { RadialGradient(
                 x - radius * 0.24f,
                 y - radius * 0.30f,
                 radius * 1.18f,
@@ -781,7 +799,7 @@ class RhythmGameView(
                 },
                 null,
                 Shader.TileMode.CLAMP
-            )
+            ) }
             canvas.drawCircle(x, y, radius * 0.84f, paint)
             paint.shader = null
 
@@ -857,14 +875,15 @@ class RhythmGameView(
         val right = w * 0.84f
         val top = h * 0.018f
         val bottom = h * 0.105f
-        val rect = RectF(left, top, right, bottom)
+        val rect = scratchRect.apply { set(left, top, right, bottom) }
+        val corner = rect.height() * 0.32f
 
-        paint.color = 0xCC09090F.toInt()
-        canvas.drawRoundRect(rect, 12f, 12f, paint)
+        paint.color = 0xB3100C1F.toInt()
+        canvas.drawRoundRect(rect, corner, corner, paint)
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = max(2f, w * 0.009f)
-        paint.color = if (isFireMode) 0xFFFF7130.toInt() else 0xFF4B4650.toInt()
-        canvas.drawRoundRect(rect, 12f, 12f, paint)
+        paint.strokeWidth = max(1.5f, w * 0.003f)
+        paint.color = if (isFireMode) 0xFFFF7130.toInt() else 0x40FFFFFF
+        canvas.drawRoundRect(rect, corner, corner, paint)
         paint.style = Paint.Style.FILL
         paint.color = text
         drawText(canvas, judge.score.toString(), w * 0.5f, h * 0.064f, min(58f, w * 0.132f), text, true)
@@ -874,20 +893,19 @@ class RhythmGameView(
         val x = w * 0.91f
         val y = h * 0.055f
         val radius = min(w * 0.055f, 28f)
-        paint.color = 0xFF4C4054.toInt()
+        paint.color = 0xB3100C1F.toInt()
         canvas.drawCircle(x, y, radius * 1.16f, paint)
-        paint.color = gold
+        paint.color = 0x40FFFFFF
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 2.5f
-        canvas.drawCircle(x, y, radius * 1.08f, paint)
+        paint.strokeWidth = 2f
+        canvas.drawCircle(x, y, radius * 1.16f, paint)
         paint.style = Paint.Style.FILL
-        paint.color = 0xFF17101E.toInt()
-        canvas.drawCircle(x, y, radius * 0.91f, paint)
+        // Two bars: the usual pause symbol.
         paint.color = text
-        paint.strokeWidth = max(3.5f, radius * 0.20f)
+        paint.strokeWidth = max(3.5f, radius * 0.22f)
         paint.strokeCap = Paint.Cap.ROUND
-        val gap = radius * 0.35f
-        for (offset in -1..1) {
+        val gap = radius * 0.26f
+        for (offset in intArrayOf(-1, 1)) {
             val barX = x + offset * gap
             canvas.drawLine(barX, y - radius * 0.35f, barX, y + radius * 0.35f, paint)
         }
@@ -901,11 +919,11 @@ class RhythmGameView(
         val rightRect = RectF(w * 0.865f, centerY - badgeHeight / 2f, w * 1.055f, centerY + badgeHeight / 2f)
 
         for (rect in listOf(leftRect, rightRect)) {
-            paint.color = 0xFF08080F.toInt()
+            paint.color = 0xCC100C1F.toInt()
             canvas.drawRoundRect(rect, badgeHeight * 0.5f, badgeHeight * 0.5f, paint)
             paint.style = Paint.Style.STROKE
-            paint.strokeWidth = max(2f, w * 0.008f)
-            paint.color = if (isFireMode) fireAccent else gold
+            paint.strokeWidth = max(1.5f, w * 0.004f)
+            paint.color = if (isFireMode) fireAccent else 0x40FFFFFF
             canvas.drawRoundRect(rect, badgeHeight * 0.5f, badgeHeight * 0.5f, paint)
             paint.style = Paint.Style.FILL
         }
@@ -1015,6 +1033,30 @@ class RhythmGameView(
         paint.style = Paint.Style.FILL
     }
 
+    /** Gradients depend only on size, theme and fire mode, so they are built once. */
+    private inline fun shader(name: String, create: () -> Shader): Shader =
+        shaders.getOrPut(name, create)
+
+    private fun refreshShaders() {
+        val stamp = (width.toLong() shl 40) xor (height.toLong() shl 20) xor
+            (activeTheme.ordinal.toLong() shl 12) xor (bubbleSize * 1000f).toLong() xor
+            (if (isFireMode) 1L shl 16 else 0L)
+        if (stamp != shaderStamp) {
+            shaderStamp = stamp
+            shaders.clear()
+        }
+    }
+
+    private fun firstLiveNote(cutoff: Double): Int {
+        var low = 0
+        var high = latestEnd.size
+        while (low < high) {
+            val middle = (low + high) ushr 1
+            if (latestEnd[middle] < cutoff) low = middle + 1 else high = middle
+        }
+        return low
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val w = width.toFloat()
@@ -1028,7 +1070,7 @@ class RhythmGameView(
             val missesBefore = judge.misses
             judge.update(current)
             onMultiplierTransition(multiplierBeforeUpdate, judge.multiplier)
-            if (judge.misses > missesBefore) {
+            if (traceTouches && judge.misses > missesBefore) {
                 val missed = judge.lastMissedNoteIndices.joinToString(";") { index -> noteTrace(index) }
                 Log.i(
                     TOUCH_TRACE_TAG,
@@ -1039,6 +1081,7 @@ class RhythmGameView(
             }
         }
 
+        refreshShaders()
         drawBackground(canvas, w, h, nowMillis)
         drawRoad(canvas, w, h)
         if (isFireMode) drawFireAtmosphere(canvas, w, h, nowMillis)

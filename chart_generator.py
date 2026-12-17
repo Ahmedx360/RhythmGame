@@ -27,7 +27,7 @@ class Level:
 
 LEVELS = {
     "Easy": Level(1.4, 0.34, 2, 0.60, 0.0),
-    "Normal": Level(2.6, 0.22, 2, 0.34, 0.25),
+    "Normal": Level(2.3, 0.22, 2, 0.34, 0.25),
     "Hard": Level(5.6, 0.10, 4, 0.18, 1.60),
 }
 
@@ -405,7 +405,7 @@ def _lane_preferences(notes: list[Candidate]) -> np.ndarray:
     percussive_roles = normalize_roles(percussive)
     # Percussion establishes the attack's rhythmic role, the blended spectrum
     # keeps broad attack context, and harmonic energy adds melodic identity.
-    relative = 0.46 * percussive_roles + 0.32 * attack_roles + 0.22 * harmonic_roles
+    relative = 0.25 * percussive_roles + 0.50 * attack_roles + 0.25 * harmonic_roles
     preference = relative / np.maximum(relative.sum(axis=1, keepdims=True), 1e-9)
 
     previous_pitch = notes[0].pitch

@@ -98,7 +98,8 @@ def test_weak_sixteenth_between_eighths_is_rejected_but_strong_one_survives():
     strong.time, strong.grid_time, strong.slot, strong.strength = 0.25, 0.25, 3, 0.60
 
     assert _select(features, [weak], {0: 0}, LEVELS["Hard"], 1.0) == []
-    assert _select(features, [strong], {0: 0}, LEVELS["Hard"], 1.0) == [strong]
+    selected = _select(features, [strong], {0: 0}, LEVELS["Hard"], 1.0)
+    assert len(selected) == 1 and selected[0] is strong
 
 
 def test_harmonic_percussive_features_are_exposed_and_finite():

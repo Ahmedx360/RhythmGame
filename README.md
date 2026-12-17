@@ -87,7 +87,7 @@ powershell -ExecutionPolicy Bypass -File .\install-ai-analysis.ps1
 
 This creates a separate `.rhythmgame-ai` environment beside the game. The installer selects CUDA 12.8 PyTorch wheels (or falls back to standard wheels). A current NVIDIA driver is needed for CUDA. The normal game continues to work with the original analyzer if the optional environment is missing.
 
-Demucs runs first, then Beat This, so their model allocations do not overlap on the GPU. The current GPU attempt uses a 7.8-second separation segment and retries on CPU if CUDA fails. The first run downloads model weights; successful analysis results are cached locally for later chart generations.
+Demucs runs first, then Beat This, so their model allocations do not overlap on the GPU. The current GPU attempt uses a 7.8-second separation segment and retries on CPU if CUDA fails. The first run downloads model weights; successful analysis results are cached locally for later chart generations. AI diagnostics are appended to `%LOCALAPPDATA%\\RhythmGame\\logs\\ai-analysis.log` (open it with `Win + R` by pasting `%LOCALAPPDATA%\\RhythmGame\\logs`). The log records CUDA detection, Demucs command output and exit codes, CPU fallback attempts, extracted stems, Beat This results, and cache hits.
 
 ## Chart algorithm
 

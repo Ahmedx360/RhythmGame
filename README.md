@@ -71,6 +71,24 @@ streamlit run app.py
 
 The Python checks workflow compiles the Python files and runs the automated test suite. The Windows packaging workflow builds and smoke-tests the packaged application.
 
+## Optional GPU-assisted analyzer (experimental branch)
+
+This branch can use two optional inference engines alongside the existing Librosa analyzer:
+
+- **Demucs 6-stem (`htdemucs_6s`)** separates drums, bass and guitar. RhythmGame extracts onset evidence from those stems and fuses it with the original mix and existing HPSS/SuperFlux analysis. It deliberately ignores the piano stem because the upstream project warns that it is not reliable.
+- **Beat This!** supplies beat and downbeat timestamps through its `File2Beats` API. The existing tempo/phase tracker remains the fallback, and an explicit BPM override takes precedence over neural beat estimates.
+- The chart generator still makes the final decisions about note candidates, timing, lanes, phrases, chords, holds and difficulty. AI models provide evidence; they do not directly create notes.
+
+The AI dependencies are **not** bundled into the standard executable. Extract the Windows build ZIP to a writable folder, install Python 3.11 x64 with the Python Launcher, then run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install-ai-analysis.ps1
+```
+
+This creates a separate `.rhythmgame-ai` environment beside the game. The installer selects CUDA 12.8 PyTorch wheels (or falls back to standard wheels). A current NVIDIA driver is needed for CUDA. The normal game continues to work with the original analyzer if the optional environment is missing.
+
+Demucs runs first, then Beat This, so their model allocations do not overlap on the GPU. The current GPU attempt uses a 7.8-second separation segment and retries on CPU if CUDA fails. The first run downloads model weights; successful analysis results are cached locally for later chart generations.
+
 ## Chart algorithm
 
 1. Decode audio to mono at 22,050 Hz and calculate long- and short-window spectrograms.
@@ -91,7 +109,7 @@ The Python checks workflow compiles the Python files and runs the automated test
 | Hard | about 5.0 | sixteenths |
 | Very Hard | about 6.2 | sixteenths |
 
-Sparse music yields fewer notes than the target. The analyzer separates harmonic and percussive energy, but it does not identify instruments semantically; dense distorted mixes can still confuse melodic-pitch estimates. Tempo can come out at half or double speed, so use the BPM override when needed. Deep analysis runs locally on the PC and takes longer than a basic onset pass.
+Sparse music yields fewer notes than the target. When the optional AI runtime is installed, stem-specific attack maps contribute instrument-role evidence and Beat This supplies another beat/downbeat estimate. Separation can still leak between sources, so the original mix and HPSS evidence remain part of the decision. The first run is much slower because it downloads the models; later runs reuse the local analysis cache.
 
 ## Chart format
 

@@ -1,12 +1,30 @@
 import numpy as np
 import pytest
 
-from rhythm_analysis import Features, analyze
+from rhythm_analysis import Features, analyze, analyze_stem
 
 from chart_generator import (
     LANES, Candidate, LEVELS, _add_chords, _best_path, _grid_fractions,
     _lane_preferences, _pattern_preferences, _select, make_chart,
 )
+
+
+def test_demucs_stem_features_are_finite_and_aligned():
+    evidence = analyze_stem(_rhythmic_audio(duration=3.0), 22050, "guitar")
+    assert evidence.onset.ndim == 1
+    assert evidence.bands.shape == (3, len(evidence.times))
+    assert len(evidence.onset) == len(evidence.times)
+    assert np.isfinite(evidence.onset).all()
+    assert np.isfinite(evidence.bands).all()
+
+
+def test_demucs_semantic_roles_map_bass_guitar_and_drums_to_distinct_lanes():
+    notes = [_pattern_note(i, 0.5) for i in range(3)]
+    notes[0].stem_roles = np.array([1.0, 0.02, 0.02], dtype=np.float32)
+    notes[1].stem_roles = np.array([0.02, 1.0, 0.02], dtype=np.float32)
+    notes[2].stem_roles = np.array([0.02, 0.02, 1.0], dtype=np.float32)
+    preference = _lane_preferences(notes)
+    assert np.argmax(preference, axis=1).tolist() == [0, 1, 2]
 
 
 def test_hard_and_very_hard_have_separate_note_rate_targets():
@@ -218,6 +236,24 @@ def test_generates_versioned_three_lane_chart():
     assert [note["time"] for note in chart["notes"]] == sorted(
         note["time"] for note in chart["notes"]
     )
+
+
+def test_neural_beat_and_downbeat_times_can_anchor_the_chart():
+    audio = _drum_loop(120, bars=8)
+    beat_times = np.arange(0.5, 16.0, 0.5, dtype=np.float64)
+    downbeat_times = beat_times[::4]
+    chart = make_chart(
+        audio, 22050, difficulty="Normal", chords=False,
+        beat_times=beat_times, downbeat_times=downbeat_times,
+        analysis_backends={
+            "beat_tracker": "Beat This! (test)",
+            "source_separation": "Demucs 6S (test)",
+            "device": "CPU", "status": "test input",
+        },
+    )
+    assert chart["metadata"]["bpm"] == pytest.approx(120.0, abs=0.1)
+    assert chart["metadata"]["beat_tracker"] == "Beat This! (test)"
+    assert chart["metadata"]["source_separation"] == "Demucs 6S (test)"
 
 
 def test_very_hard_is_an_available_generator_difficulty():

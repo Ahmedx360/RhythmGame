@@ -5,6 +5,7 @@ on:
     branches:
       - feature/mp3-chart-generator
       - feature/youtube-video-streaming
+      - experiment/beat-this-demucs-6s
   workflow_dispatch:
 
 permissions:
@@ -38,6 +39,10 @@ jobs:
           --add-data "app.py;."
           --hidden-import chart_generator
           --hidden-import rhythm_analysis
+          --hidden-import ai_analysis
+          --add-data "ai_worker.py;."
+          --add-data "ai_analysis.py;."
+          --add-data "rhythm_analysis.py;."
           --hidden-import audio_io
           --hidden-import librosa
           --hidden-import numpy
@@ -92,6 +97,8 @@ jobs:
           is required on the target PC.
           '@ | Set-Content -Encoding utf8 ".\dist\RhythmGameChartLab\README-Windows.txt"
 
+          Copy-Item "install-ai-analysis.ps1" ".\dist\RhythmGameChartLab\install-ai-analysis.ps1"
+          Copy-Item "requirements-ai.txt" ".\dist\RhythmGameChartLab\requirements-ai.txt"
           Compress-Archive -Path ".\dist\RhythmGameChartLab\*" -DestinationPath ".\dist\RhythmGameChartLab-Windows-x64.zip" -CompressionLevel Optimal
 
       - name: Upload Windows executable bundle

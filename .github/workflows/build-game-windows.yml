@@ -5,6 +5,7 @@ on:
     branches:
       - feature/mp3-chart-generator
       - feature/youtube-video-streaming
+      - experiment/beat-this-demucs-6s
   workflow_dispatch:
 
 permissions:
@@ -33,7 +34,7 @@ jobs:
         shell: pwsh
         run: |
           python -m compileall -q .
-          python -m pytest -q tests/test_game_core.py tests/test_controller_config.py tests/test_judge.py tests/test_chart_generator.py tests/test_holds.py tests/test_app.py tests/test_youtube_playlist.py tests/test_youtube_player.py
+          python -m pytest -q tests/test_game_core.py tests/test_controller_config.py tests/test_judge.py tests/test_chart_generator.py tests/test_holds.py tests/test_app.py tests/test_ai_analysis.py tests/test_youtube_playlist.py tests/test_youtube_player.py
 
       - name: Build Windows app
         shell: pwsh
@@ -41,7 +42,8 @@ jobs:
           python -m PyInstaller --noconfirm --clean --onedir --windowed --name RhythmGame
           --hidden-import rhythm_game --hidden-import game_player
           --hidden-import youtube_mode --hidden-import youtube_player --hidden-import youtube_playlist
-          --hidden-import chart_generator --hidden-import rhythm_analysis
+          --hidden-import chart_generator --hidden-import rhythm_analysis --hidden-import ai_analysis
+          --add-data "ai_worker.py;." --add-data "ai_analysis.py;." --add-data "rhythm_analysis.py;."
           --hidden-import PySide6.QtWebEngineCore --hidden-import PySide6.QtWebEngineWidgets
           --collect-all PySide6
           --collect-all shiboken6
@@ -90,10 +92,14 @@ jobs:
           Early or late hits: adjust with [ and ] (controller: LB and RB).
 
           The EXE and _internal folder must stay together.
-          No Python installation is required.
+          No Python installation is required for normal gameplay.
+          Optional AI analysis: install Python 3.11 x64, then run
+          install-ai-analysis.ps1 from this folder in PowerShell.
           '@ | Set-Content -Encoding utf8 ".\dist\RhythmGame\README-Windows.txt"
 
           Copy-Item "youtube_videos.txt" ".\dist\RhythmGame\youtube_videos.txt"
+          Copy-Item "install-ai-analysis.ps1" ".\dist\RhythmGame\install-ai-analysis.ps1"
+          Copy-Item "requirements-ai.txt" ".\dist\RhythmGame\requirements-ai.txt"
           Copy-Item "YOUTUBE-STREAMING.md" ".\dist\RhythmGame\YOUTUBE-STREAMING.txt"
           Add-Content ".\dist\RhythmGame\README-Windows.txt" @'
 

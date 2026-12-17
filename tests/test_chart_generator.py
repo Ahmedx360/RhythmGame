@@ -5,7 +5,7 @@ from rhythm_analysis import analyze
 
 from chart_generator import (
     LANES, Candidate, LEVELS, _add_chords, _best_path, _grid_fractions,
-    _pattern_preferences, make_chart,
+    _lane_preferences, _pattern_preferences, make_chart,
 )
 
 
@@ -83,6 +83,31 @@ def test_long_stable_guitar_or_drum_roll_keeps_a_lane_stream():
         notes, np.full((8, 3), 1.0 / 3.0), LEVELS["Hard"]
     )
     assert np.argmax(shaped, axis=1).tolist() == [2] * 8
+
+
+def test_percussive_roles_have_priority_when_mapping_lanes():
+    notes = [_pattern_note(0, 0.5), _pattern_note(1, 0.5)]
+    notes[0].bands = np.ones(3, dtype=np.float32)
+    notes[1].bands = np.ones(3, dtype=np.float32)
+    notes[0].harmonic_bands = np.ones(3, dtype=np.float32)
+    notes[1].harmonic_bands = np.ones(3, dtype=np.float32)
+    notes[0].percussive_bands = np.array([1.0, 0.05, 0.05], dtype=np.float32)
+    notes[1].percussive_bands = np.array([0.05, 0.05, 1.0], dtype=np.float32)
+
+    preference = _lane_preferences(notes)
+    assert np.argmax(preference, axis=1).tolist() == [0, 2]
+
+
+def test_repeated_three_note_arpeggio_cycles_across_all_three_lanes():
+    pitches = [0.2, 0.4, 0.6, 0.2, 0.4, 0.6]
+    notes = [_pattern_note(i, pitch) for i, pitch in enumerate(pitches)]
+    for i, note in enumerate(notes):
+        note.chroma = np.eye(12, dtype=np.float32)[i % 3]
+
+    shaped = _pattern_preferences(
+        notes, np.full((6, 3), 1.0 / 3.0), LEVELS["Hard"]
+    )
+    assert np.argmax(shaped, axis=1).tolist() == [0, 1, 2, 0, 1, 2]
 
 
 def test_full_lane_chord_requires_three_band_evidence():

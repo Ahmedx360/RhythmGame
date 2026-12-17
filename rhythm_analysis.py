@@ -234,7 +234,16 @@ def beat_map(features: Features, bpm: float) -> tuple[np.ndarray, bool]:
     locked even when a performance speeds up or slows down slightly.
     Returns the beat times and whether the tempo noticeably varied.
     """
-    env, times = features.onset, features.times
+    mixed_env, times = features.onset, features.times
+    if features.percussive_onset is not None:
+        # Drum/pick attacks anchor the beat phase. Retain a share of the mixed
+        # envelope so guitar-led and drumless sections can still contribute.
+        env = (
+            0.70 * _unit_scale(features.percussive_onset)
+            + 0.30 * _unit_scale(mixed_env)
+        )
+    else:
+        env = mixed_env
     period = 60.0 / bpm
     window, hop = 12.0, 2.0
     centers = np.arange(0.0, features.duration + hop, hop)

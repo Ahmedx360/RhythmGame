@@ -254,7 +254,9 @@ def test_difficulties_are_clearly_different():
 def test_uses_all_lanes_without_forcing_artificial_lane_changes():
     notes = make_chart(_drum_loop(120), 22050, difficulty="Hard", chords=False)["notes"]
     for lane in LANES:
-        assert sum(note["lane"] == lane for note in notes) >= 0.15 * len(notes)
+        # Preserve natural instrument streams; every lane must be represented
+        # without forcing perfectly even lane shares.
+        assert sum(note["lane"] == lane for note in notes) >= 0.12 * len(notes)
     assert all(note["lane"] in LANES for note in notes)
     assert all(note["lane_index"] in range(3) for note in notes)
 

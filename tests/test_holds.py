@@ -37,7 +37,7 @@ def test_sustained_tones_become_holds_of_the_right_length():
 
 def test_nothing_lands_in_a_held_lane():
     audio, _, _ = _sustained_song()
-    for level in ("Easy", "Normal", "Hard"):
+    for level in ("Easy", "Normal", "Hard", "Very Hard"):
         notes = make_chart(audio, RATE, level)["notes"]
         for hold in (n for n in notes if n["duration"]):
             end = hold["time"] + hold["duration"]

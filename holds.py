@@ -13,7 +13,12 @@ MAX_BEATS = 4.0
 RELEASE_GAP = 0.12   # breathing room between a hold's end and the next hit
 
 # difficulty -> (other notes allowed during a hold, largest share of holds)
-RULES = {"Easy": (0, 0.20), "Normal": (2, 0.22), "Hard": (5, 0.25)}
+RULES = {
+    "Easy": (0, 0.20),
+    "Normal": (2, 0.22),
+    "Hard": (5, 0.25),
+    "Very Hard": (5, 0.25),
+}
 
 
 def sustain_seconds(features: Features, time: float) -> float:

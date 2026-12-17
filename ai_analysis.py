@@ -35,7 +35,7 @@ def _log(message: str) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         stamp = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
         with path.open("a", encoding="utf-8") as stream:
-            stream.write(f"[{stamp}] {message.rstrip()}\\n")
+            stream.write(f"[{stamp}] {message.rstrip()}\n")
     except OSError:
         pass
 
@@ -141,9 +141,9 @@ def _run_sidecar(source_path: Path, report: Callable[[str], None]) -> AdvancedAn
         )
         _log(f"AI worker exit_code={completed.returncode}; output_exists={output.is_file()}")
         if completed.stdout.strip():
-            _log("AI worker stdout:\\n" + completed.stdout.strip())
+            _log("AI worker stdout:\n" + completed.stdout.strip())
         if completed.stderr.strip():
-            _log("AI worker stderr:\\n" + completed.stderr.strip())
+            _log("AI worker stderr:\n" + completed.stderr.strip())
         if completed.returncode != 0 or not output.is_file():
             detail = (completed.stderr or completed.stdout or "AI worker failed").strip()
             return AdvancedAnalysis.empty(
@@ -251,9 +251,9 @@ def run_advanced_analysis_local(
                 )
                 _log(f"Demucs device={attempt_device} exit_code={completed.returncode}")
                 if completed.stdout.strip():
-                    _log(f"Demucs {attempt_device} stdout:\\n{completed.stdout.strip()}")
+                    _log(f"Demucs {attempt_device} stdout:\n{completed.stdout.strip()}")
                 if completed.stderr.strip():
-                    _log(f"Demucs {attempt_device} stderr:\\n{completed.stderr.strip()}")
+                    _log(f"Demucs {attempt_device} stderr:\n{completed.stderr.strip()}")
                 if completed.returncode == 0:
                     output_root = attempt_root
                     demucs_device = attempt_device.upper()

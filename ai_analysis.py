@@ -241,7 +241,7 @@ def run_advanced_analysis_local(
             for attempt_device, segment in attempts:
                 attempt_root = Path(folder) / f"separated-{attempt_device}"
                 command = [
-                    sys.executable, "-m", "demucs", "-n", "htdemucs_6s",
+                    sys.executable, "-c", "import torchcodec_ffmpeg; torchcodec_ffmpeg.install(); import runpy; runpy.run_module('demucs', run_name='__main__')", "-n", "htdemucs_6s",
                     "-d", attempt_device, "--segment", segment,
                     "--overlap", "0.10", "--float32",
                     "-o", str(attempt_root), str(Path(source_path)),

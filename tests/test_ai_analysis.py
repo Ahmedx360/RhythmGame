@@ -1,6 +1,6 @@
 import numpy as np
 
-from ai_analysis import AdvancedAnalysis, load_analysis, save_analysis
+from ai_analysis import AdvancedAnalysis, _log, _log_path, load_analysis, save_analysis
 from rhythm_analysis import StemEvidence
 
 
@@ -37,3 +37,13 @@ def test_empty_analysis_reports_optional_backends_as_missing():
     assert empty.downbeat_times is None
     assert empty.stem_evidence == {}
     assert "not installed" in empty.backends["status"]
+
+
+def test_diagnostic_log_is_written_under_local_app_data(tmp_path, monkeypatch):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    _log("Demucs CUDA attempt failed: test diagnostic")
+    path = _log_path()
+    assert path == tmp_path / "RhythmGame" / "logs" / "ai-analysis.log"
+    contents = path.read_text(encoding="utf-8")
+    assert "Demucs CUDA attempt failed: test diagnostic" in contents
+    assert contents.endswith("\n")

@@ -73,10 +73,19 @@ if uploaded:
             value=True,
             help="Playable with two thumbs.",
         )
-        three_note_chords = c6.checkbox(
-            "Allow 3-note chords (3-finger mode)",
+
+        st.markdown("**Three-lane chord option**")
+        three_note_chords = st.checkbox(
+            "Allow 3-bubble rows (3-finger mode)",
             value=False,
-            help="Off by default for two-thumb play; enable for simultaneous three-lane hits.",
+            help=(
+                "OFF by default: generated charts remain playable with two thumbs. "
+                "Turn ON to allow all three lanes to be hit simultaneously."
+            ),
+        )
+        st.caption(
+            "When enabled, the generator may create simultaneous left + middle + "
+            "right notes. Leave this off for two-thumb play."
         )
 
     if st.button("Analyze song and generate chart", type="primary"):

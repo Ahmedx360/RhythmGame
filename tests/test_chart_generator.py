@@ -1,6 +1,8 @@
 import numpy as np
 import pytest
 
+from rhythm_analysis import analyze
+
 from chart_generator import (
     LANES, Candidate, LEVELS, _add_chords, _best_path, _grid_fractions,
     _pattern_preferences, make_chart,

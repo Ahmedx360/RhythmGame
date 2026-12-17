@@ -9,7 +9,8 @@ import numpy as np
 
 from holds import apply_holds, hold_end, sustain_seconds
 from rhythm_analysis import (
-    HOP, Features, analyze, beat_map, estimate_tempo, find_downbeat, is_swung,
+    HOP, Features, StemEvidence, analyze, beat_map, estimate_tempo,
+    find_downbeat, is_swung,
 )
 
 SR = 22050
@@ -51,6 +52,7 @@ class Candidate:
     harmonic_bands: np.ndarray | None = None
     percussive_bands: np.ndarray | None = None
     chroma: np.ndarray | None = None
+    stem_roles: np.ndarray | None = None  # bass / guitar / drums evidence
 
 
 def _window_max(features: Features, values: np.ndarray, time: float,
@@ -71,12 +73,51 @@ def _window_mean(features: Features, values: np.ndarray, time: float,
 
 
 def _onset_envelope(features: Features) -> np.ndarray:
-    """Fuse full-band novelty with the strongest instrument-band transient."""
+    """Fuse mixed-audio novelty with instrument-specific attacks."""
     onset = np.asarray(features.onset, dtype=np.float32)
     band_peak = np.max(features.bands, axis=0)
     onset_scale = max(float(np.percentile(onset, 95)), 1e-9)
     band_scale = max(float(np.percentile(band_peak, 95)), 1e-9)
-    return 0.82 * (onset / onset_scale) + 0.18 * (band_peak / band_scale)
+    mixed = 0.82 * (onset / onset_scale) + 0.18 * (band_peak / band_scale)
+    stems = features.stem_evidence or {}
+    weights = {"drums": 0.38, "guitar": 0.37, "bass": 0.20, "other": 0.05}
+    fused = [
+        weights[name] * evidence.onset / max(float(np.percentile(evidence.onset, 95)), 1e-9)
+        for name, evidence in stems.items()
+        if name in weights and len(evidence.onset) == len(features.times)
+        and len(evidence.times) == len(features.times)
+    ]
+    return (0.72 * mixed + 0.28 * np.sum(fused, axis=0)).astype(np.float32) if fused else mixed
+
+
+def _align_stems(features: Features, stems: dict[str, StemEvidence] | None) -> dict[str, StemEvidence]:
+    """Align separated-stem evidence to the original mix's frame timestamps."""
+    aligned: dict[str, StemEvidence] = {}
+    if not stems:
+        return aligned
+    target = features.times
+    for name, evidence in stems.items():
+        times = np.asarray(evidence.times, dtype=np.float64).reshape(-1)
+        onset = np.asarray(evidence.onset, dtype=np.float32).reshape(-1)
+        bands = np.asarray(evidence.bands, dtype=np.float32)
+        if name not in {"drums", "guitar", "bass", "other"} or len(times) < 2:
+            continue
+        if len(onset) != len(times) or bands.shape != (3, len(times)):
+            continue
+        if not (np.isfinite(times).all() and np.isfinite(onset).all() and np.isfinite(bands).all()):
+            continue
+        order = np.argsort(times)
+        times, onset, bands = times[order], onset[order], bands[:, order]
+        unique = np.concatenate(([True], np.diff(times) > 0))
+        times, onset, bands = times[unique], onset[unique], bands[:, unique]
+        if len(times) < 2:
+            continue
+        aligned[name] = StemEvidence(
+            times=target.astype(np.float32, copy=True),
+            onset=np.interp(target, times, onset, left=0.0, right=0.0).astype(np.float32),
+            bands=np.stack([np.interp(target, times, row, left=0.0, right=0.0) for row in bands]).astype(np.float32),
+        )
+    return aligned
 
 
 def _onset_peaks(features: Features) -> list[tuple[float, float]]:
@@ -255,6 +296,11 @@ def _candidates(features: Features, beats: np.ndarray, downbeat: int,
             strength=strength,
             bands=_window_max(features, features.bands, time, 0.02),
             pitch=float(_window_max(features, features.pitch, time + 0.05, 0.02)),
+            stem_roles=np.asarray([
+                _window_max(features, features.stem_evidence[name].onset, time, 0.02)[()]
+                if features.stem_evidence and name in features.stem_evidence else 0.0
+                for name in ("bass", "guitar", "drums")
+            ], dtype=np.float32),
             harmonic_bands=_window_max(
                 features,
                 features.harmonic_bands if features.harmonic_bands is not None else features.bands,
@@ -430,6 +476,14 @@ def _lane_preferences(notes: list[Candidate]) -> np.ndarray:
     # Percussion establishes the attack's rhythmic role, the blended spectrum
     # keeps broad attack context, and harmonic energy adds melodic identity.
     relative = 0.10 * percussive_roles + 0.62 * attack_roles + 0.28 * harmonic_roles
+    semantic = np.stack([
+        c.stem_roles if c.stem_roles is not None else np.zeros(3, dtype=np.float32)
+        for c in notes
+    ])
+    if np.any(semantic > 1e-6):
+        # bass -> left, guitar -> middle, drums -> right; keep the mix evidence too.
+        semantic_roles = normalize_roles(semantic)
+        relative = 0.56 * relative + 0.44 * semantic_roles
     preference = relative / np.maximum(relative.sum(axis=1, keepdims=True), 1e-9)
 
     previous_pitch = notes[0].pitch
@@ -872,6 +926,10 @@ def make_chart(
     density: float = 0.52,
     chords: bool = True,
     holds: bool = True,
+    beat_times: np.ndarray | None = None,
+    downbeat_times: np.ndarray | None = None,
+    stem_evidence: dict[str, StemEvidence] | None = None,
+    analysis_backends: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Generate a three-lane chart from an audio waveform.
 
@@ -896,7 +954,8 @@ def make_chart(
         raise ValueError("Please upload at least two seconds of audio.")
 
     features = analyze(y, sr)
-    if float(np.max(np.abs(y))) < 1e-4 or float(features.onset.max()) <= 1e-6:
+    features.stem_evidence = _align_stems(features, stem_evidence)
+    if float(np.max(np.abs(y))) < 1e-4 or float(_onset_envelope(features).max()) <= 1e-6:
         raise ValueError("No clear rhythmic onsets were found in this audio.")
 
     # Stationary pitched audio can create tiny FFT leakage peaks despite
@@ -925,7 +984,38 @@ def make_chart(
 
     bpm, estimated_bpm = estimate_tempo(features, bpm_override)
     beats, variable = beat_map(features, bpm)
+    used_neural_beats = False
+    if bpm_override is None and beat_times is not None:
+        external_beats = np.asarray(beat_times, dtype=np.float64).reshape(-1)
+        external_beats = np.unique(external_beats[
+            np.isfinite(external_beats) & (external_beats >= 0.0)
+            & (external_beats < features.duration)
+        ])
+        intervals = np.diff(external_beats)
+        if intervals.size >= 7:
+            median_interval = float(np.median(intervals))
+            sane = intervals[(intervals >= 0.55 * median_interval) & (intervals <= 1.45 * median_interval)]
+            neural_bpm = 60.0 / median_interval if median_interval > 0 else 0.0
+            if sane.size >= 6 and 40.0 <= neural_bpm <= 240.0 and len(external_beats) >= 8:
+                beats = external_beats
+                bpm = estimated_bpm = float(neural_bpm)
+                variable = bool(np.std(sane) / max(float(np.mean(sane)), 1e-9) > 0.025)
+                used_neural_beats = True
+
     downbeat = find_downbeat(features, beats)
+    if used_neural_beats and downbeat_times is not None:
+        external_downbeats = np.asarray(downbeat_times, dtype=np.float64).reshape(-1)
+        external_downbeats = np.unique(external_downbeats[
+            np.isfinite(external_downbeats) & (external_downbeats >= 0.0)
+            & (external_downbeats < features.duration)
+        ])
+        beat_indices = [int(np.argmin(np.abs(beats - value))) for value in external_downbeats]
+        aligned = [
+            index % 4 for index, value in zip(beat_indices, external_downbeats)
+            if abs(float(beats[index] - value)) < 0.22 * max(60.0 / bpm, 1e-9)
+        ]
+        if aligned:
+            downbeat = max(set(aligned), key=aligned.count)
     swung = is_swung(features, beats)
 
     level = LEVELS[difficulty]
@@ -988,7 +1078,11 @@ def make_chart(
             "lane_evidence": "percussive and harmonic spectral roles with harmonic chroma cycle matching",
             "harmonic_percussive_separation": True,
             "section_activity": "local RMS and percussive attack density",
-            "generator": "RhythmGame music-phrase pattern v8",
+            "beat_tracker": (analysis_backends or {}).get("beat_tracker", "built-in tempo/phase tracker"),
+            "source_separation": (analysis_backends or {}).get("source_separation", "built-in HPSS"),
+            "analysis_device": (analysis_backends or {}).get("device", "CPU"),
+            "ai_analysis_status": (analysis_backends or {}).get("status", "optional AI runtime not installed"),
+            "generator": "RhythmGame music-phrase pattern v8 + optional Demucs/Beat This fusion",
         },
         "notes": notes,
     }

@@ -3,10 +3,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import librosa
 import pandas as pd
 import streamlit as st
 
-from audio_io import load_uploaded_audio
+from ai_analysis import run_advanced_analysis
+from audio_io import uploaded_audio_path
 from chart_generator import LANES, make_chart
 
 
@@ -74,24 +76,26 @@ if uploaded:
 
     if st.button("Analyze song and generate chart", type="primary"):
         try:
-            with st.spinner("Separating percussion and sustained instruments, then analyzing attacks, tempo, groove and phrases…"):
-                audio, sample_rate = load_uploaded_audio(uploaded)
-                bpm_override = (
-                    float(bpm_override_text) if bpm_override_text.strip() else None
-                )
-                chart = make_chart(
-                    audio,
-                    sample_rate,
-                    difficulty,
-                    subdivisions,
-                    bpm_override,
-                    offset_ms,
-                    density,
-                    chords,
-                    holds,
-                )
-                st.session_state["chart"] = chart
-                st.session_state["audio_name"] = uploaded.name
+            with st.spinner("Analyzing the song with the available audio engines…"):
+                with uploaded_audio_path(uploaded) as source_path:
+                    audio, sample_rate = librosa.load(str(source_path), sr=22050, mono=True)
+                    advanced = run_advanced_analysis(
+                        audio, sample_rate, source_path=source_path,
+                        report=lambda message: st.write(message),
+                    )
+                    bpm_override = (
+                        float(bpm_override_text) if bpm_override_text.strip() else None
+                    )
+                    chart = make_chart(
+                        audio, sample_rate, difficulty, subdivisions, bpm_override,
+                        offset_ms, density, chords, holds,
+                        beat_times=advanced.beat_times,
+                        downbeat_times=advanced.downbeat_times,
+                        stem_evidence=advanced.stem_evidence,
+                        analysis_backends=advanced.backends,
+                    )
+                    st.session_state["chart"] = chart
+                    st.session_state["audio_name"] = uploaded.name
         except Exception as exc:
             st.error(f"Could not analyze this file: {exc}")
 

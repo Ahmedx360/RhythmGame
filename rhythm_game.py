@@ -43,8 +43,16 @@ def generate_chart(song: Path, options: dict[str, Any],
 
     report("Reading the song...")
     audio, rate = librosa.load(str(song), sr=SR, mono=True)
-    report("Finding beats, notes and holds...")
-    data = make_chart(audio, rate, **options)
+    from ai_analysis import run_advanced_analysis
+    advanced = run_advanced_analysis(audio, rate, source_path=song, report=report)
+    report("Finding notes, holds and musical patterns...")
+    data = make_chart(
+        audio, rate, **options,
+        beat_times=advanced.beat_times,
+        downbeat_times=advanced.downbeat_times,
+        stem_evidence=advanced.stem_evidence,
+        analysis_backends=advanced.backends,
+    )
     try:
         chart_path_for(song).write_text(json.dumps(data, indent=2), encoding="utf-8")
         saved = True

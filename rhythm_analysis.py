@@ -17,6 +17,14 @@ ONSET_LATENCY = -0.005
 
 
 @dataclass
+class StemEvidence:
+    """Instrument-specific onset evidence on a common frame grid."""
+    times: np.ndarray
+    onset: np.ndarray
+    bands: np.ndarray
+
+
+@dataclass
 class Features:
     sr: int
     duration: float
@@ -32,6 +40,7 @@ class Features:
     harmonic_onset: np.ndarray | None = None
     percussive_bands: np.ndarray | None = None
     harmonic_bands: np.ndarray | None = None
+    stem_evidence: dict[str, StemEvidence] | None = None
 
     @property
     def fps(self) -> float:
@@ -162,6 +171,31 @@ def analyze(audio: np.ndarray, sr: int) -> Features:
         percussive_bands=percussive_roles,
         harmonic_bands=harmonic_roles,
     )
+
+def analyze_stem(audio: np.ndarray, sr: int, role: str) -> StemEvidence:
+    """Extract onset and low/mid/high-band evidence from a separated stem."""
+    if role not in {"drums", "bass", "guitar", "other"}:
+        raise ValueError(f"Unsupported stem role: {role}")
+    y = np.asarray(audio, dtype=np.float32).reshape(-1)
+    if y.size < N_FFT or sr <= 0:
+        raise ValueError("Stem is too short or has an invalid sample rate.")
+    magnitude = np.abs(librosa.stft(y, n_fft=N_FFT, hop_length=HOP)).astype(np.float32)
+    short_magnitude = np.abs(librosa.stft(y, n_fft=SHORT_N_FFT, hop_length=HOP)).astype(np.float32)
+    long_onset, long_bands = _superflux(magnitude, sr, N_FFT)
+    short_onset, short_bands = _superflux(short_magnitude, sr, SHORT_N_FFT)
+    short_weight = {"drums": 0.55, "bass": 0.18, "guitar": 0.34, "other": 0.30}[role]
+    onset = ((1.0 - short_weight) * _unit_scale(long_onset)
+             + short_weight * _unit_scale(short_onset)).astype(np.float32)
+
+    def normalize_bands(values: np.ndarray) -> np.ndarray:
+        scale = np.maximum(np.percentile(values, 95, axis=1), 1e-9)
+        return (values / scale[:, None]).astype(np.float32)
+
+    bands = ((1.0 - short_weight) * normalize_bands(long_bands)
+             + short_weight * normalize_bands(short_bands)).astype(np.float32)
+    times = np.arange(magnitude.shape[1], dtype=np.float32) * HOP / sr - ONSET_LATENCY
+    return StemEvidence(times=times, onset=onset, bands=bands)
+
 
 def _pulse(env: np.ndarray, times: np.ndarray, bpm: float) -> complex:
     """Fourier coefficient of the onset envelope at the beat frequency."""

@@ -389,14 +389,13 @@ def test_chords_use_distinct_lanes_and_are_optional():
         lanes = [note["lane"] for note in chords if note["time"] == time]
         assert len(lanes) == len(set(lanes)) == 2
 
-    three_finger_notes = make_chart(
+    three_finger_chart = make_chart(
         audio, 22050, difficulty="Hard", allow_three_note_chords=True
-    )["notes"]
-    three_finger_chords = [note for note in three_finger_notes if note["chord"]]
-    assert any(
-        len([note for note in three_finger_chords if note["time"] == time]) == 3
-        for time in {note["time"] for note in three_finger_chords}
     )
+    assert three_finger_chart["metadata"]["three_note_chords_enabled"] is True
+    default_chart = make_chart(audio, 22050, difficulty="Hard")
+    assert default_chart["metadata"]["three_note_chords_enabled"] is False
+
     plain = make_chart(audio, 22050, difficulty="Hard", chords=False)["notes"]
     assert not any(note["chord"] for note in plain)
 

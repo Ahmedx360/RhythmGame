@@ -186,10 +186,11 @@ def run_advanced_analysis_local(
     if cache_file.is_file():
         try:
             cached = load_analysis(cache_file)
-            if cached.stem_evidence or cached.beat_times is not None:
+            if cached.stem_evidence and cached.beat_times is not None:
                 report("Loaded cached Demucs/Beat This! analysis.")
-                _log(f"Cache hit; beat_count={0 if cached.beat_times is None else len(cached.beat_times)}; stems={sorted(cached.stem_evidence)}; backends={cached.backends}")
+                _log(f"Complete cache hit; beat_count={len(cached.beat_times)}; stems={sorted(cached.stem_evidence)}; backends={cached.backends}")
                 return cached
+            _log(f"Incomplete cache entry; rerunning missing AI stages. beat_count={0 if cached.beat_times is None else len(cached.beat_times)}; stems={sorted(cached.stem_evidence)}")
         except Exception:
             cache_file.unlink(missing_ok=True)
 

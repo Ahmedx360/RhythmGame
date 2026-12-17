@@ -197,7 +197,11 @@ def test_grid_stays_locked_to_the_music(bpm):
         for note in chart["notes"]
     ]
     assert chart["metadata"]["bpm"] == pytest.approx(bpm, abs=0.2)
-    assert max(errors) < 0.03
+    worst = max(chart["notes"], key=lambda note: abs(
+        (note["time"] - 0.5)
+        - round((note["time"] - 0.5) / eighth) * eighth
+    ))
+    assert max(errors) < 0.03, f"worst off-grid note: {worst}"
 
 
 def test_difficulties_are_clearly_different():

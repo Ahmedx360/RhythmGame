@@ -2,7 +2,7 @@ name: Python checks
 
 on:
   push:
-    branches: [main, "feature/**"]
+    branches: [main, "feature/**", "ui-modernize"]
   pull_request:
     branches: [main]
 
@@ -21,6 +21,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
+          python -m pip install -r matchmaking/requirements.txt
           python -m pip install pytest
       - name: Compile Python files
         run: python -m compileall -q .

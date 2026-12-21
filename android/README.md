@@ -20,10 +20,13 @@ It deliberately does **not** include chart generation.
   favorites and local leaderboards.
 - Combo score multipliers: x2 at 15 combo, x4 at 30, and x8 at 90. A miss
   or an unmatched tap in an empty lane resets the combo and multiplier.
-- Player-hosted multiplayer room mode (this feature branch): connect directly
-  to a Windows PC room host, choose a shared library song, prepare matching
-  charts, play a synchronized battle, and view the score ranking before
-  returning to the room. Every player must have the track and chart locally.
+- Render-hosted online multiplayer: create or join six-digit rooms, browse open
+  rooms, choose a shared library song, confirm matching local charts, play a
+  synchronized battle, and view the score ranking. Render coordinates rooms,
+  players, readiness, match state and submitted scores; a Render Postgres
+  database stores room, player, match and result history. No Windows PC host
+  or port forwarding is required. Each player still needs the selected track
+  and matching chart in their own Collection.
 - Main menu, song select, results, player settings and a device-local leaderboard.
 - Local top-ten per song and an all-song high-score table. Each player keeps
   their best score for each song. Scores never leave the device.
@@ -179,18 +182,38 @@ The Android player has no A/S/D or arrow-key gameplay bindings. Bluetooth/Xbox
 controller remapping is not included in this first port.
 
 
-## Player-hosted multiplayer (feature/online-multiplayer-p2p)
+## Render-hosted online multiplayer
 
-Start the separate Windows multiplayer host from the bundle published with this
-branch. Open MULTIPLAYER from the Android home menu. The first phone creates
-the room; the host selects a song and shares the six-digit room code. Other
-players join with the Windows PC's LAN IP, TCP port 8765, and room code.
-Up to eight players can join.
+Open **MULTIPLAYER** from the Android home menu. Create an online room and
+share its six-digit code, or use **Find online rooms** / **Join with room code**.
+Up to eight players can join. Room discovery and gameplay coordination both
+use the Render service over HTTPS and secure WebSockets; the Android app never
+falls back to LAN discovery, a Windows host, or a direct TCP connection.
 
-Each player must have the selected track and matching chart in their own
-Collection. Local MP3 filenames/charts must match on every phone; YouTube
-tracks must be in each player's playlist and their matching chart must be
-cached or bundled. The Windows host coordinates room state and ranking only;
-it does not transfer audio/video. Internet play requires manual TCP port
-forwarding and a reachable public address. No NAT traversal or relay is
-included yet.
+The room creator selects the song and difficulty. Each player must have the
+selected track and matching chart in their own Collection, then press **Ready**.
+When all connected players are ready, the room creator can start the battle.
+Results are ranked by score, accuracy and combo.
+
+Render is authoritative for room state, player membership, readiness,
+round lifecycle and score submissions. The Postgres database stores rooms,
+players, matches, participants, and submitted results. The Render service
+exposes `GET /v1/rooms`, `GET /v1/leaderboard`, and the
+`wss://rhythmgame-matchmaking.onrender.com/v1/ws` multiplayer socket.
+
+The Android client sends a per-install player identity and stores a per-room
+session token so a player can rejoin their room after a connection interruption.
+The selected audio/video is not uploaded to Render; each phone plays its local
+MP3 or YouTube source and uses its local chart. Scores are client-submitted and
+are persisted for match history, but are not independently anti-cheat verified.
+
+### Render deployment
+
+The root `render.yaml` updates the existing `rhythmgame-matchmaking` service
+to run the FastAPI/WebSocket server and provisions a Render Postgres database.
+In the Render Dashboard, sync the repository Blueprint on the
+`ui-modernize` branch, confirm the `rhythmgame-multiplayer-db` database
+resource, then manually deploy the `rhythmgame-matchmaking` service (automatic
+deploy remains disabled). The database plan in the Blueprint is the smallest
+paid persistent Postgres plan; Render's free Postgres expires after 30 days.
+

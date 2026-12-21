@@ -4,6 +4,7 @@ services:
     runtime: python
     plan: free
     region: oregon
+    numInstances: 1
     buildCommand: pip install -r matchmaking/requirements.txt
     startCommand: uvicorn matchmaking.server:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health

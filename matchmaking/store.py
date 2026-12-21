@@ -184,8 +184,6 @@ class MultiplayerStore:
                 ).fetchone()
                 if not room or room["closed_at"] is not None:
                     raise StoreError("Room not found. Check the room code.", 404)
-                if room["phase"] != "lobby":
-                    raise StoreError("A battle is active. Join after the host returns to the room.", 409)
 
                 existing = conn.execute(
                     """
@@ -195,6 +193,11 @@ class MultiplayerStore:
                     """,
                     (room_code, player_id),
                 ).fetchone()
+                if room["phase"] != "lobby" and not (
+                    room["phase"] == "results" and existing is not None
+                ):
+                    raise StoreError("A battle is active. New players can join after the host returns to the room.", 409)
+
                 is_host = False
                 if existing:
                     if not existing_token or not secrets.compare_digest(existing["token_hash"], token_hash):
@@ -269,6 +272,18 @@ class MultiplayerStore:
             "max_players": room["max_players"],
             "players": players,
         }
+
+    def current_results(self, room_code: str) -> list[dict[str, Any]] | None:
+        with self.pool.connection() as conn:
+            room = conn.execute(
+                """
+                SELECT phase, current_round_id FROM rooms WHERE room_code = %s
+                """,
+                (room_code,),
+            ).fetchone()
+            if not room or room["phase"] != "results" or not room["current_round_id"]:
+                return None
+            return self._results(conn, room["current_round_id"])
 
     def list_rooms(self) -> list[dict[str, Any]]:
         with self.pool.connection() as conn:

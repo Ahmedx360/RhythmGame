@@ -17,6 +17,7 @@ services:
 databases:
   - name: rhythmgame-multiplayer-db
     plan: 0.1c-256mb
+    diskSizeGB: 1
     region: oregon
     postgresMajorVersion: "18"
     databaseName: rhythmgame_multiplayer

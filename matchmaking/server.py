@@ -314,12 +314,13 @@ async def establish_session(
         details = await asyncio.to_thread(
             store.join_room, room_code, player_id, name, existing_token
         )
-        session = PlayerSession(room_code, player_id, details["player_token"], False)
+        session = PlayerSession(room_code, player_id, details["player_token"], bool(details["is_host"]))
         await websocket.send_json({
             "type": "room_joined",
             "room_code": room_code,
             "player_id": player_id,
             "player_token": session.player_token,
+            "is_host": session.is_host,
         })
         return session
     raise StoreError("Create or join a room first.")

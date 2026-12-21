@@ -53,7 +53,11 @@ plan in the blueprint.
 
 The database is initialized idempotently when the API starts. Room membership
 and match state are read from Postgres; active WebSocket objects are held by
-the single web-service process to broadcast state to connected phones.
+the web-service process to broadcast state to connected phones. Keep this
+service at one instance for this first implementation. Scaling to multiple
+instances requires shared cross-instance pub/sub (for example Render Key
+Value/Redis or Postgres notifications), because WebSocket connections are
+owned by the instance that accepted them.
 
 ## API
 
@@ -64,7 +68,8 @@ the single web-service process to broadcast state to connected phones.
 
 WebSocket clients begin with a `create_room` or `join_room` JSON message.
 Each room session receives a player token. The Android app stores that token
-locally and sends it when rejoining the same room. Subsequent messages support
+locally and sends it when manually rejoining the same room after a disconnect.
+Automatic reconnect/backoff is not implemented yet. Subsequent messages support
 song selection, ready state, battle start, score submission, return to lobby,
 leave and heartbeat.
 

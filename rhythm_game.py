@@ -168,8 +168,8 @@ class App:
         bpm = None
         if self.bpm:
             bpm = float(self.bpm)
-            if not 40 <= bpm <= 240:
-                raise ValueError("BPM must be between 40 and 240.")
+            if not 40 <= bpm <= 250:
+                raise ValueError("BPM must be between 40 and 250.")
         return {
             "difficulty": DIFFICULTIES[self.difficulty],
             "holds": self.holds,
@@ -202,7 +202,7 @@ class App:
             self.amount = (self.amount + step) % len(NOTE_AMOUNTS)
         elif key == "bpm":
             current = int(float(self.bpm)) if self.bpm else 120 - step
-            self.bpm = str(max(40, min(240, current + step)))
+            self.bpm = str(max(40, min(250, current + step)))
 
     def select(self) -> None:
         key = self.rows()[self.row][0]

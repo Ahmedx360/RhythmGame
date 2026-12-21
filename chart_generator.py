@@ -9,9 +9,10 @@ import numpy as np
 
 from holds import apply_holds, hold_end, sustain_seconds
 from rhythm_analysis import (
-    HOP, Features, StemEvidence, analyze, beat_map, estimate_tempo,
-    find_downbeat, is_swung,
+    HOP, MAX_TEMPO, Features, StemEvidence, analyze, beat_map, double_time,
+    estimate_tempo, find_downbeat, is_swung, refine_beats,
 )
+from song_structure import Structure, analyze_structure, find_fills
 
 SR = 22050
 LANES = ("left", "middle", "right")
@@ -24,13 +25,15 @@ class Level:
     steps_per_beat: int      # finest rhythm this level uses
     jack_gap: float          # same-lane repeats faster than this are avoided
     chords_per_bar: float
+    follow: float = 1.0      # share of a bar's audible attacks the chart may use
+    rolls: bool = False      # fast fills may use same-lane rolls
 
 
 LEVELS = {
-    "Easy": Level(1.4, 0.34, 2, 0.60, 0.0),
-    "Normal": Level(2.6, 0.22, 2, 0.34, 0.25),
-    "Hard": Level(5.0, 0.09, 4, 0.17, 1.60),
-    "Very Hard": Level(6.2, 0.09, 4, 0.17, 1.60),
+    "Easy": Level(1.4, 0.34, 2, 0.60, 0.0, 0.45),
+    "Normal": Level(2.6, 0.22, 2, 0.34, 0.25, 0.65),
+    "Hard": Level(5.0, 0.09, 4, 0.17, 1.15, 0.85, True),
+    "Very Hard": Level(6.2, 0.09, 4, 0.17, 1.30, 1.0, True),
 }
 
 
@@ -372,7 +375,9 @@ def _bar_groups(features: Features, candidates: list[Candidate]) -> dict[int, in
 
 
 def _select(features: Features, candidates: list[Candidate], groups: dict[int, int],
-            level: Level, rate_scale: float) -> list[Candidate]:
+            level: Level, rate_scale: float,
+            structure: Structure | None = None,
+            fills: set[int] | None = None) -> list[Candidate]:
     """Choose the notes to play, bar by bar, within the difficulty's budget."""
     if not candidates:
         return []
@@ -411,8 +416,21 @@ def _select(features: Features, candidates: list[Candidate], groups: dict[int, i
             0.55,
             1.30,
         ))
+        if structure is not None:
+            # Whole-song pass: the bar's place in the song (quiet verse versus
+            # loud chorus) sets the budget; a hand-made chart swings from a
+            # third of its average rate to 1.7x. The local measure above keeps
+            # a small say so a sudden break inside a section is still followed.
+            intensity = float(np.clip(
+                structure.rate_of(bar) ** 0.8 * intensity ** 0.2, 0.3, 1.75))
+        if fills and bar in fills:
+            intensity *= 1.25
         carry += level.notes_per_second * rate_scale * intensity * span
         budget = int(round(carry))
+        # Never ask for more notes than the bar has audible attacks (a
+        # hand-made chart takes about two thirds of them).
+        audible = sum(1 for c in members if c.strength >= 0.5)
+        budget = min(budget, int(round(level.follow * audible)) + 1)
 
         # A bar that repeats an earlier one reuses that bar's rhythm.
         remembered = patterns.get(groups[bar], set())
@@ -834,6 +852,61 @@ def _assign_lanes(notes: list[Candidate], groups: dict[int, int], level: Level) 
     for note, lane in zip(notes, best[1]):
         note.lane = lane
 
+MOTIFS = (
+    (0, 1, 2, 1),
+    (0, 1, 0, 1, 2, 1, 2, 1),
+    (1, 0, 1, 2),
+    (2, 0, 1, 0),
+    (0, 2, 1, 0),
+)
+ROLL_LENGTH = 6
+
+
+def _shape_streams(notes: list[Candidate], fill_bars: set[int], max_gap: float = 0.30,
+                   min_run: int = 4, rolls: bool = False) -> int:
+    """Turn fast runs inside fills into readable rolls, stairs and waves.
+
+    In hand-made charts a fast run is often the same lane four to six times
+    (3.4x more common than chance) and otherwise a repeating wave that never
+    crosses the screen in one step. Returns the number of runs shaped.
+    """
+    shaped, i = 0, 0
+    while i < len(notes):
+        if notes[i].bar not in fill_bars or notes[i].hold:
+            i += 1
+            continue
+        j = i
+        while (j + 1 < len(notes) and notes[j + 1].bar in fill_bars
+               and not notes[j + 1].hold
+               and notes[j + 1].time - notes[j].time <= max_gap):
+            j += 1
+        run = notes[i:j + 1]
+        if len(run) >= min_run and rolls and (run[0].bar + shaped) % 3 == 0:
+            length = min(len(run), ROLL_LENGTH)
+            lane = run[0].lane
+            for note in run[:length]:
+                note.lane = lane
+            for step, note in enumerate(run[length:]):
+                note.lane = (lane + 1 + step % 2) % 3 if lane != 1 else 2 * (step % 2)
+            shaped += 1
+        elif len(run) >= min_run:
+            motif = MOTIFS[(run[0].bar * 7 + shaped) % len(MOTIFS)]
+            falling = run[-1].pitch - run[0].pitch < -0.15
+            previous = notes[i - 1].lane if i else None
+            offset = next((k for k in range(len(motif))
+                           if previous is None
+                           or (2 - motif[k] if falling else motif[k]) != previous), 0)
+            for step, note in enumerate(run):
+                lane = motif[(offset + step) % len(motif)]
+                note.lane = 2 - lane if falling else lane
+            shaped += 1
+        i = j + 1
+    return shaped
+
+
+PHRASE_REST = 0.6  # seconds of silence that end or start a phrase
+
+
 def _add_chords(
     notes: list[Candidate], preference: np.ndarray, level: Level,
     allow_three_note_chords: bool = False,
@@ -850,9 +923,19 @@ def _add_chords(
     bars = len({c.bar for c in notes})
     budget = int(np.ceil(bars * level.chords_per_bar))
     raw = np.stack([np.maximum(c.bands, 0.0) for c in notes])
+    # Hand-made charts put chords right after a pause and just before one
+    # (44-53% of notes after a 0.6-0.8 s gap are chords, against 26% overall),
+    # and not because the note is louder. Phrase edges therefore get a lift.
+    def phrase_edge(i: int) -> float:
+        after_rest = i > 0 and notes[i].time - notes[i - 1].time >= PHRASE_REST
+        before_rest = (i + 1 < len(notes)
+                       and notes[i + 1].time - notes[i].time >= PHRASE_REST)
+        return (1.4 if after_rest else 0.0) + (1.0 if before_rest else 0.0)
+
     order = sorted(
         range(len(notes)),
-        key=lambda i: notes[i].strength * (0.55 + 0.15 * float(raw[i].sum())),
+        key=lambda i: (notes[i].strength * (0.55 + 0.15 * float(raw[i].sum()))
+                       + 0.35 * phrase_edge(i)),
         reverse=True,
     )
 
@@ -1001,12 +1084,23 @@ def make_chart(
             median_interval = float(np.median(intervals))
             sane = intervals[(intervals >= 0.55 * median_interval) & (intervals <= 1.45 * median_interval)]
             neural_bpm = 60.0 / median_interval if median_interval > 0 else 0.0
-            if sane.size >= 6 and 40.0 <= neural_bpm <= 240.0 and len(external_beats) >= 8:
+            if sane.size >= 6 and 40.0 <= neural_bpm <= MAX_TEMPO and len(external_beats) >= 8:
                 beats = external_beats
+                if double_time(features, neural_bpm):
+                    # Beat This! sometimes tracks every second beat of a very
+                    # fast song; the envelope signature of that mistake is the
+                    # same one the built-in tracker corrects.
+                    beats = np.sort(np.concatenate(
+                        [beats, (beats[:-1] + beats[1:]) / 2.0]))
+                    neural_bpm *= 2.0
                 bpm = estimated_bpm = float(neural_bpm)
                 variable = bool(np.std(sane) / max(float(np.mean(sane)), 1e-9) > 0.025)
                 used_neural_beats = True
 
+    if not used_neural_beats:
+        # Second tempo pass: pull the grid onto the strong hits actually heard.
+        hits = np.array([t for t, strength in _onset_peaks(features) if strength >= 0.8])
+        beats = refine_beats(beats, hits)
     downbeat = find_downbeat(features, beats)
     if used_neural_beats and downbeat_times is not None:
         external_downbeats = np.asarray(downbeat_times, dtype=np.float64).reshape(-1)
@@ -1031,14 +1125,22 @@ def make_chart(
     if not candidates:
         raise ValueError("No clear rhythmic onsets were found in this audio.")
     groups = _bar_groups(features, candidates)
+    structure = analyze_structure(features, beats, downbeat)
+    audible_counts: dict[int, int] = {}
+    for time, strength in primary_peaks:
+        if strength >= 0.5:
+            bar = structure.bar_at(time)
+            audible_counts[bar] = audible_counts.get(bar, 0) + 1
+    fills = find_fills(structure, audible_counts)
     if holds:
         for c in candidates:
             c.hold_end = hold_end(c.time, sustain_seconds(features, c.time), beats)
             if c.hold_end is not None:
                 c.score *= 1.25  # a long note is worth keeping over a short hit
-    selected = _select(features, candidates, groups, level, rate_scale)
+    selected = _select(features, candidates, groups, level, rate_scale, structure, fills)
     if selected:
         _assign_lanes(selected, groups, level)
+        stream_count = _shape_streams(selected, fills, rolls=level.rolls)
         if holds:
             apply_holds(selected, difficulty)
         if chords:
@@ -1079,7 +1181,14 @@ def make_chart(
             "lane_count": 3,
             "note_count": len(notes),
             "hold_count": sum(1 for n in notes if n["duration"] > 0),
-            "analysis_passes": 3,
+            "analysis_passes": 4,
+            "sections": [
+                {"start": round(sec.start, 2), "end": round(sec.end, 2),
+                 "energy": round(sec.energy, 2), "label": sec.label}
+                for sec in structure.sections
+            ],
+            "fill_count": len(fills),
+            "stream_count": stream_count if selected else 0,
             "onset_method": "HPSS harmonic/percussive + multi-resolution SuperFlux + beat-grid recovery",
             "lane_patterning": "4/6/8-note streams, repeated three-note arpeggio cycles, alternating rolls and melodic staircases",
             "chord_method": (
@@ -1094,7 +1203,7 @@ def make_chart(
             "source_separation": (analysis_backends or {}).get("source_separation", "built-in HPSS"),
             "analysis_device": (analysis_backends or {}).get("device", "CPU"),
             "ai_analysis_status": (analysis_backends or {}).get("status", "optional AI runtime not installed"),
-            "generator": "RhythmGame music-phrase pattern v8 + optional Demucs/Beat This fusion",
+            "generator": "RhythmGame music-phrase pattern v9 (song-structure pass) + optional Demucs/Beat This fusion",
         },
         "notes": notes,
     }

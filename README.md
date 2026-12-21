@@ -149,3 +149,11 @@ Times are seconds from the start of the decoded audio. Schedule note arrival aga
 ## YouTube video mode
 
 RhythmGame can stream videos from a configurable YouTube playlist while playing pre-generated charts. The Windows game embeds Chromium through Qt WebEngine; it does not open a separate Edge browser window. See [YOUTUBE-STREAMING.md](YOUTUBE-STREAMING.md) for playlist syntax, chart filenames, start-time alignment, requirements, and limitations. Edit `youtube_videos.txt` beside the game executable to add your videos.
+
+## Song-structure pass (chart generator)
+
+Besides the neural beats and stems, the generator listens to the whole song once before it writes any note (`song_structure.py`): every bar gets an intensity from loudness, attack activity, bass and brightness, bars are grouped into calm, steady and intense sections, and the note budget follows that curve (about a third of the average rate in quiet parts, up to 1.7x in loud ones). It also:
+
+- corrects tempo octave errors (very fast songs, e.g. 220 BPM, were read at half tempo; Beat This! half-time output is checked the same way) and nudges the beat grid onto the hits actually heard;
+- finds fill bars (a burst of attacks at a phrase end) and shapes fast runs there into same-lane rolls (Hard and up) or waves that never cross the screen in one step;
+- places chords after and before pauses, as hand-made charts do, and limits each bar to what is audible in it.

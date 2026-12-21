@@ -41,6 +41,8 @@ class Features:
     percussive_bands: np.ndarray | None = None
     harmonic_bands: np.ndarray | None = None
     stem_evidence: dict[str, StemEvidence] | None = None
+    low_energy: np.ndarray | None = None   # loudness below 180 Hz (kick and bass)
+    brightness: np.ndarray | None = None   # spectral centroid of the whole mix, in octaves
 
     @property
     def fps(self) -> float:
@@ -151,6 +153,10 @@ def analyze(audio: np.ndarray, sr: int) -> Features:
     centroid = (frequencies[mid] @ power) / np.maximum(power.sum(axis=0), 1e-9)
     frames = magnitude.shape[1]
     spectrum = harmonic_magnitude[frequencies <= 3000].copy()
+    all_power = magnitude ** 2
+    brightness = np.log2(np.maximum(
+        (frequencies @ all_power) / np.maximum(all_power.sum(axis=0), 1e-9), 50.0))
+    low_energy = np.sqrt((magnitude[frequencies < 180.0] ** 2).mean(axis=0))
     return Features(
         spectrum=spectrum,
         tone_level=float(np.percentile(spectrum.max(axis=0), 90)),
@@ -170,6 +176,8 @@ def analyze(audio: np.ndarray, sr: int) -> Features:
         harmonic_onset=harmonic_onset.astype(np.float32),
         percussive_bands=percussive_roles,
         harmonic_bands=harmonic_roles,
+        low_energy=low_energy.astype(np.float32),
+        brightness=brightness.astype(np.float32),
     )
 
 def analyze_stem(audio: np.ndarray, sr: int, role: str) -> StemEvidence:
@@ -246,14 +254,36 @@ def _rough_tempo(features: Features) -> float:
     return float(trials[int(np.argmax(scores))])
 
 
+MAX_TEMPO = 250.0
+
+
+def double_time(features: Features, bpm: float) -> bool:
+    """True when ``bpm`` is half the real tempo of a fast, even note stream.
+
+    The tempo search stops at 215 BPM and prefers 120, so a song at 220 BPM is
+    heard at 110. The sign of that mistake is an envelope with energy on the
+    sixteenth-note grid of the found tempo but almost none on its eighth-note
+    grid or on the beat itself: the player's eighth notes have been read as
+    sixteenths. Ordinary 16th-note hi-hats do not trigger this because the
+    kick and snare put energy on the eighth grid.
+    """
+    if bpm < 90.0 or bpm * 2.0 > MAX_TEMPO:
+        return False
+    env = features.onset - features.onset.mean()
+    pulse = [abs(_pulse(env, features.times, bpm * k)) for k in (1, 2, 4)]
+    return pulse[2] >= 2.0 * pulse[1] and pulse[2] >= 2.0 * pulse[0]
+
+
 def estimate_tempo(features: Features, override: float | None) -> tuple[float, float]:
     """Return (bpm used, bpm estimated from the audio)."""
     rough = _rough_tempo(features)
     estimated = _refine_bpm(features.onset, features.times, rough)
+    if double_time(features, estimated):
+        estimated = _refine_bpm(features.onset, features.times, estimated * 2.0)
     if override is None:
         return estimated, estimated
-    if not 40.0 <= float(override) <= 240.0:
-        raise ValueError("BPM must be between 40 and 240.")
+    if not 40.0 <= float(override) <= MAX_TEMPO:
+        raise ValueError(f"BPM must be between 40 and {MAX_TEMPO:.0f}.")
     return float(override), estimated
 
 
@@ -354,3 +384,40 @@ def is_swung(features: Features, beats: np.ndarray) -> bool:
 
     straight = max(energy(0.5), energy(0.25), energy(0.75))
     return energy(2 / 3) > 1.6 * straight
+
+
+def refine_beats(beats: np.ndarray, hit_times: np.ndarray,
+                 max_shift: float = 0.035, span: int = 8) -> np.ndarray:
+    """Second tempo pass: pull the beat grid onto the strong hits actually heard.
+
+    The first pass measures the pulse of the whole onset envelope, which is
+    precise on average but can sit a few milliseconds off the drums, and can
+    lag when a live performance wanders. Here the median distance between
+    strong hits and their nearest beat is measured in a sliding window of
+    ``span`` beats and removed. The correction is small by design (at most
+    ``max_shift``) and only applied where enough hits agree.
+    """
+    if len(beats) < span or len(hit_times) < 6:
+        return beats
+    index = np.clip(np.searchsorted(beats, hit_times), 1, len(beats) - 1)
+    before, after = beats[index - 1], beats[index]
+    nearest = np.where(hit_times - before < after - hit_times, index - 1, index)
+    residual = hit_times - beats[nearest]
+    usable = np.abs(residual) <= 0.06
+    if usable.sum() < 6:
+        return beats
+    residual, nearest = residual[usable], nearest[usable]
+
+    shifts = np.full(len(beats), np.nan)
+    for i in range(len(beats)):
+        near = np.abs(nearest - i) <= span // 2
+        if near.sum() >= 5:
+            shifts[i] = np.median(residual[near])
+    if np.isnan(shifts).all():
+        return beats
+    known = ~np.isnan(shifts)
+    shifts = np.interp(np.arange(len(beats)), np.flatnonzero(known), shifts[known])
+    # Smooth, so the grid bends gently instead of jittering from beat to beat.
+    padded = np.pad(shifts, 2, mode="edge")
+    shifts = np.convolve(padded, np.ones(5) / 5.0, mode="valid")
+    return beats + np.clip(shifts, -max_shift, max_shift)

@@ -175,8 +175,17 @@ async def unregister_socket(session: PlayerSession, websocket: WebSocket) -> Non
 
 @app.get("/health")
 def health() -> dict[str, Any]:
-    configured = bool(os.environ.get("DATABASE_URL"))
-    return {"ok": True, "database_configured": configured, "service": "rhythmgame-multiplayer"}
+    store = getattr(app.state, "store", None)
+    if store is None:
+        raise HTTPException(status_code=503, detail="Multiplayer database is not configured.")
+    try:
+        ready = store.ping()
+    except Exception:
+        raise HTTPException(status_code=503, detail="Multiplayer database is unavailable.") from None
+    if not ready:
+        raise HTTPException(status_code=503, detail="Multiplayer database is unavailable.")
+    return {"ok": True, "database_configured": True, "database_ready": True,
+            "service": "rhythmgame-multiplayer"}
 
 
 @app.get("/v1/rooms")

@@ -204,8 +204,10 @@ exposes `GET /v1/rooms`, `GET /v1/leaderboard`, and the
 `wss://rhythmgame-matchmaking.onrender.com/v1/ws` multiplayer socket.
 
 The Android client sends a per-install player identity and stores a per-room
-session token so a player can rejoin their room after a connection interruption.
-The selected audio/video is not uploaded to Render; each phone plays its local
+session token. After a connection interruption, reopen Multiplayer and rejoin
+with the same room code to restore that player identity. Automatic reconnect
+with exponential backoff is not implemented yet. The selected audio/video is
+not uploaded to Render; each phone plays its local
 MP3 or YouTube source and uses its local chart. Scores are client-submitted and
 are persisted for match history, but are not independently anti-cheat verified.
 

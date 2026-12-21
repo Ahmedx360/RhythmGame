@@ -848,14 +848,19 @@ class MainActivity : Activity() {
             }
             return
         }
-        dialog("Online multiplayer", "Battle friends on the same song.")
-            .action("Create a room", ButtonStyle.PRIMARY) { promptMultiplayerConnection(createRoom = true) }
-            .action("Find online rooms") { showLanRoomBrowser() }
-            .action("Join manually") { promptMultiplayerConnection(createRoom = false) }
+        dialog(
+            "Online multiplayer",
+            "Rooms, player lists, synchronized battles and match scores run on the RhythmGame Render service."
+        )
+            .action("Create an online room", ButtonStyle.PRIMARY) {
+                connectMultiplayer(createRoom = true, roomCode = "")
+            }
+            .action("Find online rooms") { showOnlineRoomBrowser() }
+            .action("Join with room code") { promptMultiplayerConnection() }
             .show()
     }
 
-    private fun showLanRoomBrowser() {
+    private fun showOnlineRoomBrowser() {
         val modern = dialog("Online rooms")
         val status = arcade.text("", 12f, ArcadeUi.MUTED, gravity = Gravity.CENTER)
         val roomList = arcade.column()
@@ -864,7 +869,7 @@ class MainActivity : Activity() {
 
         fun scanRooms() {
             scanButton.isEnabled = false
-            status.text = "Contacting room directory…"
+            status.text = "Contacting Render…"
             roomList.removeAllViews()
             Thread({
                 val result = runCatching { InternetRoomDiscovery.scan() }
@@ -875,9 +880,9 @@ class MainActivity : Activity() {
                     val rooms = result.getOrDefault(emptyList())
                     status.text = when {
                         result.isFailure ->
-                            "Room directory unavailable. Check your internet connection and try again."
-                        rooms.isEmpty() -> "No public rooms are available right now."
-                        else -> "${rooms.size} online room(s)"
+                            "Online service unavailable. Check your internet connection and try again."
+                        rooms.isEmpty() -> "No online rooms are available right now."
+                        else -> "\${rooms.size} online room(s)"
                     }
                     rooms.forEach { room ->
                         val state = when {
@@ -888,69 +893,72 @@ class MainActivity : Activity() {
                         }
                         val card = arcade.card(roomList, 12)
                         card.addView(arcade.text(
-                            "${room.hostName}  ·  ${room.playerCount}/${room.maxPlayers} players",
+                            "\${room.hostName}  ·  \${room.playerCount}/\${room.maxPlayers} players",
                             14f, if (room.canJoin) ArcadeUi.WHITE else ArcadeUi.MUTED, true
                         ))
                         card.addView(arcade.text(
-                            room.songTitle.ifBlank { "Waiting for song selection" }, 12f, ArcadeUi.MUTED
+                            room.songTitle.ifBlank { "Waiting for song selection" },
+                            12f, ArcadeUi.MUTED
                         ))
                         card.addView(arcade.text(
-                            state, 11f, if (room.canJoin) ArcadeUi.GOLD else ArcadeUi.MUTED, true
+                            "\${room.difficulty}  ·  $state",
+                            11f, if (room.canJoin) ArcadeUi.GOLD else ArcadeUi.MUTED, true
                         ))
                         if (room.canJoin) arcade.clickableCard(card) {
                             modern.dialog.dismiss()
-                            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                                .putString("multiplayer_host_ip", room.hostAddress)
-                                .apply()
-                            connectMultiplayer(room.hostAddress, room.tcpPort, false, room.roomCode)
+                            connectMultiplayer(createRoom = false, roomCode = room.roomCode)
                         }
                     }
                 }
-            }, "RhythmGame-Internet-Room-Scan").apply { isDaemon = true }.start()
+            }, "RhythmGame-Online-Room-Scan").apply { isDaemon = true }.start()
         }
 
-        scanButton = arcade.button("Scan again", { scanRooms() }, style = ButtonStyle.PRIMARY)
+        scanButton = arcade.button("Refresh rooms", { scanRooms() }, style = ButtonStyle.PRIMARY)
         modern.add(scanButton, 6f)
-        modern.action("Join manually", ButtonStyle.GHOST) { promptMultiplayerConnection(createRoom = false) }
+        modern.action("Join with room code", ButtonStyle.GHOST) { promptMultiplayerConnection() }
         modern.show()
         scanRooms()
     }
 
-    private fun promptMultiplayerConnection(createRoom: Boolean) {
-        val address = arcade.input(
-            "Windows PC IP address",
-            getSharedPreferences(PREFS, MODE_PRIVATE).getString("multiplayer_host_ip", "").orEmpty(),
-            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-        )
-        val port = arcade.input("TCP port", "8765", InputType.TYPE_CLASS_NUMBER)
+    private fun promptMultiplayerConnection() {
         val code = arcade.input("Six-digit room code", "", InputType.TYPE_CLASS_NUMBER)
         val modern = dialog(
-            if (createRoom) "Create a room" else "Join a room",
-            "Start the RhythmGame Multiplayer Host on your Windows PC first."
+            "Join an online room",
+            "Enter the six-digit code shared by the room creator."
         )
-        modern.add(address).add(port, 6f)
-        if (!createRoom) modern.add(code, 6f)
-        // Not an action(): the sheet stays open until the input is valid.
-        modern.add(arcade.button(if (createRoom) "Create" else "Join", {
-            val host = address.text.toString().trim()
-            val portNumber = port.text.toString().toIntOrNull()
+        modern.add(code)
+        modern.add(arcade.button("Join room", {
             val roomCode = code.text.toString().trim()
-            if (host.isBlank() || portNumber == null || portNumber !in 1..65535 ||
-                (!createRoom && !roomCode.matches(Regex("[0-9]{6}")))
-            ) {
-                Toast.makeText(this, "Enter a valid host address, port and room code.", Toast.LENGTH_LONG).show()
+            if (!roomCode.matches(Regex("[0-9]{6}"))) {
+                Toast.makeText(this, "Enter a valid six-digit room code.", Toast.LENGTH_LONG).show()
             } else {
                 modern.dialog.dismiss()
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                    .putString("multiplayer_host_ip", host)
-                    .apply()
-                connectMultiplayer(host, portNumber, createRoom, roomCode)
+                connectMultiplayer(createRoom = false, roomCode = roomCode)
             }
         }, style = ButtonStyle.PRIMARY), 10f)
         modern.show()
     }
 
-    private fun connectMultiplayer(host: String, port: Int, createRoom: Boolean, roomCode: String) {
+    private fun multiplayerPlayerId(): String {
+        val preferences = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val saved = preferences.getString("multiplayer_player_id", null)
+        if (!saved.isNullOrBlank()) return saved
+        val created = java.util.UUID.randomUUID().toString()
+        preferences.edit().putString("multiplayer_player_id", created).apply()
+        return created
+    }
+
+    private fun saveMultiplayerSession(message: JSONObject) {
+        val code = message.optString("room_code", multiplayerRoomCode)
+        val token = message.optString("player_token")
+        if (!code.matches(Regex("[0-9]{6}")) || token.isBlank()) return
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+            .putString("multiplayer_token_$code", token)
+            .putString("multiplayer_last_room_code", code)
+            .apply()
+    }
+
+    private fun connectMultiplayer(createRoom: Boolean, roomCode: String) {
         multiplayerClient?.disconnect()
         multiplayerIsHost = false
         multiplayerRoomCode = ""
@@ -965,15 +973,22 @@ class MainActivity : Activity() {
         multiplayerBattleActive = false
         multiplayerResults = null
 
+        val preferences = getSharedPreferences(PREFS, MODE_PRIVATE)
         val initial = JSONObject()
             .put("type", if (createRoom) "create_room" else "join_room")
+            .put("player_id", multiplayerPlayerId())
             .put("player_name", progress.playerName())
-        if (!createRoom) initial.put("room_code", roomCode)
+        if (!createRoom) {
+            initial.put("room_code", roomCode)
+            preferences.getString("multiplayer_token_$roomCode", null)
+                ?.takeIf { it.isNotBlank() }
+                ?.let { initial.put("player_token", it) }
+        }
 
         lateinit var client: MultiplayerClient
         client = MultiplayerClient(object : MultiplayerClient.Listener {
             override fun onConnected() {
-                runOnUiThread { showToast("Connected to multiplayer host.") }
+                runOnUiThread { showToast("Connected to RhythmGame online service.") }
             }
 
             override fun onMessage(message: JSONObject) {
@@ -997,9 +1012,11 @@ class MainActivity : Activity() {
         })
         multiplayerClient = client
         openArcadePage("MULTIPLAYER", "Multiplayer", depth = 1, shortcuts = false) { leaveMultiplayer() }
-        arcade.addEmptyState(pageBody, R.drawable.ic_people, "Connecting to $host:$port",
-            "The room appears here when the Windows host accepts the connection.")
-        client.connect(host, port, initial)
+        arcade.addEmptyState(
+            pageBody, R.drawable.ic_people, "Connecting to RhythmGame online service",
+            "Render is creating or joining your room. No PC host or local network is required."
+        )
+        client.connect(initial)
     }
 
     private fun handleMultiplayerMessage(message: JSONObject) {

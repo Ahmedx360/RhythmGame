@@ -358,6 +358,13 @@ async def multiplayer_socket(websocket: WebSocket) -> None:
         session = await establish_session(websocket, initial, store)
         await register_socket(session, websocket)
         await broadcast_state(session.room_code)
+        current_state = await asyncio.to_thread(store.room_state, session.room_code)
+        if current_state and current_state["phase"] == "results":
+            saved_results = await asyncio.to_thread(store.current_results, session.room_code)
+            if saved_results is not None:
+                await send_json(websocket, {
+                    "type": "battle_results", "results": saved_results
+                })
 
         while True:
             message = await websocket.receive_json()

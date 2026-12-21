@@ -184,15 +184,17 @@ class MultiplayerStore:
 
                 existing = conn.execute(
                     """
-                    SELECT token_hash FROM room_players
+                    SELECT token_hash, is_host FROM room_players
                     WHERE room_code = %s AND player_id = %s
                     FOR UPDATE
                     """,
                     (room_code, player_id),
                 ).fetchone()
+                is_host = False
                 if existing:
                     if not existing_token or not secrets.compare_digest(existing["token_hash"], token_hash):
                         raise StoreError("This player already belongs to the room. Rejoin with its saved session.", 403)
+                    is_host = bool(existing["is_host"])
                     conn.execute(
                         """
                         UPDATE room_players
@@ -222,7 +224,7 @@ class MultiplayerStore:
                         (room_code, player_id, name, token_hash),
                     )
                 conn.execute("UPDATE rooms SET updated_at = NOW() WHERE room_code = %s", (room_code,))
-        return {"room_code": room_code, "player_id": player_id, "player_token": token}
+        return {"room_code": room_code, "player_id": player_id, "player_token": token, "is_host": is_host}
 
     def room_state(self, room_code: str) -> dict[str, Any] | None:
         with self.pool.connection() as conn:

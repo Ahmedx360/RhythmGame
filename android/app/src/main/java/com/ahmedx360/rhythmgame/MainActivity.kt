@@ -1024,14 +1024,22 @@ class MainActivity : Activity() {
             "room_created" -> {
                 multiplayerIsHost = true
                 multiplayerRoomCode = message.optString("room_code")
+                saveMultiplayerSession(message)
                 showToast("Room created. Share code " + multiplayerRoomCode)
                 renderMultiplayerLobby()
+            }
+            "room_joined" -> {
+                multiplayerRoomCode = message.optString("room_code", multiplayerRoomCode)
+                multiplayerIsHost = message.optBoolean("is_host", false)
+                saveMultiplayerSession(message)
+                showToast("Joined room " + multiplayerRoomCode)
             }
             "room_state" -> {
                 val previousPhase = multiplayerRoomState?.optString("phase").orEmpty()
                 val previousDifficulty = multiplayerRoomState?.optString("difficulty").orEmpty()
                 multiplayerRoomState = JSONObject(message.toString())
                 multiplayerRoomCode = message.optString("room_code", multiplayerRoomCode)
+                multiplayerIsHost = message.optString("host_id") == multiplayerPlayerId()
                 val incomingSong = message.optJSONObject("song")
                 val incomingKey = incomingSong?.optString("key").orEmpty()
                 val oldKey = multiplayerSongJson?.optString("key").orEmpty()
@@ -1191,10 +1199,8 @@ class MainActivity : Activity() {
         header.addView(arcade.text(
             multiplayerRoomCode, 38f, ArcadeUi.WHITE, true, gravity = Gravity.CENTER
         ).apply { letterSpacing = 0.2f }, arcade.block())
-        val hostAddress = getSharedPreferences(PREFS, MODE_PRIVATE)
-            .getString("multiplayer_host_ip", "").orEmpty()
         header.addView(arcade.text(
-            "Host PC $hostAddress", 11f, ArcadeUi.MUTED, gravity = Gravity.CENTER
+            "Connected to Render online service", 11f, ArcadeUi.MUTED, gravity = Gravity.CENTER
         ), arcade.block())
 
         val song = multiplayerSongJson

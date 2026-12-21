@@ -208,7 +208,7 @@ class MultiplayerStore:
                     count = conn.execute(
                         """
                         SELECT COUNT(*) AS total FROM room_players
-                        WHERE room_code = %s AND is_connected = TRUE AND left_at IS NULL
+                        WHERE room_code = %s AND is_connected = TRUE AND left_at IS NULL AND last_seen_at > NOW() - INTERVAL '90 seconds'
                         """,
                         (room_code,),
                     ).fetchone()["total"]
@@ -233,7 +233,7 @@ class MultiplayerStore:
                 SELECT r.*,
                     (SELECT COUNT(*) FROM room_players rp
                      WHERE rp.room_code = r.room_code AND rp.is_connected = TRUE
-                       AND rp.left_at IS NULL) AS player_count
+                       AND rp.left_at IS NULL AND rp.last_seen_at > NOW() - INTERVAL '90 seconds') AS player_count
                 FROM rooms r WHERE r.room_code = %s
                 """,
                 (room_code,),
@@ -248,7 +248,7 @@ class MultiplayerStore:
                 FROM room_players rp
                 LEFT JOIN match_participants mp
                   ON mp.round_id = %s AND mp.player_id = rp.player_id
-                WHERE rp.room_code = %s AND rp.left_at IS NULL
+                WHERE rp.room_code = %s AND rp.left_at IS NULL AND rp.is_connected = TRUE AND rp.last_seen_at > NOW() - INTERVAL '90 seconds'
                 ORDER BY rp.is_host DESC, rp.joined_at ASC
                 """,
                 (room["current_round_id"], room_code),
@@ -271,7 +271,7 @@ class MultiplayerStore:
                 """
                 SELECT r.room_code, host.player_name AS host_name,
                        r.phase, r.song, r.difficulty, r.max_players, r.updated_at,
-                       COUNT(*) FILTER (WHERE rp.is_connected = TRUE AND rp.left_at IS NULL)
+                       COUNT(*) FILTER (WHERE rp.is_connected = TRUE AND rp.left_at IS NULL AND rp.last_seen_at > NOW() - INTERVAL '90 seconds')
                          AS player_count
                 FROM rooms r
                 JOIN room_players host
@@ -281,7 +281,7 @@ class MultiplayerStore:
                   AND r.phase IN ('lobby', 'playing')
                   AND r.updated_at > NOW() - INTERVAL '3 minutes'
                   AND host.is_connected = TRUE
-                  AND host.left_at IS NULL
+                  AND host.left_at IS NULL AND host.last_seen_at > NOW() - INTERVAL '90 seconds'
                 GROUP BY r.room_code, host.player_name
                 ORDER BY player_count ASC, host_name ASC
                 LIMIT 100
@@ -342,6 +342,7 @@ class MultiplayerStore:
                     UPDATE room_players SET is_ready = %s, last_seen_at = NOW()
                     WHERE room_code = %s AND player_id = %s
                       AND is_connected = TRUE AND left_at IS NULL
+                      AND last_seen_at > NOW() - INTERVAL '90 seconds'
                     RETURNING player_id
                     """,
                     (value, room_code, player_id),
@@ -371,7 +372,7 @@ class MultiplayerStore:
                     """
                     SELECT rp.player_id, rp.player_name, rp.is_host, rp.is_ready
                     FROM room_players rp
-                    WHERE rp.room_code = %s AND rp.is_connected = TRUE AND rp.left_at IS NULL
+                    WHERE rp.room_code = %s AND rp.is_connected = TRUE AND rp.left_at IS NULL AND rp.last_seen_at > NOW() - INTERVAL '90 seconds'
                     ORDER BY rp.is_host DESC, rp.joined_at
                     """,
                     (room_code,),

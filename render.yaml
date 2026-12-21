@@ -3,6 +3,7 @@ services:
     name: rhythmgame-matchmaking
     runtime: python
     plan: free
+    region: oregon
     buildCommand: pip install -r matchmaking/requirements.txt
     startCommand: uvicorn matchmaking.server:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health

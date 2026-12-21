@@ -4,11 +4,24 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** Retrieves active public rooms from the internet rendezvous directory. */
+data class OnlineRoom(
+    val roomCode: String,
+    val hostName: String,
+    val playerCount: Int,
+    val maxPlayers: Int,
+    val phase: String,
+    val songTitle: String,
+    val difficulty: String
+) {
+    val canJoin: Boolean
+        get() = phase == "lobby" && playerCount < maxPlayers
+}
+
+/** Lists rooms created and coordinated entirely by the Render multiplayer service. */
 object InternetRoomDiscovery {
     const val DIRECTORY_URL = "https://rhythmgame-matchmaking.onrender.com"
 
-    fun scan(): List<LanRoom> {
+    fun scan(): List<OnlineRoom> {
         val connection = (URL(DIRECTORY_URL.trimEnd('/') + "/v1/rooms")
             .openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
@@ -19,7 +32,7 @@ object InternetRoomDiscovery {
         }
         try {
             if (connection.responseCode !in 200..299) {
-                throw IllegalStateException("Room directory returned HTTP " + connection.responseCode)
+                throw IllegalStateException("Render room service returned HTTP " + connection.responseCode)
             }
             val payload = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
             val root = JSONObject(payload)
@@ -27,19 +40,17 @@ object InternetRoomDiscovery {
             return (0 until rooms.length()).mapNotNull { index ->
                 val item = rooms.optJSONObject(index) ?: return@mapNotNull null
                 val code = item.optString("room_code")
-                val host = item.optString("host_address")
-                if (!code.matches(Regex("[0-9]{6}")) || host.isBlank()) return@mapNotNull null
-                LanRoom(
-                    hostAddress = host,
-                    tcpPort = item.optInt("tcp_port", 8765).coerceIn(1, 65535),
+                if (!code.matches(Regex("[0-9]{6}"))) return@mapNotNull null
+                OnlineRoom(
                     roomCode = code,
                     hostName = item.optString("host_name", "HOST"),
                     playerCount = item.optInt("player_count").coerceAtLeast(0),
-                    maxPlayers = item.optInt("max_players", 8).coerceAtLeast(1),
+                    maxPlayers = item.optInt("max_players", 8).coerceIn(1, 8),
                     phase = item.optString("phase", "lobby"),
-                    songTitle = item.optString("song_title")
+                    songTitle = item.optString("song_title"),
+                    difficulty = item.optString("difficulty", "NORMAL")
                 )
-            }.sortedWith(compareBy<LanRoom> { !it.canJoin }.thenBy { it.hostName.lowercase() })
+            }.sortedWith(compareBy<OnlineRoom> { !it.canJoin }.thenBy { it.hostName.lowercase() })
         } finally {
             connection.disconnect()
         }

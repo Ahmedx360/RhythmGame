@@ -39,6 +39,11 @@ class MultiplayerStore:
     def close(self) -> None:
         self.pool.close()
 
+    def ping(self) -> bool:
+        with self.pool.connection() as conn:
+            row = conn.execute("SELECT 1 AS ok").fetchone()
+            return bool(row and row["ok"] == 1)
+
     def initialize(self) -> None:
         statements = [
             """

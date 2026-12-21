@@ -28,8 +28,9 @@ It deliberately does **not** include chart generation.
   or port forwarding is required. Each player still needs the selected track
   and matching chart in their own Collection.
 - Main menu, song select, results, player settings and a device-local leaderboard.
-- Local top-ten per song and an all-song high-score table. Each player keeps
-  their best score for each song. Scores never leave the device.
+- Local top-ten per song and an all-song high-score table. Single-player
+  records remain device-local; multiplayer match submissions are also stored
+  by the Render service.
 - Existing `.chart.json` files are used directly; no conversion is required.
 
 The Python/Streamlit chart generator, Librosa analysis, Pygame desktop window,
@@ -153,8 +154,9 @@ available through the page header.
   timing calibration, tutorial and English language.
 - Achievements and Challenge use Daily and Mission/Milestone views. Completed
   tasks can be claimed for XP and gems. Progress is stored locally.
-- The leaderboard shows local scores and the current player's personal records.
-  There is no online/global ranking service.
+- The in-app leaderboard shows local scores and personal records. Render also
+  stores online match results and exposes an API leaderboard at
+  `/v1/leaderboard`; a global leaderboard screen is not yet part of this UI.
 
 ## Touch controls
 
@@ -174,9 +176,9 @@ keyboard, or mouse is required.
   (90 combo). Missing a note resets the combo and multiplier.
 
 
-Leaderboard records and the player name are saved locally with Android
-SharedPreferences. The leaderboard is single-device only and does not use
-accounts, online rankings, or multiplayer.
+Single-player leaderboard records and the player name are saved locally with
+Android SharedPreferences. The current in-app leaderboard remains device-local;
+online multiplayer scores are stored separately by the Render service.
 
 The Android player has no A/S/D or arrow-key gameplay bindings. Bluetooth/Xbox
 controller remapping is not included in this first port.

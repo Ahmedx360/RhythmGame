@@ -1,104 +1,145 @@
 package com.ahmedx360.rhythmgame
 
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 import org.json.JSONObject
-import java.io.BufferedReader
-import java.io.BufferedWriter
-import java.io.InputStreamReader
-import java.io.OutputStreamWriter
-import java.net.InetSocketAddress
-import java.net.Socket
 import java.util.concurrent.Executors
-import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** Direct TCP connection from an Android player to the room creator's Windows PC. */
-class MultiplayerClient(private val listener: Listener) {
+/** Secure WebSocket client for the Render-hosted multiplayer service. No LAN/TCP host fallback. */
+class MultiplayerClient(
+    private val listener: Listener,
+    private val endpoint: String = ENDPOINT
+) {
     interface Listener {
         fun onConnected()
         fun onMessage(message: JSONObject)
         fun onDisconnected(reason: String)
     }
 
-    private val closed = AtomicBoolean(false)
-
-    // Android forbids socket writes on the UI thread, so every write is queued here.
-    // One thread also keeps messages in the order they were sent.
-    private val sender = Executors.newSingleThreadExecutor { task ->
-        Thread(task, "RhythmGame-Multiplayer-Send").apply { isDaemon = true }
+    companion object {
+        const val ENDPOINT = "wss://rhythmgame-matchmaking.onrender.com/v1/ws"
+        private const val MAX_MESSAGE_CHARS = 1_048_576
     }
 
-    @Volatile private var socket: Socket? = null
-    @Volatile private var writer: BufferedWriter? = null
+    private val closed = AtomicBoolean(false)
+    private val connected = AtomicBoolean(false)
+    private val http = OkHttpClient.Builder()
+        .pingInterval(20, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
+        .build()
+
+    @Volatile private var socket: WebSocket? = null
+    @Volatile private var heartbeat: ScheduledExecutorService? = null
 
     val isConnected: Boolean
-        get() = !closed.get() && socket?.isConnected == true && socket?.isClosed == false
+        get() = connected.get() && !closed.get()
 
-    fun connect(host: String, port: Int, initialMessage: JSONObject) {
-        Thread({
-            try {
-                val connection = Socket()
-                socket = connection
-                connection.tcpNoDelay = true
-                connection.keepAlive = true
-                connection.connect(InetSocketAddress(host.trim(), port), 7_000)
-                val input = BufferedReader(InputStreamReader(connection.getInputStream(), Charsets.UTF_8))
-                writer = BufferedWriter(OutputStreamWriter(connection.getOutputStream(), Charsets.UTF_8))
-                send(initialMessage)
-                listener.onConnected()
-                while (!closed.get()) {
-                    val line = input.readLine() ?: break
-                    if (line.length > 1_048_576) {
-                        throw IllegalStateException("The room sent an oversized message.")
-                    }
-                    val message = runCatching { JSONObject(line) }.getOrNull() ?: continue
-                    listener.onMessage(message)
+    fun connect(initialMessage: JSONObject) {
+        if (closed.get()) return
+        val request = Request.Builder()
+            .url(endpoint)
+            .header("Origin", "https://rhythmgame.app")
+            .build()
+
+        socket = http.newWebSocket(request, object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                if (closed.get()) {
+                    webSocket.close(1000, "Client closed")
+                    return
                 }
-                if (!closed.get()) listener.onDisconnected("The room connection was closed.")
-            } catch (error: Exception) {
-                if (!closed.get()) listener.onDisconnected(error.message ?: "Could not connect to the room.")
-            } finally {
-                disconnect()
+                socket = webSocket
+                if (!webSocket.send(initialMessage.toString())) {
+                    failConnection("Could not send the room request to Render.")
+                    return
+                }
+                connected.set(true)
+                startHeartbeat()
+                listener.onConnected()
             }
-        }, "RhythmGame-Multiplayer").apply { isDaemon = true }.start()
+
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                if (text.length > MAX_MESSAGE_CHARS) {
+                    failConnection("The multiplayer service sent an oversized message.")
+                    return
+                }
+                val parsed = runCatching { JSONObject(text) }.getOrNull()
+                if (parsed != null && !closed.get()) {
+                    listener.onMessage(parsed)
+                }
+            }
+
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                webSocket.close(code, reason)
+            }
+
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                connected.set(false)
+                stopHeartbeat()
+                if (!closed.get()) {
+                    listener.onDisconnected(reason.ifBlank { "The Render room connection was closed." })
+                }
+            }
+
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                connected.set(false)
+                stopHeartbeat()
+                if (!closed.get()) {
+                    val detail = t.message?.takeIf { it.isNotBlank() }
+                        ?: response?.message
+                        ?: "Could not connect to the Render multiplayer service."
+                    listener.onDisconnected(detail)
+                }
+            }
+        })
     }
 
-    /** Queues [message]. Returns false when there is no open connection. */
+    /** Queues [message] on the WebSocket. Returns false when the room is disconnected. */
     fun send(message: JSONObject): Boolean {
-        val target = writer ?: return false
-        if (closed.get()) return false
-        val line = message.toString()
-        return try {
-            sender.execute {
-                try {
-                    target.write(line)
-                    target.newLine()
-                    target.flush()
-                } catch (_: Exception) {
-                    // Closing the socket makes the read loop report the disconnect.
-                    runCatching { socket?.close() }
-                }
-            }
-            true
-        } catch (_: RejectedExecutionException) {
-            false
+        val target = socket ?: return false
+        if (!isConnected) return false
+        return target.send(message.toString())
+    }
+
+    private fun startHeartbeat() {
+        stopHeartbeat()
+        heartbeat = Executors.newSingleThreadScheduledExecutor { task ->
+            Thread(task, "RhythmGame-Render-Heartbeat").apply { isDaemon = true }
+        }.also { scheduler ->
+            scheduler.scheduleAtFixedRate(
+                { send(JSONObject().put("type", "ping")) },
+                20,
+                20,
+                TimeUnit.SECONDS
+            )
         }
+    }
+
+    private fun stopHeartbeat() {
+        heartbeat?.shutdownNow()
+        heartbeat = null
+    }
+
+    private fun failConnection(reason: String) {
+        connected.set(false)
+        stopHeartbeat()
+        socket?.cancel()
+        if (!closed.get()) listener.onDisconnected(reason)
     }
 
     fun disconnect() {
         if (!closed.compareAndSet(false, true)) return
-        val target = writer
-        if (target == null) {
-            runCatching { socket?.close() }
-        } else {
-            sender.execute {
-                runCatching {
-                    target.write(JSONObject().put("type", "leave_room").toString())
-                    target.newLine()
-                    target.flush()
-                }
-                runCatching { socket?.close() }
-            }
-        }
-        sender.shutdown()
+        connected.set(false)
+        stopHeartbeat()
+        socket?.let { target ->
+            target.send(JSONObject().put("type", "leave_room").toString())
+            target.close(1000, "Player left room")
+        } ?: http.dispatcher.cancelAll()
+        http.connectionPool.evictAll()
     }
 }
